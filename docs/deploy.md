@@ -147,13 +147,13 @@ Do all of this in a **sandbox** first, then once more in live mode. Expect nothi
 
 ## 9. The Mac app
 
-The app has to know the address, which is trysuddenly.com unless `SERVER` says otherwise. Other people's Macs only open it when Apple has checked it:
-
 ```bash
-SERVER=https://comics.example.com SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=name scripts/download.sh
+scripts/release.sh 1.1 "What is new"
 ```
 
-That makes `site/public/Suddenly.zip`, which isn't in git. Put it into a GitHub release, set the workflow's variable `DOWNLOAD_URL` to its address, run the workflow and redeploy. Until then the landing page has no download button and says that the app is on its way.
+It makes a signed app that Apple has checked, and a GitHub release with it. [The README](../README.md#give-it-to-others) says what it needs. The workflow's variable `DOWNLOAD_URL` is `https://github.com/tiagoantunespt/suddenly/releases/latest/download/Suddenly.zip`, which always leads to the newest release. The page also shows the version, so press **Redeploy** in Coolify when the workflow is done. Without `DOWNLOAD_URL` the landing page has no download button and says that the app is on its way.
+
+The app has to know the address of the server, which is trysuddenly.com unless `SERVER` says otherwise.
 
 ## 10. Before you tell anyone
 

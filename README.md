@@ -32,12 +32,18 @@ open build/Suddenly.app
 
 ### Give it to others
 
-`scripts/download.sh` makes a zip with the app for Apple silicon and Intel Macs. As it is, the app is signed only for the Mac that built it, and accounts and personal pages are at trysuddenly.com. For a server of your own, add `SERVER=https://…`. For other people's Macs, set two things:
+```bash
+scripts/release.sh 1.1 "What is new"
+```
 
-- `SIGN_IDENTITY`, a Developer ID from an Apple Developer account.
-- `NOTARY_PROFILE`, so Apple checks the app. Make it once with `xcrun notarytool store-credentials`.
+That tests the app, sets the version, builds it for Apple silicon and Intel Macs, signs it, has Apple check it, and puts it on GitHub as the newest release. The site links to the newest release. The app doesn't update itself: people download the new one.
 
-Signing with a Developer ID and notarizing haven't been tried yet.
+It needs two things in the keychain, once per Mac:
+
+- A "Developer ID Application" certificate from an Apple Developer account.
+- A key for Apple's check, from App Store Connect, saved with `xcrun notarytool store-credentials suddenly`.
+
+`scripts/download.sh` only makes the zip. Without `SIGN_IDENTITY` and `NOTARY_PROFILE` the app is signed for the Mac that built it, and others refuse to open it. For a server of your own, add `SERVER=https://…`.
 
 ## Scripts
 

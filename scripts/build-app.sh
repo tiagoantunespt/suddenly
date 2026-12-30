@@ -36,7 +36,7 @@ fi
 # Signed for this Mac only, unless SIGN_IDENTITY names a Developer ID. Apple notarizes only what has the hardened runtime and a timestamp.
 sign=(--force --sign "${SIGN_IDENTITY:--}")
 [ "${SIGN_IDENTITY:-}" ] && sign+=(--options runtime --timestamp)
-codesign "${sign[@]}" --identifier app.suddenly.helper "$app/Contents/Helpers/suddenly" >/dev/null 2>&1
-codesign "${sign[@]}" "$app" >/dev/null 2>&1
+codesign "${sign[@]}" --identifier app.suddenly.helper "$app/Contents/Helpers/suddenly"
+codesign "${sign[@]}" "$app"
 codesign --verify --strict "$app"
 echo "Built $app"
