@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['server/**', 'web/**', 'site/**', 'scripts/Info.plist', 'Dockerfile', '.dockerignore', 'compose.yaml', '.github/workflows/web.yml']
+    paths: ['server/**', 'web/**', 'site/**', 'scripts/Info.plist', 'Dockerfile', '.dockerignore', 'compose.yaml', '.github/workflows/web.yml', '!**/*.md']
 
 permissions:
   contents: read

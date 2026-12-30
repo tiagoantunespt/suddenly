@@ -4,7 +4,7 @@
 #   debug    build/debug/Suddenly.app, which can rehearse itself (see rehearse.sh) and keeps its own settings
 # UNIVERSAL=1 builds for Intel Macs as well, which takes about twice as long.
 # INTO=folder puts it somewhere other than build/.
-# SERVER=https://… is where accounts and personal pages live. Without it, the app talks to a server on this Mac (see server/README.md).
+# SERVER is where accounts and personal pages live: https://trysuddenly.com in a release, http://localhost:5400 in a debug build (see server/README.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 config="${1:-release}"
@@ -31,6 +31,7 @@ if [ "$config" = debug ]; then
   plutil -replace CFBundleDocumentTypes.0.LSHandlerRank -string None "$app/Contents/Info.plist"
   plutil -remove CFBundleURLTypes "$app/Contents/Info.plist"
 fi
+[ "$config" = debug ] || SERVER="${SERVER:-https://trysuddenly.com}"
 [ -z "${SERVER:-}" ] || plutil -replace SuddenlyServer -string "$SERVER" "$app/Contents/Info.plist"
 # Signed for this Mac only, unless SIGN_IDENTITY names a Developer ID. Apple notarizes only what has the hardened runtime and a timestamp.
 sign=(--force --sign "${SIGN_IDENTITY:--}")

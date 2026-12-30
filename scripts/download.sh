@@ -3,7 +3,6 @@
 # It builds in a folder of its own, so a copy that is open stays as it is.
 #
 # For other people's Macs it also needs:
-#   SERVER=https://…                       where accounts and pages live
 #   SIGN_IDENTITY="Developer ID Application: …"   from an Apple Developer account
 #   NOTARY_PROFILE=name                    made once with: xcrun notarytool store-credentials name
 set -euo pipefail

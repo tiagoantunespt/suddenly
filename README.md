@@ -32,9 +32,8 @@ open build/Suddenly.app
 
 ### Give it to others
 
-`scripts/download.sh` makes a zip with the app for Apple silicon and Intel Macs. As it is, the app is signed only for the Mac that built it, and it looks for accounts on a server on the same Mac. For other people's Macs, set three things:
+`scripts/download.sh` makes a zip with the app for Apple silicon and Intel Macs. As it is, the app is signed only for the Mac that built it, and accounts and personal pages are at trysuddenly.com. For a server of your own, add `SERVER=https://…`. For other people's Macs, set two things:
 
-- `SERVER=https://…`, where [the server](server/README.md) runs. Without a server the app works as it is; only publishing and Suddenly's own AI are missing.
 - `SIGN_IDENTITY`, a Developer ID from an Apple Developer account.
 - `NOTARY_PROFILE`, so Apple checks the app. Make it once with `xcrun notarytool store-credentials`.
 

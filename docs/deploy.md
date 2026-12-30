@@ -1,27 +1,29 @@
 # Putting Suddenly on the internet with Coolify
 
-[compose.coolify.yaml](../compose.coolify.yaml) runs everything: Postgres, PostgREST, the server with the landing page and the web app, and a daily backup. Go in this order; the site works after step 3, and mail, R2, Google, AI and payments can be switched on one at a time.
+GitHub Actions builds the image, and Coolify runs it. [compose.coolify.yaml](../compose.coolify.yaml) has everything in it: Postgres, PostgREST, the server with the landing page and the web app, and a daily backup. Go in this order; the site works after step 3, and mail, R2, Google, AI and payments can be switched on one at a time.
 
 Below, `https://comics.example.com` stands for your address.
 
 ## 1. Before Coolify
 
-- **Repository:** Coolify builds from git, so the code has to be in a repository it can read. Private is fine.
-- **Domain:** point an `A` record at the Coolify server. If you use Cloudflare, set the record to "DNS only". Behind its proxy every visitor seems to have the same few addresses, and the limits on sign-ins would hit all of them together.
-- **Server:** the first build compiles the Rust server and takes a lot of memory. Count on 4 GB, or let Coolify build on another machine.
+- **Image:** every push to `main` that touches the web side runs [the Web workflow](../.github/workflows/web.yml). It tests the server and puts the image at `ghcr.io/tiagoantunespt/suddenly`, as `latest` and as `sha-<commit>`. The workflow has two variables, under Settings, Secrets and variables, Actions, Variables: `SITE_URL` is the address of the site, and `DOWNLOAD_URL` comes with step 9. Both end up in the landing page, so run the workflow again after changing them.
+- **Registry:** GitHub keeps a new image private. Coolify's server needs a login for `ghcr.io` (Integrations, Registries), or the package has to be made public in its settings.
+- **Domain:** an `A` record to the Coolify server. With Cloudflare it can be "Proxied", which hides the server's address; the server recognises Cloudflare and still tells visitors apart. Set SSL/TLS to **Full (strict)** once the site has its certificate.
+- **Server:** the four services together may use up to 5 GB of memory. The limits are in the compose file.
 
 ## 2. The application
 
-1. In your project: **New resource**, then the git repository and its branch.
-2. **Build strategy:** Compose. **Base directory:** `/`. **Docker Compose location:** `/compose.coolify.yaml`.
-3. **Domains:** add one for the service `server`: `https://comics.example.com:5400`. The `:5400` only tells the proxy which port to use inside; visitors don't see it. Give the other services no domain.
-4. **Advanced, Build arguments:** "Managed manually in Dockerfile". Otherwise Coolify may pass your keys to the build, where they can end up in the image.
+1. In your project: **New resource**, **Public Git Repository**, then the repository's address. Coolify only reads the compose file from it.
+2. **Build pack:** Docker Compose. **Base directory:** `/`. **Compose file:** `/compose.coolify.yaml`. Coolify suggests `compose.yaml`, which is the one for your own computer.
+3. **Domains:** add one for the service `server` with port `5400`. The port is only for the proxy inside; visitors don't see it. Give the other services no domain. If Coolify adds `www` as well, set its www redirect to non-www.
+
+**A new version:** push, wait for the workflow, then press **Redeploy** in Coolify. **Back to an older one:** set `IMAGE_TAG` to `sha-<commit>` and redeploy. The database only moves forward, so an older version can stop at a table it doesn't know.
 
 ## 3. Environment variables
 
 | Variable | Value | Needed |
 | --- | --- | --- |
-| `PUBLIC_URL` | `https://comics.example.com`, without a port or a slash at the end. For the build as well as at runtime | At once |
+| `PUBLIC_URL` | `https://comics.example.com`, without a port or a slash at the end | At once |
 | `MAIL_FROM` | `Suddenly <hello@comics.example.com>`, on a domain your mail service has verified | At once |
 | `SMTP_URL` | See step 4 | For sign-ins |
 | `ADMIN_EMAIL` | The address you sign in with yourself. That account, and no other, gets `/admin`. Several with commas between | For your numbers |
@@ -31,7 +33,7 @@ Below, `https://comics.example.com` stands for your address.
 | `STRIPE_KEY` | See step 8 | For payments |
 | `STRIPE_WEBHOOK_SECRET` | See step 8 | For payments |
 | `STRIPE_TAX` | `1`, only once you are registered for tax in Stripe | Later |
-| `DOWNLOAD_URL` | Where `Suddenly.zip` can be downloaded. For the build as well | For the app, step 9 |
+| `IMAGE_TAG` | Which image to run, `sha-<commit>`. Without it, the newest | To go back |
 
 `SERVICE_PASSWORD_64_POSTGRES` and `SERVICE_PASSWORD_64_JWT` appear by themselves. Leave them alone: Postgres keeps the password it was first given. Don't add `SUDDENLY_DEV`; it would show sign-in codes to anyone, and the server refuses to start with it.
 
@@ -145,13 +147,13 @@ Do all of this in a **sandbox** first, then once more in live mode. Expect nothi
 
 ## 9. The Mac app
 
-The app has to know the address, and other people's Macs only open it when Apple has checked it:
+The app has to know the address, which is trysuddenly.com unless `SERVER` says otherwise. Other people's Macs only open it when Apple has checked it:
 
 ```bash
 SERVER=https://comics.example.com SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=name scripts/download.sh
 ```
 
-That makes `site/public/Suddenly.zip`, which isn't in git. Upload it somewhere public, such as a GitHub release of a public repository, put its address into `DOWNLOAD_URL` and deploy. Until then the landing page's download button leads nowhere.
+That makes `site/public/Suddenly.zip`, which isn't in git. Put it into a GitHub release, set the workflow's variable `DOWNLOAD_URL` to its address, run the workflow and redeploy. Until then the landing page has no download button and says that the app is on its way.
 
 ## 10. Before you tell anyone
 
