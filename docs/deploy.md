@@ -8,7 +8,7 @@ Below, `https://comics.example.com` stands for your address.
 
 - **Image:** every push to `main` that touches the web side runs [the Web workflow](../.github/workflows/web.yml). It tests the server and puts the image at `ghcr.io/tiagoantunespt/suddenly`, as `latest` and as `sha-<commit>`. The workflow has two variables, under Settings, Secrets and variables, Actions, Variables: `SITE_URL` is the address of the site, and `DOWNLOAD_URL` comes with step 9. Both end up in the landing page, so run the workflow again after changing them.
 - **Registry:** GitHub keeps a new image private. Coolify's server needs a login for `ghcr.io` (Integrations, Registries), or the package has to be made public in its settings.
-- **Domain:** an `A` record to the Coolify server. With Cloudflare it can be "Proxied", which hides the server's address; the server recognises Cloudflare and still tells visitors apart. Set SSL/TLS to **Full (strict)** once the site has its certificate.
+- **Domain:** an `A` record to the Coolify server. With Cloudflare it can be "Proxied", which hides the server's address; the server recognises Cloudflare and still tells visitors apart. Set SSL/TLS to **Full (strict)** once the site has its certificate. Cloudflare keeps copies of the landing page's pictures and films for a few hours, so after changing one of those, press **Purge Everything** under Caching for this domain.
 - **Server:** the four services together may use up to 5 GB of memory. The limits are in the compose file.
 
 ## 2. The application

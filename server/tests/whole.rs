@@ -741,6 +741,17 @@ async fn moving_to_a_bucket() {
 #[tokio::test(flavor = "multi_thread")]
 async fn what_the_world_sees() {
     let t = town().await;
+
+    // Films come whole or in parts, also for those who ask for everything compressed, as Cloudflare does.
+    std::fs::create_dir_all(t.folder.join("web/art")).unwrap();
+    std::fs::write(t.folder.join("web/art/film.mp4"), [7u8; 5000]).unwrap();
+    std::fs::write(t.folder.join("web/art/words.css"), "a { color: red }\n".repeat(300)).unwrap();
+    let ask = |file: &str| Client::new().get(format!("{}/app/art/{file}", t.base)).header("accept-encoding", "gzip, br");
+    let whole = ask("film.mp4").send().await.unwrap();
+    assert_eq!((whole.headers().get("content-encoding"), &whole.headers()["content-length"], &whole.headers()["accept-ranges"]), (None, &"5000".parse().unwrap(), &"bytes".parse().unwrap()));
+    let part = ask("film.mp4").header("range", "bytes=0-99").send().await.unwrap();
+    assert_eq!((part.status().as_u16(), part.bytes().await.unwrap().len()), (206, 100));
+    assert!(ask("words.css").send().await.unwrap().headers().contains_key("content-encoding"));
     let cat = t.member("the-cat").await;
     let world = t.stranger();
     cat.publish(None, "Open", &[picture(1)], "public").await;

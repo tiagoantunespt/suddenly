@@ -11,7 +11,10 @@ use axum::{
     routing::{any, delete, get, post, put},
 };
 use tower_http::{
-    compression::CompressionLayer,
+    compression::{
+        CompressionLayer, Predicate,
+        predicate::{DefaultPredicate, NotForContentType},
+    },
     services::{ServeDir, ServeFile},
 };
 
@@ -82,7 +85,13 @@ pub fn router(app: Arc<App>) -> Router {
     // The landing page, once it is built.
     all = if app.config.site.join("index.html").exists() { all.fallback_service(ServeDir::new(&app.config.site)) } else { all.fallback(async || Redirect::temporary("/app")) };
 
-    all.layer(middleware::from_fn_with_state(app.clone(), auth::same_origin)).layer(middleware::from_fn_with_state(app.clone(), headers)).layer(CompressionLayer::new()).with_state(app)
+    all.layer(middleware::from_fn_with_state(app.clone(), auth::same_origin)).layer(middleware::from_fn_with_state(app.clone(), headers)).layer(CompressionLayer::new().compress_when(squeezable())).with_state(app)
+}
+
+/// Text gets smaller. Films don't, and a compressed answer has no length, so it can't be sent in parts, which Safari
+/// needs to play one. Cloudflare always asks for a compressed answer.
+fn squeezable() -> impl Predicate {
+    DefaultPredicate::new().and(NotForContentType::const_new("video/")).and(NotForContentType::const_new("audio/")).and(NotForContentType::const_new("application/zip"))
 }
 
 async fn health(State(app): Ctx) -> Response {
