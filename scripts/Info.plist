@@ -18,6 +18,10 @@
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSSupportsAutomaticTermination</key><true/>
 	<key>NSSupportsSuddenTermination</key><false/>
+	<key>SUFeedURL</key><string>https://github.com/tiagoantunespt/suddenly/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key><string>h53O/uOC/o3BqlZTtI3657MNyv86oqKYwJPaz74gUtc=</string>
+	<key>SUVerifyUpdateBeforeExtraction</key><true/>
+	<key>SUEnableAutomaticChecks</key><true/>
 	<key>NSAppTransportSecurity</key>
 	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>CFBundleURLTypes</key>

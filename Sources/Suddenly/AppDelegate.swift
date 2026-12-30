@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 /// The menu bar, written out in one place.
+@MainActor
 enum MainMenu {
     static func make() -> NSMenu {
         let bar = NSMenu()
@@ -58,7 +59,7 @@ enum MainMenu {
         let up = String(UnicodeScalar(NSPageUpFunctionKey)!), down = String(UnicodeScalar(NSPageDownFunctionKey)!)
 
         menu("Suddenly", [
-            item("About Suddenly", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), line(),
+            item("About Suddenly", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))] + Updates.menuItems + [line(),
             item("Settings…", #selector(AppDelegate.showSettings(_:)), ","), line(), services, line(),
             item("Hide Suddenly", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), item("Show All", #selector(NSApplication.unhideAllApplications(_:))), line(),
             item("Quit Suddenly", #selector(NSApplication.terminate(_:)), "q"),

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Gives everyone a new version of the Mac app. Usage: scripts/release.sh 1.1 ["What is new"]
 # It sets the version, builds, signs, has Apple check the app, and puts it on GitHub as the newest release.
-# The site always links to the newest release, so the download changes at once.
+# The site always links to the newest release, so the download changes at once, and copies people already have offer to update within a day.
 #
 # It needs a Developer ID certificate and a notarytool profile in the keychain (see README.md), and gh, signed in.
 set -euo pipefail
@@ -29,8 +29,11 @@ if [ "$now" != "$version" ]; then
 fi
 scripts/download.sh
 spctl -a -t exec .build/download/Suddenly.app
+notes=.build/download/notes.md; appcast=.build/download/appcast.xml
+printf '%s\n' "${news:-Suddenly $version for the Mac.}" >"$notes"
+scripts/appcast.sh "$zip" "https://github.com/tiagoantunespt/suddenly/releases/download/v$version/" "$notes" "$appcast"
 trap - ERR
 if [ "$now" != "$version" ]; then git -c user.email="$(git log -1 --format=%ae)" commit -q -m "Suddenly $version" "$plist"; fi
 git push -q origin main
-gh release create "v$version" "$zip" --target "$(git rev-parse HEAD)" --title "Suddenly $version" --notes "${news:-Suddenly $version for the Mac.}"
+gh release create "v$version" "$zip" "$appcast" --target "$(git rev-parse HEAD)" --title "Suddenly $version" --notes-file "$notes"
 echo "Suddenly $version is out."
