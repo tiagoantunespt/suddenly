@@ -55,7 +55,7 @@
 .menu-of { position: relative; } .menu-button { display: contents; }
 .menu { position: absolute; z-index: 40; top: calc(100% + 6px); min-width: 200px; padding: 5px; background: var(--card); border-radius: 14px; box-shadow: var(--lift); transform-origin: 100% 0; } .menu.end { right: 0; } .menu.start { left: 0; transform-origin: 0 0; } .menu.up { top: auto; bottom: calc(100% + 6px); transform-origin: 0 100%; }
 .menu button, .menu a { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 0.875rem; text-decoration: none; text-align: left; white-space: nowrap; } .menu :is(button, a) .icon { color: var(--soft); } .menu .on { margin-left: auto; }
-.menu :is(button, a):is(:hover, :focus) { background: var(--hover); outline: 0; } .menu .danger, .menu .danger .icon { color: #b9200f; } .menu hr { border: 0; height: 1px; background: var(--line); margin: 5px 10px; }
+.menu :is(button, a):focus { background: var(--hover); outline: 0; } .menu .danger, .menu .danger .icon { color: #b9200f; } .menu hr { border: 0; height: 1px; background: var(--line); margin: 5px 10px; }
 
 .dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); border: 0; padding: 0; margin: auto; border-radius: 20px; background: var(--card); color: inherit; box-shadow: 0 40px 90px -20px rgb(20 18 26 / 0.45), 0 0 0 1px var(--line); overflow: auto; } .dialog.wide { width: min(760px, calc(100vw - 32px)); }
 .dialog::backdrop { background: rgb(20 18 26 / 0.36); } .dialog[open] { animation: pop 0.34s var(--out); } .dialog[open]::backdrop { animation: fade 0.2s; } @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(0.97); } } @keyframes fade { from { opacity: 0; } }

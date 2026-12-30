@@ -29,7 +29,7 @@ kbd { font: 500 0.6875rem/1 var(--sans); color: var(--faint); background: var(--
 .ask { max-width: 700px; margin: 0 auto; padding: clamp(36px, 8vh, 84px) 0 0; } .ask .hello { color: var(--soft); } .ask h1 { font: 700 2.7rem/1 Letters, sans-serif; margin-top: 4px; }
 .prompt { position: relative; margin-top: 34px; }
 .balloon { position: relative; background: #fff; border: 2.5px solid var(--ink); border-radius: 26px; padding: 20px 20px 12px; }
-.balloon::before { content: ''; position: absolute; inset: -2.5px; border-radius: 26px; background: var(--yellow); border: 2.5px solid var(--ink); z-index: -1; transition: transform 0.35s var(--out); } .prompt { isolation: isolate; } .balloon:focus-within::before { transform: translate(7px, 8px); }
+.balloon::before { content: ''; position: absolute; inset: -2.5px; border-radius: 26px; background: var(--yellow); border: 2.5px solid var(--ink); z-index: -1; transition: transform 0.35s var(--out); } /* Its menus open over what comes after it. */ .prompt { z-index: 2; } .balloon:focus-within::before { transform: translate(7px, 8px); }
 .balloon textarea { width: 100%; border: 0; background: none; resize: none; outline: 0; font: 700 1.375rem/1.28 Letters, sans-serif; min-height: 62px; field-sizing: content; max-height: 260px; } .balloon textarea::placeholder { color: #a9a5b3; font-weight: 400; }
 .balloon .row { display: flex; align-items: center; gap: 2px; margin: 6px 0 0 -8px; } .balloon .send { margin-left: auto; }
 .balloon .tail { position: absolute; left: 62px; top: calc(100% - 0.5px); width: 46px; height: 31px; }
@@ -40,7 +40,7 @@ kbd { font: 500 0.6875rem/1 var(--sans); color: var(--faint); background: var(--
 /* One strip, cut in five. */
 .tiles { display: grid; grid-template-columns: 1.1fr 0.92fr 1.12fr 0.96fr 1fr; gap: 9px; margin: 64px 0 0; }
 .tile { text-decoration: none; text-align: left; display: block; --t: 0px; } .tile:nth-child(1) { --r: 7px; } .tile:nth-child(2) { --l: 7px; --r: -8px; } .tile:nth-child(3) { --l: -8px; --r: 6px; } .tile:nth-child(4) { --l: 6px; --r: -6px; } .tile:nth-child(5) { --l: -6px; }
-.tile .art { position: relative; display: grid; place-items: center; height: 126px; margin: 0 -12px; transition: filter 0.2s var(--out), transform 0.2s var(--out); }
+.tile .art { position: relative; isolation: isolate; display: grid; place-items: center; height: 126px; margin: 0 -12px; transition: filter 0.2s var(--out), transform 0.2s var(--out); }
 .tile .art::before, .tile .art::after { content: ''; position: absolute; inset: 0; background: var(--ink); clip-path: polygon(calc(12px + var(--l, 0px)) 0, calc(100% - 12px + var(--r, 0px)) 0, calc(100% - 12px - var(--r, 0px)) 100%, calc(12px - var(--l, 0px)) 100%); }
 .tile .art::after { inset: 2.5px; background: radial-gradient(circle, #14121a2e 0 27%, #0000 29%) 0 0 / 7px 7px, var(--c); } .tile .art > * { position: relative; z-index: 1; } .tile .art > svg:not(.icon) { width: 104px; } .tile .art > img { width: 128px; height: 128px; translate: 0 6px; }
 .tile b { display: block; margin-top: 10px; font-weight: 550; font-size: 0.9375rem; } .tile:hover .art { filter: drop-shadow(4px 5px 0 var(--ink)); transform: translate(-2px, -3px); } .tile .art > :first-child { transition: transform 0.4s var(--hit); } .tile:hover .art > :first-child { transform: rotate(-4deg) scale(1.08); }

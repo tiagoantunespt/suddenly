@@ -94,7 +94,7 @@ export function Menu({ items, children, align = 'end', up, label }: { items: Ite
   useEffect(() => {
     if (!open) return
     const away = (e: Event) => { if (!el.current?.contains(e.target as Node)) set(false) }
-    addEventListener('pointerdown', away); el.current?.querySelector<HTMLElement>('.menu [role^=menuitem]')?.focus()
+    addEventListener('pointerdown', away); (el.current?.querySelector<HTMLElement>('.menu [aria-checked=true]') ?? el.current?.querySelector<HTMLElement>('.menu [role^=menuitem]'))?.focus()
     return () => removeEventListener('pointerdown', away)
   }, [open])
   const keys = (e: KeyboardEvent) => {
@@ -107,7 +107,7 @@ export function Menu({ items, children, align = 'end', up, label }: { items: Ite
     <div className="menu-of" ref={el} onKeyDown={keys}>
       <div onClick={() => set((o) => !o)} className="menu-button" aria-haspopup="menu" aria-expanded={open}>{children}</div>
       <AnimatePresence>{open && (
-        <motion.div className={cx('menu', align, up && 'up')} role="menu" aria-label={label} initial={{ opacity: 0, scale: 0.96, y: up ? 6 : -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={{ type: 'spring', bounce: 0.1, duration: 0.24 }}>
+        <motion.div className={cx('menu', align, up && 'up')} role="menu" aria-label={label} onPointerMove={(e) => { const at = (e.target as HTMLElement).closest<HTMLElement>('[role^=menuitem]'); if (at !== document.activeElement) at?.focus({ preventScroll: true }) }} initial={{ opacity: 0, scale: 0.96, y: up ? 6 : -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={{ type: 'spring', bounce: 0.1, duration: 0.24 }}>
           {items.map((x, i) => x === '-' ? <hr key={i} /> : x.href ? <a key={i} role="menuitem" href={x.href} onClick={() => set(false)}>{x.icon && <Icon name={x.icon} size={18} />}{x.name}</a>
             : <button key={i} type="button" role={x.on === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={x.on} className={cx(x.danger && 'danger')} onClick={() => { set(false); x.onPick?.() }}>{x.icon && <Icon name={x.icon} size={18} />}{x.name}{x.on && <Icon name="check" size={16} className="on" />}</button>)}
         </motion.div>)}</AnimatePresence>
