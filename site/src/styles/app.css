@@ -1,0 +1,59 @@
+/* The app itself: tabs, its window, and a close-up lifted out of it. */
+.desk { --a: calc(var(--slant) * 0.85); --b: calc(var(--slant) * -0.7); }
+.panel.desk { margin-top: calc(var(--gutter) - var(--slant) * 0.85); }
+.desk .art { --fill: #35b4ea; }
+.desk > .frame .tone { --tone: #1689cd; }
+.desk .inside { position: relative; padding: calc(var(--slant) + var(--pad) * 0.85) var(--pad) calc(var(--slant) + var(--pad) * 1.15); container-type: inline-size; }
+.desk .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px 48px; }
+.desk .title { flex: none; } .desk .title .line { display: block; white-space: nowrap; } .desk .title .line + .line { margin-left: 0.42em; }
+.desk .lead { margin: 0 0 0.5em; font-size: clamp(1.1rem, 1rem + 0.5vw, 1.4rem); max-width: 37ch; }
+
+.tabs { display: flex; justify-content: center; margin-top: clamp(26px, 3.4vw, 54px); }
+.track { position: relative; display: flex; background: #fff; border: var(--line) solid var(--ink); box-shadow: clamp(4px, 0.42vw, 6px) clamp(5px, 0.5vw, 7px) 0 var(--ink); }
+html:not(.js) .tabs { display: none; }
+.track button { position: relative; z-index: 1; font: 700 clamp(1.05rem, 0.95rem + 0.42vw, 1.36rem)/1 Letters, sans-serif; padding: 0.86em 1.08em 0.74em; white-space: nowrap; }
+.track button:focus-visible { outline-offset: -7px; box-shadow: none; }
+.track .slide { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--yellow); }
+.track .slide::before, .track .slide::after { content: ''; position: absolute; top: 0; bottom: 0; width: var(--line); background: var(--ink); left: calc(var(--line) * -1); } .track .slide::after { left: 100%; }
+
+.views { --W: min(84cqw, 1240px, 118svh); display: grid; justify-items: center; margin-top: clamp(26px, 3vw, 46px); }
+.view { grid-area: 1 / 1; position: relative; width: var(--W); }
+html:not(.js) .view { grid-area: auto; margin-bottom: 90px; }
+.js .view:not(.on) { visibility: hidden; }
+.window { position: relative; aspect-ratio: 1.6; overflow: hidden; background: #dcdce0; border-radius: calc(var(--W) * 0.0137); outline: var(--line) solid var(--ink); box-shadow: clamp(6px, 0.8vw, 12px) clamp(8px, 1vw, 15px) 0 var(--line) var(--ink); }
+.window img { width: 100%; height: 100%; }
+.window.screen { background: #000; border-radius: 0; }
+.window.screen picture { position: absolute; inset: 0; opacity: 0; } .window.screen picture.on { opacity: 1; }
+.window.screen img { object-fit: contain; }
+html:not(.js) .window.screen { aspect-ratio: auto; } html:not(.js) .window.screen picture { position: static; opacity: 1; }
+.close { position: absolute; z-index: 2; right: -7.5%; top: 13%; width: 30.5%; background: #fff; border: var(--line) solid var(--ink); box-shadow: clamp(5px, 0.6vw, 9px) clamp(6px, 0.75vw, 11px) 0 #14121a4d; transform-origin: 0 0; }
+.close img { width: 100%; }
+.view.left .close { right: auto; left: -7.5%; top: 9%; width: 25%; }
+.view.is-dark .close, .view.is-looks .close { top: 24%; } .view.is-balloons .close { top: 11%; } .view.is-noises .close, .view.is-layouts .close { top: 8%; }
+.tells { position: absolute; z-index: 3; left: -5.5%; bottom: -7%; width: min(25rem, 47%); }
+.view.left .tells { left: auto; right: -6%; }
+.tells .box { position: relative; z-index: 1; font: 700 clamp(1.3rem, 1rem + 1.25vw, 2.1rem)/1.04 Letters, sans-serif; rotate: -1.6deg; margin-left: -0.3em; box-shadow: 0.11em 0.14em 0 var(--ink); }
+.tells p { background: #fff; border: var(--line) solid var(--ink); margin-top: -0.35em; padding: 1em 1.1em 0.95em; font-size: clamp(0.98rem, 0.9rem + 0.3vw, 1.14rem); line-height: 1.42; font-weight: 500; }
+.gut { position: absolute; z-index: 2; left: 0; top: -4%; width: calc(10% + 20px); height: 110%; background: var(--ink); clip-path: polygon(calc(100% - 20px) 0, 100% 0, 20px 100%, 0 100%); pointer-events: none; }
+.gut::before { content: ''; position: absolute; inset: 0; background: #fff; clip-path: polygon(calc(100% - 15px) 0, calc(100% - 5px) 0, 15px 100%, 5px 100%); }
+
+.keys { position: absolute; z-index: 3; right: 4%; bottom: -34px; display: flex; gap: 12px; }
+.keycap { --d: 7px; width: clamp(58px, 5.4vw, 78px); height: clamp(54px, 5vw, 72px); display: grid; place-items: center; background: #fff; border: var(--line) solid var(--ink); border-radius: 13px; box-shadow: 0 var(--d) 0 var(--ink); transition: transform .09s, box-shadow .09s, background .15s; }
+.keycap svg { width: 46%; }
+.keycap:hover { background: var(--yellow); }
+.keycap:active, .keycap.down { transform: translateY(6px); --d: 1px; background: var(--yellow); }
+.keycap[aria-disabled='true'] svg { opacity: 0.28; }
+
+@media (max-width: 1100px) { .track button { padding-inline: 0.78em; } }
+@media (max-width: 900px) {
+  .desk .head { display: block; } .desk .lead { margin-top: 1em; }
+  .tabs { justify-content: flex-start; margin-inline: calc(var(--pad) * -1); padding: 0 var(--pad) 10px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 760px) {
+  .views { --W: 100cqw; }
+  .close, .view.left .close { position: relative; inset: auto !important; width: 62%; margin: -17% -1% 0 auto; }
+  .view.left .close { margin: -17% auto 0 -1%; width: 54%; }
+  .tells, .view.left .tells { position: relative; inset: auto; width: auto; margin: 14px 0 0; }
+  .keys { position: relative; right: auto; bottom: auto; justify-content: center; margin: -26px 0 44px; }
+}

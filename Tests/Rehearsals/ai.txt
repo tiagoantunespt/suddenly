@@ -1,0 +1,26 @@
+# Needs the stand-in server: scripts/rehearse.sh starts it.
+blank Comic book
+write Two people want the last biscuit
+idle
+expect pages 1
+expect panels 4
+expect elements 6
+expect pictures 0
+expect title The Last Biscuit
+shot $OUT/i1.png
+draw
+idle
+expect pictures 4
+expect elements 6
+expect notice Drew 4 panels for $0.16.
+shot $OUT/i2.png
+match
+idle
+expect pictures 4
+undo
+undo
+expect pictures 0
+undo
+expect panels 5
+expect title Untitled
+expect window Untitled

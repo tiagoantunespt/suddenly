@@ -1,0 +1,107 @@
+# Suddenly's web side on a server with Coolify. docs/deploy.md goes through it step by step.
+# Coolify makes the SERVICE_… passwords itself and asks for everything marked :? before it deploys.
+# The memory limits are there because other projects may share the machine.
+
+services:
+  db:
+    image: postgres:18-trixie
+    environment:
+      POSTGRES_DB: suddenly
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # Over the network, because it doesn't listen there until the database is made.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "suddenly"]
+      interval: 5s
+      retries: 20
+    mem_limit: 2g
+    restart: unless-stopped
+
+  server:
+    # Built by .github/workflows/web.yml. For an older one, set IMAGE_TAG to its tag, sha-<commit>.
+    image: ghcr.io/tiagoantunespt/suddenly:${IMAGE_TAG:-latest}
+    pull_policy: always
+    init: true
+    environment:
+      LISTEN: 0.0.0.0:5400
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      # Coolify's proxy adds the visitor's address, and Cloudflare's when the domain goes through it.
+      TRUST_PROXY: "1"
+      JWT_SECRET: ${SERVICE_PASSWORD_64_JWT}
+      PG_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
+      DATABASE_URL: postgres://suddenly_server:${SERVICE_PASSWORD_64_POSTGRES}@db/suddenly
+      DATABASE_OWNER_URL: postgres://postgres:${SERVICE_PASSWORD_64_POSTGRES}@db/suddenly
+      POSTGREST_URL: http://postgrest:3000
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      STRIPE_KEY: ${STRIPE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_TAX: ${STRIPE_TAX:-}
+    volumes:
+      - pictures:/data
+    expose:
+      - "5400"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5400 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+      interval: 5s
+      retries: 20
+      # The first start with R2 takes along the pictures that are on this disk.
+      start_period: 10m
+    mem_limit: 2g
+    restart: unless-stopped
+
+  postgrest:
+    image: postgrest/postgrest:v18.0
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${SERVICE_PASSWORD_64_POSTGRES}@db/suddenly
+      PGRST_DB_SCHEMAS: api
+      PGRST_JWT_SECRET: ${SERVICE_PASSWORD_64_JWT}
+      PGRST_OPENAPI_MODE: disabled
+      PGRST_LOG_LEVEL: error
+    # The server makes the roles and tables when it starts.
+    depends_on:
+      server:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped
+
+  # A copy of the database every day, in one file for each day of the month.
+  # They are on the same disk as everything else: back that disk up too.
+  backup:
+    image: postgres:18-trixie
+    init: true
+    environment:
+      PGPASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        while true; do
+          to="/backups/day-$$(date +%d).dump"
+          if pg_dump -h db -U postgres -Fc suddenly > /backups/unfinished; then mv /backups/unfinished "$$to" && echo "Made $$to"; else echo "The backup failed"; fi
+          sleep 86400
+        done
+    volumes:
+      - backups:/backups
+    depends_on:
+      server:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  db:
+  pictures:
+  backups:

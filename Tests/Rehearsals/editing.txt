@@ -1,0 +1,76 @@
+# Taking the sample apart. Positions are on the page, in points.
+sample
+idle
+expect pages 2
+expect panels 5
+expect elements 6
+
+# Selecting
+click 330 110
+expect selection panels 1
+expect asset yes
+key escape
+expect selection none
+click 296 488
+expect selection elements 1
+expect words Good evening. I am the new keeper.
+expect tails 1
+
+# Moving a balloon, and taking it back
+drag 296 488 330 470
+shot $OUT/e1.png
+undo
+key right shift
+undo
+
+# Typing in place
+click 296 488 twice
+expect typing yes
+shot $OUT/e2.png
+type , cat
+key return
+expect typing no
+undo
+
+# Throwing away
+click 296 488
+key delete
+expect elements 5
+undo
+expect elements 6
+
+# A sound effect
+click 347 268
+expect words KLANG!
+shot $OUT/e3.png
+
+# Cutting a panel in two, then moving a gutter
+tool cut
+drag 180 14 205 236
+expect panels 6
+shot $OUT/e4.png
+undo
+expect panels 5
+tool select
+drag 80 226 80 262
+shot $OUT/e5.png
+undo
+
+# Drawing a balloon, a caption and an effect
+tool balloon
+drag 120 180 150 130
+type Is anybody *there?*
+key return
+expect elements 7
+expect tails 1
+tool caption
+click 380 200
+type Meanwhile…
+key return
+expect elements 8
+tool effect
+click 110 330
+expect elements 9
+shot $OUT/e6.png
+undo
+undo

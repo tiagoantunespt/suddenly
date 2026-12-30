@@ -1,0 +1,15 @@
+awake
+appearance light
+open $OUT/Day Three.suddenly
+size 1280 800
+awake
+idle
+key escape
+wait 2
+awake
+shot $OUT/holiday-page.png
+click 173 478
+wait 0.8
+expect words I do not swim. I *rust*.
+awake
+shot $OUT/holiday-balloon.png

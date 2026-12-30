@@ -1,0 +1,18 @@
+# The one touch made by hand: the noise gets louder. session.sh fills in the numbers.
+appearance light
+open $OUT/lettered.suddenly
+size 1440 880
+idle
+click $X $Y
+expect words KLANG!
+wait 0.3
+shot $OUT/12-grips.png
+drag $X2 $Y2 $X3 $Y3
+idle
+drag $X $Y 806 82
+idle
+shot $OUT/13-loud.png
+key escape
+wait 0.4
+shot $OUT/14-final.png
+save $OUT/final.suddenly

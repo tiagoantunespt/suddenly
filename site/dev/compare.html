@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Port check</title><link rel="stylesheet" href="/src/styles/main.css"><body><canvas id="c"></canvas><pre id="p"></pre>
+<script type="module">
+import { layout, cutPanel, framed, blank } from '/src/comic/page.ts'
+import { sample } from '/src/comic/photos.ts'
+import { lettersReady } from '/src/comic/words.ts'
+import { read } from '/src/comic/script.ts'
+import { letter } from '/src/comic/letterer.ts'
+import { Inker } from '/src/comic/inker.ts'
+import { drawBorder, drawElements } from '/src/comic/paint.ts'
+import { trace } from '/src/comic/shapes.ts'
+const q = new URLSearchParams(location.search), big = +(q.get('size') || 10.5)
+const style = { size: big, gutter: 9, margin: 24, border: 2.2, stroke: 1.3 }, frame = { x: 24, y: 24, w: 912, h: 492 }
+await lettersReady()
+const open = (t) => ('panel' in t ? t : { ...t, open: 1, a: open(t.a), b: open(t.b) })
+const cut = (across, start, end) => ({ across, start, end })
+let tree = open({ cut: cut(true, 0.49125929027530624, 0.43556997801737674), a: { cut: cut(false, 0.5818077803203661, 0.5456220380663087), a: { panel: blank() }, b: { panel: blank() } }, b: { cut: cut(false, 0.3174644621537673, 0.35604399255715047), a: { panel: blank() }, b: { panel: blank() } } })
+const placed = layout(tree, frame, 9), s = 2, c = document.querySelector('#c'), ctx = c.getContext('2d'), inker = Inker.make()
+c.width = 960 * s; c.height = 540 * s; c.style.width = '960px'
+const names = ['night', 'lamp', 'startled', 'door']
+for (const [i, p] of placed.entries()) p.panel.picture = framed(await sample(names[i]), p.bounds)
+const t0 = performance.now()
+ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height)
+for (const p of placed) { const img = inker.ink(p.panel.picture, p.bounds, q.get('look') || 'ink', s); ctx.save(); ctx.scale(s, s); ctx.save(); ctx.clip(new Path2D(trace(p.polygon, 2))); ctx.drawImage(img, p.bounds.x, p.bounds.y, img.width / s, img.height / s); ctx.restore(); drawBorder(ctx, p.polygon, 2.2); ctx.restore() }
+const t1 = performance.now()
+const script = `PAGE 1\nPANEL 1: A cat on a wall.\nCAPTION: It was an ordinary night.\nCAT (thinking): Nobody has fed me since *Tuesday*.\nPANEL 2: The lamp bursts into life.\nSFX: KLANG!\nPANEL 3: Close on the cat.\nCAT (shouting): ?!\nPANEL 4: A robot in the doorway.\nROBOT (radio): Good evening. I am the new keeper.\nCAT: Do you have *fish*?`
+const { panels } = read(script), out = placed.flatMap((p, i) => letter(p, panels[i] ?? [], style))
+const t2 = performance.now()
+ctx.save(); ctx.scale(s, s); drawElements(ctx, out, style); ctx.restore()
+const app = [[96.65, 39.34], [246.38, 59.93, 187.97, 119.93], [623.82, 188.44], [139.13, 309.83, 190.75, 369.53], [425.44, 293.59, 528.85, 326.85], [681.45, 283.61, 701.05, 323.91]]
+document.querySelector('#p').textContent = `ink ${(t1 - t0).toFixed(0)} ms, lettering ${(t2 - t1).toFixed(0)} ms\n` + out.map((e, i) => `${e.type} ${e.type === 'balloon' ? e.kind : e.effect.text + ' ' + e.effect.size.toFixed(1)}: ${e.at.x.toFixed(1)}, ${e.at.y.toFixed(1)}  tip ${e.tip ? e.tip.x.toFixed(1) + ', ' + e.tip.y.toFixed(1) : '-'}   app ${app[i]}`).join('\n')
+window.done = true
+</script>

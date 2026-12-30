@@ -1,0 +1,18 @@
+# An agent works on a comic that is open. What it does shows up at once, and can be undone.
+appearance light
+blank Comic book
+script TITLE: The Robot\nPAGE 1\nPANEL 1: A robot at a door.\nROBOT: Knock knock.\nPANEL 2: Nobody.\nROBOT (thinking): Rude.
+save $OUT/robot.suddenly
+wait 0.5
+agent list_comics
+agent read_comic
+agent write_script {"script":"TITLE: The Robot\nPAGE 1\nPANEL 1: A robot at a door.\nROBOT: Knock knock.\nPANEL 2: Nobody.\nROBOT (thinking): Rude.\nPAGE 2\nPANEL 1: The door opens.\nCAT: Yes?"}
+wait 0.6
+expect pages 2
+expect notice Codex changed page 1: Write Script. You can undo it.
+shot $OUT/g1.png
+undo
+expect pages 1
+expect panels 5
+redo
+expect pages 2

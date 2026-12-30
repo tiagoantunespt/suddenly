@@ -1,0 +1,21 @@
+# Nothing is set up: no account, no key, no agent. The form says what to do about it, and once an agent is connected it steps in by itself.
+appearance light
+link suddenly://make?idea=A+snail+races+a+hare+%2B+wins.&pages=1&style=clear
+wait 0.8
+expect agents none
+shot $OUT/o1.png
+settings agents
+wait 0.8
+shot $OUT/o2.png
+tap 467 156
+wait 0.6
+expect agents cursor
+shot $OUT/o3.png
+link suddenly://make?idea=A+snail+races+a+hare.&pages=2
+wait 0.8
+expect clipboard nothing
+tap -90 -40
+wait 0.4
+expect documents 0
+expect clipboard Make a comic with Suddenly, 2 pages long.
+shot $OUT/o4.png

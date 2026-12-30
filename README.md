@@ -1,0 +1,87 @@
+# Suddenly
+
+A comic maker for the Mac. Drop in photos or drawings, type a script, and get lettered pages you can print or share. Native, free and open source.
+
+![The editor](docs/editor.png)
+
+## What it does
+
+- **Pages.** Ready-made layouts for nine page sizes, from comic books to newspaper strips. Drag across a panel to cut it in two at any angle, drag gutters to move them, or let the layout fit itself to your pictures.
+- **Pictures.** Five looks turn photos into ink, newsprint, pop, noir or manga, all worked out on the Mac. A subject can break out of its panel, or be cut out and placed anywhere on the page: hold Option while dropping.
+- **Lettering.** Speech, thought, shout, whisper, electric and caption balloons that shape themselves to their words, with tails that stay on whoever is talking. Sound effects with warps, depth and bursts. The comic fonts were drawn for this app.
+- **Script.** Write the whole comic as plain text and have the pages lettered from it. Balloons are placed around faces and in reading order.
+- **Reading and sharing.** Read panel by panel, print, or export PDF, CBZ and PNG.
+- **A page of your own.** Publish a comic and it becomes a book on a page on the web, in one of eight designs you can change down to the CSS. Give it a binding and a cover, and share it with everybody, with whoever has the link, or with nobody.
+- **Agents.** Claude, Codex, Cursor and others that speak MCP can make and change comics in the app while you watch. Every step can be undone.
+
+![The sample comic](docs/sample.png)
+
+![The looks](docs/looks.png)
+
+## Build it
+
+You need macOS 14 or later and Xcode 16 or later. There are no other dependencies.
+
+```bash
+scripts/build-app.sh
+```
+
+```bash
+open build/Suddenly.app
+```
+
+### Give it to others
+
+`scripts/download.sh` makes a zip with the app for Apple silicon and Intel Macs. As it is, the app is signed only for the Mac that built it, and it looks for accounts on a server on the same Mac. For other people's Macs, set three things:
+
+- `SERVER=https://…`, where [the server](server/README.md) runs. Without a server the app works as it is; only publishing and Suddenly's own AI are missing.
+- `SIGN_IDENTITY`, a Developer ID from an Apple Developer account.
+- `NOTARY_PROFILE`, so Apple checks the app. Make it once with `xcrun notarytool store-credentials`.
+
+Signing with a Developer ID and notarizing haven't been tried yet.
+
+## Scripts
+
+```
+PAGE 1
+PANEL 1: Night. A dark lighthouse on a rock.
+CAPTION: The light had been dark for nine years.
+PANEL 2: A cat sits on the wall, unimpressed.
+CAT (thinking): Nobody has fed me since *Tuesday*.
+SFX: KLANG!
+```
+
+Panel descriptions are never printed. A note after the name, such as `(shouting)`, `(whispering)`, `(thinking)` or `(radio)`, picks the balloon. Stars mark stressed words.
+
+## AI, if you want it
+
+Everything above works without AI. If you want some, there are three ways, and you pick in Settings:
+
+- **Your own agent.** Settings, Agents connects Claude, Codex or Cursor with one click. They write, draw simple art, letter and look at their pages, on the subscription you have with them. The app never runs an agent by itself: it fills in the request, and you send it. To connect another one, give it this command: `/Applications/Suddenly.app/Contents/Helpers/suddenly mcp`. It takes no keys and opens no ports.
+- **Your own keys.** An [OpenRouter](https://openrouter.ai) key writes scripts from an idea and draws panels from their descriptions. A [TypeSafe](https://docs.typesafe.ai) key lets Jev decide how each line is said, match pictures to the script and find who is who in a drawing. Keys are kept in your keychain, and requests go straight from your Mac to the provider.
+- **A plan.** With an account, Suddenly's server does the writing and drawing. The first few are free.
+
+These parts send your words, and small copies of the pictures they have to see. An agent was tested with the real Claude. The rest has been tested against stand-ins that imitate the services, not yet against the real ones.
+
+## From the command line
+
+`build/Suddenly.app/Contents/Helpers/suddenly` makes comics from photos and scripts, exports and publishes them, and shows a photo in every look. Run it without arguments for its options.
+
+## For developers
+
+`Sources/ComicCore` holds the comic model, layout, lettering, drawing, files, AI, publishing and the tools agents use. `Sources/Suddenly` is the app and `Sources/suddenly-cli` the command line. A `.suddenly` comic is a folder with `comic.json` and its pictures.
+
+- `scripts/test.sh` runs the unit tests.
+- `scripts/rehearse.sh` plays the lists of steps in `Tests/Rehearsals` through the real interface of a debug build. `monkey.txt` uses the app at random and checks that undo, redo and saving lose nothing.
+- [server](server/README.md) holds accounts, pages, plans and Suddenly's own AI: Rust, PostgREST and Postgres. `docker compose up --build` starts all of it.
+- [web](web/README.md) is the web app behind the sign-in, people's pages and the reader.
+- [site](site/README.md) is the landing page.
+- [video](video/README.md) holds the one-minute film that presents the app, made with Remotion.
+
+## Why
+
+[Comic Life](https://plasq.com/apps/comiclife/macwin/) is the well-known comic maker for the Mac, and it is paid and closed. A search in December 2026 found no maintained open-source one made for macOS. The nearest were [TBO](https://github.com/danigm/TBO) for Linux, [Balloonist](https://github.com/dhorlick/balloonist) in Java and [Comic book editor](https://sourceforge.net/projects/comicbookedit/), last updated in 2014. Suddenly shares no code or artwork with any of them and is not connected to plasq.
+
+## License
+
+The code and the sample comic are under the [MIT License](LICENSE). The fonts are under the [SIL Open Font License](Sources/ComicCore/Resources/Fonts/OFL.txt).

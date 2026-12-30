@@ -1,0 +1,29 @@
+# Everything that opens on top of the editor.
+sample
+idle
+menu View>Read Comic
+wait 1.2
+expect windows 2
+shot $OUT/v1.png
+key right
+wait 0.8
+# Thirds of the page, across and down: the first panel is in the top middle, the last at the bottom right.
+expect reading 1,0
+shot $OUT/v2.png
+key right
+key right
+key right
+key right
+key right
+wait 0.8
+expect windows 2
+shot $OUT/v4.png
+key left
+wait 0.8
+expect reading 1,2
+key escape
+wait 0.8
+expect windows 1
+menu File>Export…
+wait 0.8
+shot $OUT/v3.png

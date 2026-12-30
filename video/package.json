@@ -1,0 +1,22 @@
+{
+  "name": "suddenly-film",
+  "private": true,
+  "description": "The film that introduces Suddenly, made with Remotion.",
+  "type": "module",
+  "scripts": {
+    "studio": "npm run sound && remotion studio",
+    "sound": "node sound/tuning.ts && node sound/score.ts",
+    "render": "npm run sound && (remotion render Film out/suddenly.mp4 || remotion render Film out/suddenly.mp4 || remotion render Film out/suddenly.mp4) && npm run check",
+    "check": "node check.ts",
+    "types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.552",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.552",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,24 @@
+# Light and dark, large and small.
+appearance light
+welcome
+wait 0.8
+shot $OUT/l0.png
+sample
+idle
+wait 0.4
+shot $OUT/l1.png
+menu View>Script
+wait 0.4
+shot $OUT/l2.png
+size 820 520
+wait 0.4
+shot $OUT/l3.png
+menu Tools>Write or Draw with AI…
+wait 0.6
+shot $OUT/l4.png
+key escape
+wait 0.4
+expect windows 1
+settings
+wait 0.5
+shot $OUT/l5.png

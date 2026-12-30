@@ -1,0 +1,18 @@
+# Undo while typing, leave the balloon, and redo: the words have to come back.
+sample
+idle
+tool balloon
+click 250 60
+wait 0.3
+type Hello
+wait 0.3
+expect words Hello
+expect elements 7
+undo
+wait 0.3
+key escape
+wait 0.3
+redo
+wait 0.3
+click 250 60
+expect words Hello

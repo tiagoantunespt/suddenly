@@ -1,0 +1,188 @@
+import CoreGraphics
+import Foundation
+
+/// Anything that sits on top of the panels.
+public enum Element: Codable, Equatable, Identifiable, Sendable {
+    case balloon(Balloon)
+    case effect(SoundEffect)
+    case sticker(Sticker)
+
+    public var id: UUID {
+        switch self {
+        case .balloon(let b): b.id
+        case .effect(let e): e.id
+        case .sticker(let s): s.id
+        }
+    }
+
+    public var center: CGPoint {
+        get {
+            switch self {
+            case .balloon(let b): b.center
+            case .effect(let e): e.center
+            case .sticker(let s): s.center
+            }
+        }
+        set {
+            switch self {
+            case .balloon(var b): b.center = newValue; self = .balloon(b)
+            case .effect(var e): e.center = newValue; self = .effect(e)
+            case .sticker(var s): s.center = newValue; self = .sticker(s)
+            }
+        }
+    }
+
+    public func duplicated(offset: CGFloat) -> Element {
+        var copy = self
+        switch copy {
+        case .balloon(var b):
+            b.id = UUID(); b.joinedTo = nil
+            b.tails = b.tails.map { Tail(tip: CGPoint(x: $0.tip.x + offset, y: $0.tip.y + offset), bend: $0.bend, width: $0.width) }
+            copy = .balloon(b)
+        case .effect(var e): e.id = UUID(); copy = .effect(e)
+        case .sticker(var s): s.id = UUID(); copy = .sticker(s)
+        }
+        copy.center = CGPoint(x: center.x + offset, y: center.y + offset)
+        return copy
+    }
+}
+
+public struct Balloon: Codable, Equatable, Identifiable, Sendable {
+    public enum Kind: String, Codable, CaseIterable, Sendable {
+        case speech, thought, shout, whisper, electric, caption
+
+        public var name: String {
+            switch self {
+            case .speech: "Speech"
+            case .thought: "Thought"
+            case .shout: "Shout"
+            case .whisper: "Whisper"
+            case .electric: "Radio"
+            case .caption: "Caption"
+            }
+        }
+    }
+
+    public var id: UUID
+    public var kind: Kind
+    /// `*Stars*` make bold italics, the way comics stress a word.
+    public var text: String
+    public var center: CGPoint
+    /// Wrapping width chosen by hand. nil finds the best shape for the text.
+    public var width: Double?
+    public var tails: [Tail]
+    /// Another balloon by the same speaker, drawn as one connected shape.
+    public var joinedTo: UUID?
+    public var speaker: String
+    public var scale: Double
+    public var fill: Ink?
+    public var textColor: Ink?
+    public var font: String?
+
+    public init(id: UUID = UUID(), kind: Kind = .speech, text: String, center: CGPoint, width: Double? = nil, tails: [Tail] = [],
+                joinedTo: UUID? = nil, speaker: String = "", scale: Double = 1, fill: Ink? = nil, textColor: Ink? = nil, font: String? = nil) {
+        self.id = id
+        self.kind = kind
+        self.text = text
+        self.center = center
+        self.width = width
+        self.tails = tails
+        self.joinedTo = joinedTo
+        self.speaker = speaker
+        self.scale = scale
+        self.fill = fill
+        self.textColor = textColor
+        self.font = font
+    }
+
+    public var defaultFill: Ink { kind == .caption ? .yellow : .white }
+}
+
+public struct Tail: Codable, Equatable, Identifiable, Sendable {
+    public var id: UUID
+    /// Where it points, on the page.
+    public var tip: CGPoint
+    /// -1...1: how much it curves, and which way.
+    public var bend: Double
+    public var width: Double
+
+    public init(id: UUID = UUID(), tip: CGPoint, bend: Double = 0.25, width: Double = 1) {
+        self.id = id
+        self.tip = tip
+        self.bend = bend
+        self.width = width
+    }
+}
+
+public struct SoundEffect: Codable, Equatable, Identifiable, Sendable {
+    public enum Shape: String, Codable, CaseIterable, Sendable {
+        case straight, arch, bulge, rise, wave, rattle
+
+        public var name: String { rawValue.capitalized }
+    }
+
+    public var id: UUID
+    public var text: String
+    public var center: CGPoint
+    /// Letter height in points.
+    public var size: Double
+    /// Radians, clockwise.
+    public var rotation: Double
+    public var shape: Shape
+    public var amount: Double
+    public var font: String
+    public var top: Ink
+    public var bottom: Ink
+    public var outline: Ink
+    public var outlineWidth: Double
+    /// A second, wider outline that lifts the letters off a busy picture.
+    public var halo: Ink?
+    /// Depth of the block shadow, in points.
+    public var depth: Double
+    public var burst: Ink?
+
+    public init(id: UUID = UUID(), text: String, center: CGPoint, size: Double = 64, rotation: Double = -0.12, shape: Shape = .rise,
+                amount: Double = 0.5, font: String = LetteringFonts.effectFamily, top: Ink = .yellow, bottom: Ink = .orange, outline: Ink = .black,
+                outlineWidth: Double = 3, halo: Ink? = .white, depth: Double = 5, burst: Ink? = nil) {
+        self.id = id
+        self.text = text
+        self.center = center
+        self.size = size
+        self.rotation = rotation
+        self.shape = shape
+        self.amount = amount
+        self.font = font
+        self.top = top
+        self.bottom = bottom
+        self.outline = outline
+        self.outlineWidth = outlineWidth
+        self.halo = halo
+        self.depth = depth
+        self.burst = burst
+    }
+}
+
+public struct Sticker: Codable, Equatable, Identifiable, Sendable {
+    public var id: UUID
+    public var asset: String
+    public var center: CGPoint
+    /// Width on the page, in points.
+    public var width: Double
+    public var rotation: Double
+    /// Cut the subject out of its background.
+    public var cutout: Bool
+    /// White die-cut edge, in points.
+    public var edge: Double
+    public var look: Look?
+
+    public init(id: UUID = UUID(), asset: String, center: CGPoint, width: Double, rotation: Double = 0, cutout: Bool = true, edge: Double = 4, look: Look? = nil) {
+        self.id = id
+        self.asset = asset
+        self.center = center
+        self.width = width
+        self.rotation = rotation
+        self.cutout = cutout
+        self.edge = edge
+        self.look = look
+    }
+}

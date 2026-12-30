@@ -1,0 +1,83 @@
+# Suddenly's whole web side. Needs only Docker:
+#
+#   docker compose up --build        then open http://localhost:5400
+#   docker compose run --rm test     the server's tests
+#   docker compose down              stops it; add -v to forget all accounts and books too
+#
+# Keys for OpenRouter, Stripe and Google go into server/.env (copy server/.env.example). Without them, stand-ins answer.
+# So do those for Cloudflare R2. Without them, pictures stay in a volume here.
+name: suddenly
+
+services:
+  db:
+    image: postgres:18-trixie
+    environment:
+      POSTGRES_DB: suddenly
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-only-for-this-computer}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # Over the network, because it doesn't listen there until the database is made.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "suddenly"]
+      interval: 2s
+      retries: 30
+
+  server:
+    build:
+      context: .
+      target: server
+      args:
+        SITE_URL: ${SITE_URL:-}
+    init: true
+    env_file:
+      - path: server/.env
+        required: false
+    environment:
+      LISTEN: 0.0.0.0:5400
+      JWT_SECRET: &secret ${JWT_SECRET:-only-for-this-computer-not-for-the-internet}
+      # The server makes its database roles with it.
+      PG_PASSWORD: ${PG_PASSWORD:-only-for-this-computer}
+      DATABASE_URL: postgres://suddenly_server:${PG_PASSWORD:-only-for-this-computer}@db/suddenly
+      DATABASE_OWNER_URL: postgres://postgres:${PG_PASSWORD:-only-for-this-computer}@db/suddenly
+      POSTGREST_URL: http://postgrest:3000
+      # For working on the web app with `npm run dev` in web/: DEV_ORIGIN=http://localhost:5404 docker compose up
+      DEV_ORIGIN: ${DEV_ORIGIN:-}
+    volumes:
+      - pictures:/data
+    # Only this computer can reach them. 5403 is the stand-ins' pretend checkout and pretend Google.
+    ports:
+      - 127.0.0.1:5400:5400
+      - 127.0.0.1:5403:5403
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5400"]
+      interval: 2s
+      retries: 30
+
+  postgrest:
+    image: postgrest/postgrest:v18.0
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${PG_PASSWORD:-only-for-this-computer}@db/suddenly
+      PGRST_DB_SCHEMAS: api
+      PGRST_JWT_SECRET: *secret
+      PGRST_OPENAPI_MODE: disabled
+      PGRST_LOG_LEVEL: error
+    # The server makes the tables when it starts.
+    depends_on:
+      server:
+        condition: service_healthy
+
+  test:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    volumes:
+      - tests:/tests
+
+volumes:
+  db:
+  pictures:
+  tests:

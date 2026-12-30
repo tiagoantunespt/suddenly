@@ -1,0 +1,43 @@
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+@import '@fontsource/londrina-solid/900.css';
+@import '@fontsource/caprasimo/400.css';
+@import '@fontsource/shrikhand/400.css';
+@import '@fontsource/bungee/400.css';
+@import '@fontsource/bowlby-one/400.css';
+@import '@fontsource/special-elite/400.css';
+@import '@fontsource/gloock/400.css';
+@import '@fontsource-variable/big-shoulders/wght.css';
+@import '@fontsource-variable/alegreya/wght.css';
+
+@font-face { font-family: Boom; src: url('../fonts/boom.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: Letters; src: url('../fonts/letters.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Letters; src: url('../fonts/letters-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: Letters; src: url('../fonts/letters-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: Letters; src: url('../fonts/letters-bold-italic.woff2') format('woff2'); font-weight: 700; font-style: italic; font-display: swap; }
+
+/* The inks are the app's own. Everything gray leans towards the black they are printed with. */
+:root {
+  --ink: #14121a; --yellow: #ffd62e; --red: #ee3524; --orange: #f7892b; --cyan: #17a9e1; --magenta: #e5247f; --green: #3daf4a; --violet: #5b3fa0; --navy: #1c2b5e; --newsprint: #f3ebdc;
+  --back: #fbfafc; --side: #f6f5f8; --card: #fff; --wash: #f2f0f5;
+  --line: rgb(20 18 26 / 0.085); --line-2: rgb(20 18 26 / 0.17); --hover: rgb(20 18 26 / 0.045); --press: rgb(20 18 26 / 0.085);
+  --soft: #65616f; --faint: #8b8795;
+  --out: cubic-bezier(0.16, 1, 0.3, 1); --hit: cubic-bezier(0.34, 1.7, 0.5, 1);
+  --sans: 'Schibsted Grotesk Variable', system-ui, -apple-system, sans-serif;
+  --lift: 0 1px 1px rgb(20 18 26 / 0.03), 0 12px 32px -12px rgb(20 18 26 / 0.18), 0 0 0 1px var(--line);
+}
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html { -webkit-text-size-adjust: 100%; background: var(--back); color: var(--ink); }
+body { font: 400 0.9375rem/1.5 var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+img, svg, video { display: block; max-width: 100%; }
+a { color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+h1, h2, h3 { font-size: 1em; font-weight: 600; text-wrap: balance; }
+p { text-wrap: pretty; }
+ul, ol { padding: 0; list-style: none; }
+::selection { background: var(--yellow); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.away { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; } }

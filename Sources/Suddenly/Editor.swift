@@ -1,0 +1,540 @@
+import AppKit
+import Combine
+import ComicCore
+
+enum Tool: String, CaseIterable, Identifiable {
+    case select, cut, balloon, caption, effect
+    var id: String { rawValue }
+
+    var name: String {
+        switch self { case .select: "Select"; case .cut: "Cut Panel"; case .balloon: "Balloon"; case .caption: "Caption"; case .effect: "Sound Effect" }
+    }
+    var symbol: String {
+        switch self { case .select: "cursorarrow"; case .cut: "scissors"; case .balloon: "bubble.left"; case .caption: "character.textbox"; case .effect: "burst" }
+    }
+    var key: String {
+        switch self { case .select: "v"; case .cut: "k"; case .balloon: "b"; case .caption: "c"; case .effect: "e" }
+    }
+    var hint: String {
+        switch self {
+        case .select: ""
+        case .cut: "Drag across a panel to cut it in two. Hold Shift to cut straight."
+        case .balloon: "Press on whoever is talking, then drag to where the balloon goes."
+        case .caption: "Click where the caption goes."
+        case .effect: "Click where the noise is."
+        }
+    }
+}
+
+/// Everything one document window knows: the comic, what is selected, and what can be done to it.
+@MainActor
+final class Editor: ObservableObject {
+    enum Selection: Equatable { case none, panels([UUID]), elements([UUID]) }
+
+    struct Work: Equatable { var title: String; var progress: Double? }
+
+    @Published private(set) var comic: Comic
+    @Published var pageIndex = 0 { didSet { if oldValue != pageIndex { typing = nil; selection = .none; touched = ProcessInfo.processInfo.systemUptime } } }
+    @Published var selection: Selection = .none
+    @Published var tool: Tool = .select
+    @Published var sidebar = Sidebar.Tab.pages
+    /// The balloon or effect whose words are being typed.
+    @Published var typing: UUID?
+    @Published var work: Work?
+    @Published var notice: String?
+
+    /// The layout a blank comic came with. Several pictures at once may replace it, as long as nobody has changed it.
+    var given: PanelNode?
+
+    let store: AssetStore
+    let pictures: PictureCache
+    weak var document: NSDocument?
+    var undo: UndoManager? { document?.undoManager }
+    private var lastChange: (key: String, time: TimeInterval)?
+    private var task: Task<Void, Never>?
+    /// Whether a long job is running, even one too young to show its progress bar.
+    private(set) var isWorking = false
+
+    init(_ comic: Comic, store: AssetStore) {
+        self.comic = comic
+        self.store = store
+        pictures = PictureCache(store)
+    }
+
+    var page: Page { comic.pages[min(pageIndex, comic.pages.count - 1)] }
+    var layout: PageLayout { comic.layout(page) }
+
+    var selectedPanels: [Panel] { if case .panels(let ids) = selection { return page.root.panels.filter { ids.contains($0.id) } }; return [] }
+    var selectedElements: [Element] { if case .elements(let ids) = selection { return page.elements.filter { ids.contains($0.id) } }; return [] }
+    var selectedBalloon: Balloon? { if selectedElements.count == 1, case .balloon(let b) = selectedElements[0] { return b }; return nil }
+    var selectedEffect: SoundEffect? { if selectedElements.count == 1, case .effect(let e) = selectedElements[0] { return e }; return nil }
+    var selectedSticker: Sticker? { if selectedElements.count == 1, case .sticker(let s) = selectedElements[0] { return s }; return nil }
+    func element(_ id: UUID) -> Element? { page.elements.first { $0.id == id } }
+
+    // MARK: Changing things
+
+    /// Makes one undoable change. Changes that share a `merge` key and follow each other closely undo together;
+    /// a key starting with "drag" always does.
+    func change(_ name: String, merge key: String? = nil, _ body: (inout Comic) -> Void) {
+        var next = comic
+        body(&next)
+        guard next != comic, !next.pages.isEmpty else { return }
+        let old = comic, now = ProcessInfo.processInfo.systemUptime
+        let merges = key != nil && key == lastChange?.key && (key!.hasPrefix("drag") || now - (lastChange?.time ?? 0) < 1.2)
+        comic = next
+        lastChange = key.map { ($0, now) }
+        if !isWorking { touched = now }
+        if merges { document?.updateChangeCount(.changeDone) } else { register(old, pageIndex, name) }
+        tidy()
+    }
+
+    /// When the person last did something here.
+    private var touched: TimeInterval = 0
+    /// Turns to a page where something is happening, unless they are busy with another.
+    func glance(at page: Int) {
+        guard comic.pages.indices.contains(page), page != pageIndex, typing == nil, selection == .none, ProcessInfo.processInfo.systemUptime - touched > 5 else { return }
+        let before = touched
+        pageIndex = page; touched = before
+    }
+
+    /// Takes in what somebody else did to the file, as a step that can be undone. What was done here in the meantime stays.
+    func takeIn(_ theirs: Comic, _ from: AssetStore, since base: Comic, _ mark: ComicFile.Mark?) {
+        for id in theirs.assetIDs where store.data(id) == nil || from.knownFaces(id) { store.adopt(id, from: from) }
+        let old = comic, merged = comic.merging(theirs, since: base)
+        guard merged != old else { return }
+        let work = isWorking
+        // Not something the person did, so it doesn’t count as them being busy.
+        isWorking = true; change(mark?.what ?? "Change on Disk") { $0 = merged }; isWorking = work
+        let was = Dictionary(old.pages.map { ($0.id, $0) }) { a, _ in a }
+        if let i = merged.pages.firstIndex(where: { was[$0.id] != $0 }) {
+            glance(at: i)
+            if let mark { say("\(mark.by) changed page \(i + 1): \(mark.what). You can undo it.") }
+        } else if let mark { say("\(mark.by): \(mark.what). You can undo it.") }
+    }
+
+    private var registered: TimeInterval = 0
+    private func register(_ old: Comic, _ page: Int, _ name: String) {
+        // The undo manager makes one step of everything between two events. Work that finishes in the background
+        // can land there too, and would be lumped together with whatever came before it.
+        let now = ProcessInfo.processInfo.systemUptime
+        if let undo, undo.groupingLevel == 1, !undo.isUndoing, !undo.isRedoing, now - registered > 0.2 { undo.endUndoGrouping(); undo.beginUndoGrouping() }
+        registered = now
+        undo?.registerUndo(withTarget: self) { e in MainActor.assumeIsolated { e.restore(old, page, name) } }
+        undo?.setActionName(name)
+    }
+
+    private func restore(_ old: Comic, _ page: Int, _ name: String) {
+        let now = comic, nowPage = pageIndex
+        lastChange = nil
+        comic = old
+        // Whatever the last message said is no longer so.
+        noticeTask?.cancel(); notice = nil
+        if pageIndex != min(page, old.pages.count - 1) { pageIndex = min(page, old.pages.count - 1) }
+        register(now, nowPage, name)
+        tidy()
+    }
+
+    /// Drops selections that no longer exist.
+    private func tidy() {
+        if pageIndex >= comic.pages.count { pageIndex = comic.pages.count - 1 }
+        switch selection {
+        case .none: break
+        case .panels(let ids): let left = page.root.panels.map(\.id).filter(ids.contains); if left.count != ids.count { selection = left.isEmpty ? .none : .panels(left) }
+        case .elements(let ids): let left = page.elements.map(\.id).filter(ids.contains); if left.count != ids.count { selection = left.isEmpty ? .none : .elements(left) }
+        }
+        if let t = typing, element(t) == nil { typing = nil }
+    }
+
+    func changePage(_ name: String, merge: String? = nil, _ body: (inout Page) -> Void) {
+        let i = pageIndex
+        change(name, merge: merge) { body(&$0.pages[i]) }
+    }
+
+    /// Changes panels and carries whatever sits on them along: balloons keep their place, tails stay on the mouths they point at.
+    func reshape(_ name: String, merge: String? = nil, from base: Page? = nil, _ body: (inout Page) -> Void) {
+        changePage(name, merge: merge) { page in
+            var next = base ?? page
+            let before = comic.layout(next)
+            body(&next)
+            let after = comic.layout(next)
+            before.carry(&next.elements, to: after, store: store)
+            page = next
+        }
+    }
+
+    func editPanels(_ name: String, merge: String? = nil, _ body: (inout Panel) -> Void) {
+        let ids = selectedPanels.map(\.id)
+        reshape(name, merge: merge) { page in for id in ids { page.root.updatePanel(id, body) } }
+    }
+
+    func editElements(_ name: String, merge: String? = nil, _ body: (inout Element) -> Void) {
+        let ids = Set(selectedElements.map(\.id))
+        changePage(name, merge: merge) { page in for i in page.elements.indices where ids.contains(page.elements[i].id) { body(&page.elements[i]) } }
+    }
+    func editBalloon(_ name: String, merge: String? = nil, _ body: (inout Balloon) -> Void) {
+        editElements(name, merge: merge) { if case .balloon(var b) = $0 { body(&b); $0 = .balloon(b) } }
+    }
+    func editEffect(_ name: String, merge: String? = nil, _ body: (inout SoundEffect) -> Void) {
+        editElements(name, merge: merge) { if case .effect(var e) = $0 { body(&e); $0 = .effect(e) } }
+    }
+    func editSticker(_ name: String, merge: String? = nil, _ body: (inout Sticker) -> Void) {
+        editElements(name, merge: merge) { if case .sticker(var s) = $0 { body(&s); $0 = .sticker(s) } }
+    }
+
+    /// Follows the file’s name. Not something to undo.
+    func retitle(_ title: String) { comic.title = title }
+
+    // MARK: Pages
+
+    func addPage() {
+        let count = min(max(page.root.panels.count, 1), 6)
+        let t = LayoutTemplate.suited(to: comic.size).first { $0.count == max(count, 2) } ?? LayoutTemplate.suited(to: comic.size)[0]
+        insert([Page(root: t.make(size: comic.frame.size, gutter: comic.style.gutter))], name: "Add Page")
+    }
+
+    func insert(_ pages: [Page], name: String) {
+        let at = pageIndex + 1
+        change(name) { $0.pages.insert(contentsOf: pages, at: at) }
+        pageIndex = at
+    }
+
+    func duplicatePage() {
+        var copy = page
+        copy.id = UUID(); copy.root = copy.root.copied()
+        // Joined balloons have to point at their copies.
+        let ids = Dictionary(uniqueKeysWithValues: copy.elements.map { ($0.id, UUID()) })
+        copy.elements = copy.elements.map { e in
+            switch e {
+            case .balloon(var b): b.id = ids[b.id]!; b.joinedTo = b.joinedTo.flatMap { ids[$0] }; return .balloon(b)
+            case .effect(var x): x.id = ids[x.id]!; return .effect(x)
+            case .sticker(var s): s.id = ids[s.id]!; return .sticker(s)
+            }
+        }
+        insert([copy], name: "Duplicate Page")
+    }
+
+    func deletePage(_ i: Int? = nil) {
+        let i = i ?? pageIndex
+        change("Delete Page") { c in
+            c.pages.remove(at: i)
+            if c.pages.isEmpty { c.pages = [Page()] }
+        }
+    }
+
+    func movePage(_ from: Int, before to: Int) {
+        guard from != to, from + 1 != to else { return }
+        let id = comic.pages[pageIndex].id
+        change("Move Page") { c in let p = c.pages.remove(at: from); c.pages.insert(p, at: to > from ? to - 1 : to) }
+        if let i = comic.pages.firstIndex(where: { $0.id == id }) { pageIndex = i }
+    }
+
+    // MARK: Layout
+
+    func use(_ root: PanelNode, name: String = "Change Layout") {
+        let old = page.root.panels, slots = root.panels.count
+        let busy = old.filter { $0.picture != nil || $0.backdrop != .blank || !$0.note.isEmpty }
+        // Empty panels only matter while there is room for them.
+        let kept = old.count <= slots ? old : busy
+        let left = Array(kept.dropFirst(slots)), before = layout, i = pageIndex
+        change(name) { c in
+            var page = c.pages[i]
+            page.root = root.filled(with: Array(kept.prefix(slots)))
+            guard !left.isEmpty else {
+                before.carry(&page.elements, to: c.layout(page), store: store)
+                c.pages[i] = page
+                return
+            }
+            // Nothing is thrown away: panels that no longer fit start a page of their own.
+            let gone = Set(left.map(\.id))
+            var extra = Page(root: SmartLayout.arrange(left.map { p in p.picture.map { let s = store.size($0.asset); return s.width / max(s.height, 1) } ?? 1 }, size: c.frame.size, gutter: c.style.gutter).filled(with: left))
+            extra.elements = page.elements.filter { e in before.panel(near: e.center).map { gone.contains($0.id) } ?? false }
+            page.elements.removeAll { e in extra.elements.contains { $0.id == e.id } }
+            before.carry(&page.elements, to: c.layout(page), store: store)
+            before.carry(&extra.elements, to: c.layout(extra), store: store)
+            c.pages[i] = page
+            c.pages.insert(extra, at: i + 1)
+        }
+        if !left.isEmpty { say(left.count == 1 ? "One panel didn’t fit, so it has moved to the next page." : "\(left.count) panels didn’t fit, so they have moved to the next page.") }
+    }
+
+    func use(_ t: LayoutTemplate) { use(t.make(size: comic.frame.size, gutter: comic.style.gutter)) }
+
+    func fitLayoutToPictures(dynamic: Bool = false) {
+        let shapes = page.root.panels.map { p in p.picture.map { let s = store.size($0.asset); return s.width / max(s.height, 1) } ?? 1.2 }
+        use(SmartLayout.arrange(shapes.map { CGFloat($0) }, size: comic.frame.size, gutter: comic.style.gutter, dynamic: dynamic), name: "Fit Layout to Pictures")
+    }
+
+    func cut(_ id: UUID, from a: CGPoint, to b: CGPoint) {
+        guard let p = layout.placed(id), let cut = Cut(from: a, to: b, in: p.polygon.bounds) else { return }
+        split(p, cut)
+    }
+
+    func split(_ p: PageLayout.PlacedPanel, _ cut: Cut) {
+        let other = Panel(backdrop: p.panel.backdrop, look: p.panel.look, lookStrength: p.panel.lookStrength, border: p.panel.border)
+        // A sliver can vanish into the gutter altogether, so nothing that small is cut off.
+        var trial = page
+        trial.root.replacePanel(p.id, with: .cut(cut, .panel(p.panel), .panel(other)))
+        let halves = comic.layout(trial).panels.filter { $0.id == p.id || $0.id == other.id }
+        guard halves.count == 2, halves.allSatisfy({ $0.bounds.width >= 12 && $0.bounds.height >= 12 }) else { say("That would leave a panel too small to use."); return }
+        changePage("Cut Panel") { page in
+            let before = PageRenderer.pictureRect(p)
+            page.root.replacePanel(p.id, with: .cut(cut, .panel(p.panel), .panel(other)))
+            // The picture stays where it was: each half keeps its own part.
+            guard let picture = p.panel.picture else { return }
+            let size = store.size(picture.asset), placed = picture.placement(of: size, in: before), after = comic.layout(page)
+            for id in [p.id, other.id] {
+                guard let half = after.placed(id) else { continue }
+                page.root.updatePanel(id) { $0.picture = picture.kept(at: placed, size: size, in: PageRenderer.pictureRect(half)) }
+            }
+        }
+        selection = .panels([p.id])
+    }
+
+    func splitSelected(_ axis: Cut.Axis) {
+        guard let id = selectedPanels.first?.id, let p = layout.placed(id) else { return }
+        split(p, Cut(axis, 0.5))
+    }
+
+    func removeSelectedPanels() {
+        let ids = selectedPanels.map(\.id)
+        guard page.root.panels.count > ids.count else {
+            // The last panel is emptied instead.
+            reshape("Clear Panel") { page in ids.forEach { page.root.updatePanel($0) { $0 = Panel(id: $0.id) } } }
+            return
+        }
+        reshape("Remove Panel") { page in ids.forEach { _ = page.root.removePanel($0) } }
+        selection = .none
+    }
+
+    // MARK: Pictures
+
+    /// Reads files away from the main thread, including what is in them, then hands over their names.
+    func importPictures(_ sources: [PictureSource], then: @escaping @MainActor ([String]) -> Void) {
+        guard !sources.isEmpty else { return }
+        let store = store
+        run(sources.count == 1 ? "Reading picture" : "Reading \(sources.count) pictures") { report in
+            var ids = [String?](repeating: nil, count: sources.count)
+            await withTaskGroup(of: (Int, String?).self) { group in
+                var next = 0, done = 0
+                func start() {
+                    guard next < sources.count else { return }
+                    let i = next, s = sources[i]; next += 1
+                    group.addTask { let id = s.add(to: store); if let id { _ = store.scene(id) }; return (i, id) }
+                }
+                for _ in 0..<4 { start() }
+                for await (i, id) in group { ids[i] = id; done += 1; report(Double(done) / Double(sources.count)); start() }
+            }
+            let good = ids.compactMap { $0 }, bad = sources.count - good.count
+            if bad > 0 { self.say(good.isEmpty ? "That isn’t a picture Suddenly can read." : bad == 1 ? "One file wasn’t a picture and was left out." : "\(bad) files weren’t pictures and were left out.") }
+            if !good.isEmpty { then(good) }
+        }
+    }
+
+    /// Puts pictures into panels: the one they were dropped on, then the empty ones, then new pages.
+    /// Several at once on a page nobody has laid out get a layout that fits them.
+    func place(_ assets: [String], at id: UUID? = nil) {
+        guard !assets.isEmpty else { return }
+        let i = pageIndex
+        if assets.count > 1, page.elements.isEmpty, page.root.panels.allSatisfy({ $0.picture == nil && $0.note.isEmpty && $0.backdrop == .blank }), page.root.panels.count == 1 || (comic.pages.count == 1 && page.root == given) {
+            change("Add Pictures") { c in c.pages.replaceSubrange(i...i, with: SmartLayout.pages(from: assets, comic: c, store: store)) }
+            return
+        }
+        change("Add Pictures") { c in
+            var rest = assets[...]
+            let panels = c.layout(c.pages[i]).panels
+            var slots = panels.filter { $0.panel.picture == nil && $0.id != id }
+            if let id, let p = panels.first(where: { $0.id == id }) { slots.insert(p, at: 0) }
+            else if slots.isEmpty, assets.count == 1, let p = panels.first(where: { selectedPanels.map(\.id).contains($0.id) }) { slots = [p] }
+            for p in slots { guard let a = rest.popFirst() else { break }; c.pages[i].root.updatePanel(p.id) { $0.picture = SmartLayout.framed(a, in: p, store: store) } }
+            if !rest.isEmpty { c.pages.insert(contentsOf: SmartLayout.pages(from: Array(rest), comic: c, store: store), at: i + 1) }
+        }
+    }
+
+    func addSticker(_ asset: String, at p: CGPoint) {
+        let size = store.size(asset), w = min(comic.size.width * 0.42, comic.size.height * 0.42 * size.width / max(size.height, 1))
+        let s = Sticker(asset: asset, center: p, width: w)
+        changePage("Add Cut-out") { $0.elements.append(.sticker(s)) }
+        selection = .elements([s.id])
+    }
+
+    // MARK: Words
+
+    @discardableResult
+    func addBalloon(_ kind: Balloon.Kind, at p: CGPoint, tip: CGPoint? = nil) -> UUID {
+        var b = Balloon(kind: kind, text: "", center: p)
+        if kind != .caption, let tip { b.tails = [Tail(tip: tip, bend: tip.x > p.x ? -0.28 : 0.28)] }
+        changePage("Add \(kind == .caption ? "Caption" : "Balloon")") { $0.elements.append(.balloon(b)) }
+        selection = .elements([b.id]); tool = .select; typing = b.id
+        return b.id
+    }
+
+    func addEffect(at p: CGPoint, _ preset: EffectPreset = EffectPreset.all[0]) {
+        var e = preset.effect(at: p)
+        let width = layout.panel(near: p)?.bounds.width ?? CGFloat(comic.size.width)
+        let k = min(1, width * 0.8 / max(EffectArt(e).reach(e).width, 1))
+        e.size *= k; e.depth *= k; e.outlineWidth *= max(k, 0.6)
+        changePage("Add Sound Effect") { $0.elements.append(.effect(e)) }
+        selection = .elements([e.id]); tool = .select; typing = e.id
+    }
+
+    /// The nearest mouth in the panel under `p`, or somewhere sensible below it.
+    func voice(near p: CGPoint) -> CGPoint {
+        guard let panel = layout.panel(near: p) else { return CGPoint(x: p.x, y: p.y + 60) }
+        if let picture = panel.panel.picture, let scene = store.knownScene(picture.asset), !scene.faces.isEmpty {
+            let size = store.size(picture.asset), rect = PageRenderer.pictureRect(panel)
+            let mouths = scene.faces.map { (picture.pagePoint($0.mouth, size: size, in: rect), picture.pageRect($0.box, size: size, in: rect).height) }.filter { panel.outline.contains($0.0) }
+            if let (m, h) = mouths.min(by: { $0.0.distance(to: p) < $1.0.distance(to: p) }) {
+                let d = max(m.distance(to: p), 1), gap = min(h * 0.5, d * 0.45)
+                return CGPoint(x: m.x + (p.x - m.x) / d * gap, y: m.y + (p.y - m.y) / d * gap)
+            }
+        }
+        return CGPoint(x: p.x + 14, y: min(panel.bounds.maxY - 12, p.y + 62))
+    }
+
+    func letterPages(_ which: Range<Int>? = nil) {
+        let script = Script(parsing: comic.script)
+        guard script.lineCount > 0 else { say("The script has no dialogue yet."); return }
+        letter(script, pages: which ?? 0..<comic.pages.count)
+    }
+
+    func letter(_ script: Script, pages which: Range<Int>, name: String = "Letter Pages", then: (@MainActor () -> Void)? = nil) {
+        let comic = comic, store = store, director = AI.shared.director
+        run("Lettering") { report in
+            var script = script
+            if let director {
+                // Judgment calls only: if Jev can’t be reached, punctuation decides as usual.
+                do { script = try await director.deliveries(for: script) } catch let e as AIFailure { self.say("Lettered without Jev. \(e.localizedDescription)") }
+            }
+            let words = script
+            let pages = await Task.detached { [script = words] () -> [Int: Page] in
+                var out: [Int: Page] = [:]
+                for i in which where script.pages.indices.contains(i) && comic.pages.indices.contains(i) { out[i] = AutoLetterer(comic, store: store).letter(comic.pages[i], with: script.pages[i]) }
+                return out
+            }.value
+            self.change(name) { c in for (i, p) in pages where c.pages.indices.contains(i) && c.pages[i].id == p.id { c.pages[i] = p } }
+            let missing = script.pages.count - self.comic.pages.count
+            if missing > 0 { self.say(missing == 1 ? "The script has one more page than the comic." : "The script has \(missing) more pages than the comic.") }
+            then?()
+        }
+    }
+
+    /// Adds a page for every page the script has and the comic doesn’t.
+    func buildPagesFromScript() {
+        let script = Script(parsing: comic.script)
+        guard !script.pages.isEmpty else { say("Write a script first."); return }
+        change("Build Pages") { c in
+            // An untouched blank page doesn’t count.
+            if c.pages.count == 1, c.pages[0].elements.isEmpty, c.pages[0].root.panels.allSatisfy({ $0.picture == nil && $0.backdrop == .blank }) { c.pages = [] }
+            for i in script.pages.indices where i >= c.pages.count { c.pages.append(PageBuilder.page(for: script.pages[i], comic: c)) }
+        }
+        letter(script, pages: 0..<comic.pages.count, name: "Build Pages")
+    }
+
+    // MARK: Arranging
+
+    func deleteSelection() {
+        switch selection {
+        case .none: break
+        case .elements(let ids):
+            changePage("Delete") { page in
+                page.elements.removeAll { ids.contains($0.id) }
+                for i in page.elements.indices { if case .balloon(var b) = page.elements[i], let j = b.joinedTo, ids.contains(j) { b.joinedTo = nil; page.elements[i] = .balloon(b) } }
+            }
+        case .panels:
+            if selectedPanels.contains(where: { $0.picture != nil }) { editPanels("Remove Picture") { $0.picture = nil; $0.popsOut = false } } else { removeSelectedPanels() }
+        }
+    }
+
+    func duplicateSelection() {
+        let copies = selectedElements.map { $0.duplicated(offset: 14) }
+        guard !copies.isEmpty else { return }
+        changePage("Duplicate") { $0.elements += copies }
+        selection = .elements(copies.map(\.id))
+    }
+
+    func reorder(toFront: Bool) {
+        let ids = selectedElements.map(\.id)
+        changePage(toFront ? "Bring to Front" : "Send to Back") { page in
+            let picked = page.elements.filter { ids.contains($0.id) }, rest = page.elements.filter { !ids.contains($0.id) }
+            page.elements = toFront ? rest + picked : picked + rest
+        }
+    }
+
+    var canJoin: Bool { selectedElements.count > 1 && selectedElements.allSatisfy { if case .balloon(let b) = $0 { return b.kind != .caption }; return false } }
+    var isJoined: Bool { selectedElements.contains { if case .balloon(let b) = $0 { return PageRenderer.family(of: b, in: page).count > 1 }; return false } }
+
+    func joinSelection() {
+        let ids = selectedElements.map(\.id)
+        changePage("Join Balloons") { page in
+            var last: UUID?
+            for i in page.elements.indices where ids.contains(page.elements[i].id) {
+                guard case .balloon(var b) = page.elements[i] else { continue }
+                if let last { b.joinedTo = last; b.tails = [] }
+                last = b.id
+                page.elements[i] = .balloon(b)
+            }
+        }
+    }
+
+    func separateSelection() {
+        let ids = Set(selectedElements.map(\.id))
+        changePage("Separate Balloons") { page in
+            for i in page.elements.indices {
+                guard case .balloon(var b) = page.elements[i], let j = b.joinedTo, ids.contains(b.id) || ids.contains(j) else { continue }
+                b.joinedTo = nil
+                if b.tails.isEmpty { b.tails = [Tail(tip: CGPoint(x: b.center.x + 14, y: b.center.y + 58))] }
+                page.elements[i] = .balloon(b)
+            }
+        }
+    }
+
+    func nudge(_ dx: CGFloat, _ dy: CGFloat) {
+        editElements("Move", merge: "nudge") { $0.center = $0.center.moved(dx, dy) }
+    }
+
+    // MARK: Long jobs
+
+    /// Runs something slow with a progress bar, one job at a time.
+    func run(_ title: String, _ body: @escaping @MainActor (_ report: @escaping @MainActor (Double?) -> Void) async throws -> Void) {
+        task?.cancel()
+        job = Work(title: title, progress: nil)
+        // Quick jobs never show a bar.
+        let show = Task { try await Task.sleep(for: .milliseconds(250)); try Task.checkCancellation(); work = job }
+        isWorking = true
+        task = Task {
+            do { try await body { [weak self] p in guard let self else { return }; job.progress = p; if work != nil { work = job } } }
+            catch is CancellationError {}
+            catch let e as URLError where e.code == .cancelled {}
+            catch { say(error.localizedDescription); Account.shared.explain(error, over: document?.windowForSheet) }
+            show.cancel()
+            if !Task.isCancelled { work = nil; isWorking = false }
+        }
+    }
+
+    private var job = Work(title: "", progress: nil)
+    /// What a long job is on now.
+    func doing(_ title: String) { job.title = title; if work != nil { work = job } }
+
+    func cancelWork() { task?.cancel(); work = nil; isWorking = false }
+
+    private var noticeTask: Task<Void, Never>?
+    func say(_ text: String) {
+        notice = text
+        NSAccessibility.post(element: NSApp.mainWindow as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        noticeTask?.cancel()
+        noticeTask = Task { try? await Task.sleep(for: .seconds(max(4, Double(text.count) / 14))); if !Task.isCancelled { notice = nil } }
+    }
+}
+
+/// Where a picture can come from.
+enum PictureSource: Sendable {
+    case file(URL), data(Data)
+    func add(to store: AssetStore) -> String? {
+        switch self {
+        case .file(let u):
+            let scoped = u.startAccessingSecurityScopedResource(); defer { if scoped { u.stopAccessingSecurityScopedResource() } }
+            return store.add(contentsOf: u)
+        case .data(let d): return store.add(d)
+        }
+    }
+}

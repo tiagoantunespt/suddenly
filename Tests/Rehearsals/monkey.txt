@@ -1,0 +1,5 @@
+# Uses the app at random. A failure names the actions that led to it; the numbers are the seed and how many to do.
+sample
+idle
+monkey 1 120
+idle

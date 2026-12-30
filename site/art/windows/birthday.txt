@@ -1,0 +1,16 @@
+awake
+appearance light
+open $OUT/Seven.suddenly
+size 1280 800
+awake
+idle
+click 270 440
+idle
+wait 2.5
+awake
+shot $OUT/birthday-look.png
+click 270 200
+wait 0.8
+expect words Happy Birthday!
+awake
+shot $OUT/birthday-noise.png

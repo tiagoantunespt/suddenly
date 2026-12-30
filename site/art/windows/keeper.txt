@@ -1,0 +1,30 @@
+awake
+appearance light
+open $OUT/The Keeper.suddenly
+size 1280 800
+awake
+idle
+tap 137 72
+click 160 400
+idle
+wait 2.5
+awake
+shot $OUT/keeper-looks.png
+key escape
+wait 0.5
+awake
+shot $OUT/keeper-script.png
+menu View>Read Comic
+wait 1.2
+key right
+wait 1
+shot $OUT/read-1.png
+key right
+wait 1
+shot $OUT/read-2.png
+key right
+wait 1
+shot $OUT/read-3.png
+key right
+wait 1
+shot $OUT/read-4.png

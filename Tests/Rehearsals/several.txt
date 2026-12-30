@@ -1,0 +1,59 @@
+# Several pictures at once: they fill the panels someone made, and only replace a layout nobody has touched.
+appearance light
+# Untouched: the pictures get pages that fit them.
+blank Comic book
+size 1440 880
+idle
+expect panels 5
+drop 240 100 /Library/User Pictures/Animals/Owl.heic|/Library/User Pictures/Animals/Eagle.heic|/Library/User Pictures/Animals/Parrot.heic
+idle
+expect panels 3
+expect pictures 3
+expect pages 1
+undo
+expect panels 5
+expect pictures 0
+close
+# Cut by hand: the panels stay, and so does the page.
+blank Widescreen
+size 1440 880
+idle
+tap 1227 112
+idle
+expect panels 1
+tool cut
+drag 14 266 946 238
+tool cut
+drag 556 14 524 244
+tool cut
+drag 316 262 350 526
+expect panels 4
+drop 250 130 /Library/User Pictures/Animals/Owl.heic|/Library/User Pictures/Animals/Eagle.heic|/Library/User Pictures/Animals/Parrot.heic|/Library/User Pictures/Animals/Zebra.heic
+idle
+expect panels 4
+expect pictures 4
+expect pages 1
+shot $OUT/several.png
+undo
+expect panels 4
+expect pictures 0
+# More pictures than panels: the rest go on a page of their own.
+drop 250 130 /Library/User Pictures/Animals/Owl.heic|/Library/User Pictures/Animals/Eagle.heic|/Library/User Pictures/Animals/Parrot.heic|/Library/User Pictures/Animals/Zebra.heic|/Library/User Pictures/Animals/Penguin.heic
+idle
+expect panels 4
+expect pictures 4
+expect pages 2
+close
+# A ready-made layout, picked by hand.
+blank Widescreen
+size 1440 880
+idle
+tap 1228 258
+idle
+expect panels 4
+drop 250 130 /Library/User Pictures/Animals/Owl.heic|/Library/User Pictures/Animals/Eagle.heic
+idle
+expect panels 4
+expect pictures 2
+expect pages 1
+close

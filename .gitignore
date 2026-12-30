@@ -1,0 +1,17 @@
+.build/
+build/
+.DS_Store
+*.suddenly
+video/node_modules/
+video/out/
+video/public/sound/
+__pycache__/
+site/node_modules/
+site/dist/
+site/public/Suddenly.zip
+web/node_modules/
+web/dist/
+server/target/
+server/.local/
+server/data/
+server/.env

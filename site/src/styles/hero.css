@@ -1,0 +1,67 @@
+.hero { --b: var(--slant); height: calc(100svh - var(--gutter) * 2); min-height: 620px; max-height: 1180px; container-type: size; isolation: isolate; }
+.hero .art { --fill: #0d2b52; }
+.stage, .stage .scene, .stage .night, .stage .beam, .stage .flash { position: absolute; inset: 0; }
+/* Where the lamp is. Everything else hangs from it. */
+.hero { --lx: 82cqw; --ly: 20cqh; --th: 88cqh; --cat: 86cqh; --cat-x: -8cqh; --cat-y: 36cqh; --far: 58cqh; --near: 74cqh; }
+.stage picture, .stage .cat { position: absolute; }
+.stage picture img { width: 100%; height: 100%; }
+.stage .sky { inset: 0; }
+.stage .sky img { object-fit: cover; object-position: 50% 0; }
+.stage .far, .stage .near { left: -4%; width: 108%; min-width: 1100px; }
+.stage .far { top: var(--far); } .stage .near { top: var(--near); }
+.stage .tower { height: var(--th); width: calc(var(--th) * 0.8929); left: calc(var(--lx) - var(--th) * 0.4141); top: calc(var(--ly) - var(--th) * 0.18); }
+.stage .cat { width: var(--cat); height: var(--cat); left: var(--cat-x); top: var(--cat-y); }
+.stage .cat picture { inset: 0; }
+.stage .cat .eyes { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .lamp { position: absolute; left: var(--lx); top: var(--ly); width: 0; height: 0; }
+.stage .night { background: #37a5ec; }
+.stage .night .tone { --tone: #1a63b9; }
+
+@property --open { syntax: '<angle>'; inherits: true; initial-value: 180deg; }
+@property --axis { syntax: '<angle>'; inherits: true; initial-value: 265deg; }
+/* The comic is only there where the light falls. */
+.scene.comic { -webkit-mask: conic-gradient(from calc(var(--axis) - var(--open)) at var(--lx) var(--ly), #000 calc(var(--open) * 2), #0000 0); mask: conic-gradient(from calc(var(--axis) - var(--open)) at var(--lx) var(--ly), #000 calc(var(--open) * 2), #0000 0); }
+.scene.comic.whole { -webkit-mask: none; mask: none; }
+.stage .beam { transform-origin: var(--lx) var(--ly); }
+.cone { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.flown svg { position: absolute; overflow: visible; max-width: none; will-change: transform; }
+.stage .flash { background: var(--light); opacity: 0; pointer-events: none; }
+
+.narrator { position: absolute; z-index: 2; left: clamp(24px, 6cqw, 96px); top: clamp(96px, 16cqh, 170px); font-size: clamp(1.4rem, 1rem + 1.9vw, 2.9rem); visibility: hidden; }
+
+.hero .copy { position: absolute; z-index: 3; left: max(55cqh, 35.5cqw); top: 43.5cqh; width: max-content; max-width: 46cqw; }
+.hero h1 { font-size: clamp(1.9rem, 1rem + 2.7cqw, 4.1rem); display: flex; flex-direction: column; align-items: flex-start; }
+.hero h1 .box { position: relative; white-space: nowrap; box-shadow: 0.11em 0.13em 0 var(--ink); }
+.hero h1 .one { rotate: -1.6deg; z-index: 2; } .hero h1 .two { rotate: -0.6deg; z-index: 1; }
+.hero h1 .two { margin: -0.02em 0 0 0.6em; }
+.hero .says { position: relative; background: #fff; border: var(--line) solid var(--ink); margin: 0.35em 0 0 0.35em; padding: 0.8em 1.05em 0.85em; font-size: clamp(1rem, 0.86rem + 0.42vw, 1.22rem); line-height: 1.42; font-weight: 500; width: min(100%, 27.5rem); }
+.hero .actions { position: relative; margin-left: 0.3em; display: flex; gap: 14px 16px; margin-top: clamp(16px, 2.6cqh, 28px); }
+.hero .fine { margin-top: 0.5em; font-size: 0.84em; font-weight: 400; color: #3b3a4c; }
+
+.switch { position: absolute; z-index: 4; right: clamp(16px, 2.2cqw, 34px); bottom: clamp(16px, 3cqh, 34px); display: flex; background: #fff; border: var(--line) solid var(--ink); }
+.switch button { position: relative; z-index: 1; font: 700 clamp(1rem, 0.94rem + 0.2vw, 1.15rem)/1 Letters, sans-serif; padding: 0.78em 1em 0.68em; }
+.switch i { position: absolute; z-index: 0; inset: 0 50% 0 0; background: var(--yellow); }
+.switch [data-as='comic'][aria-pressed='true'] ~ i { inset: 0 0 0 50%; }
+
+/* Before the lamp comes on. */
+.js .hero:not(.on) :is(.scene, .copy, .switch) { visibility: hidden; }
+.js .hero.on.whole .scene.photo { visibility: hidden; }
+.stage picture, .stage .cat, .stage .beam { will-change: transform; }
+.lamp-touch { position: absolute; z-index: 2; left: calc(var(--lx) - 6cqh); top: calc(var(--ly) - 9cqh); width: 12cqh; height: 16cqh; cursor: pointer; }
+
+@media (max-width: 1100px) { .hero { --lx: 84cqw; } .hero .copy { left: 50cqh; max-width: 50cqw; } .hero .actions .btn { font-size: 1.08rem; padding-inline: 1.15em; } .switch { right: auto; left: 18px; } }
+
+/* On a narrow screen the picture gets a panel of its own, and the words break out of its lower edge. */
+@media (max-width: 860px) {
+  .hero { --fh: clamp(340px, 112vw, 58svh); height: auto; min-height: 0; max-height: none; container-type: normal; --lx: 83cqw; --ly: 25cqh; --th: 88cqh; --cat: 66cqh; --cat-x: -5cqh; --cat-y: 44cqh; --far: 66cqh; --near: 80cqh; }
+  .hero > .frame { position: relative; inset: auto; height: var(--fh); container-type: size; }
+  .stage .far, .stage .near { min-width: 760px; }
+  .narrator { left: 14px; top: 76px; font-size: 1.35rem; }
+  .hero .copy { position: relative; left: 0; top: 0; width: auto; max-width: 34rem; margin: -2.4rem 0 0; padding: 0 2px 14px 6px; }
+  .hero h1 { font-size: clamp(2.2rem, 10.6vw, 4rem); }
+  .hero h1 .two { margin-left: 0.4em; }
+  .hero .says { margin: 0; padding: 1.1em 4px 0; background: none; border: 0; font-size: 1.12rem; width: auto; }
+  .hero .actions { margin: 20px 0 0; flex-wrap: wrap; } .hero .actions .btn { flex: 1 1 auto; }
+  .hero .actions .btn { font-size: 1.2rem; }
+  .switch { bottom: auto; top: calc(var(--fh) - 92px); left: auto; right: 14px; } .switch button { font-size: 0.98rem; }
+}

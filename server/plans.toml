@@ -1,0 +1,45 @@
+# What each plan costs and includes. Change it here, restart the server, then run
+# `suddenly-server stripe-setup` so Stripe has matching products and prices.
+#
+# A picture costs about $0.04 and a script about $0.02 through OpenRouter with these models (December 2026).
+
+text_model = "anthropic/claude-sonnet-5.6"
+image_model = "google/gemini-nano-banana-2.1"
+currency = "usd"
+
+# The three stages of drawing a comic.
+
+[[plans]]
+id = "pencils"
+name = "Pencils"
+words = "Make comics in the app, give them a page of their own."
+month = 0
+year = 0
+# On the free plan these come once, not every month.
+pictures = 6
+scripts = 5
+storage_mb = 500
+# Shows "Made with Suddenly" at the foot of the page.
+credit = true
+
+[[plans]]
+id = "inks"
+name = "Inks"
+words = "Suddenly draws the panels for you, about 25 pages a month."
+month = 12
+year = 120
+pictures = 150
+scripts = 100
+storage_mb = 10000
+credit = false
+
+[[plans]]
+id = "colors"
+name = "Colors"
+words = "For a comic every week, about 75 pages a month."
+month = 29
+year = 290
+pictures = 450
+scripts = 300
+storage_mb = 50000
+credit = false

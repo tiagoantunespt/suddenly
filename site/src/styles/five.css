@@ -1,0 +1,31 @@
+/* One photo in five looks: five pictures cut to line up, so the face stays whole while its ink changes. */
+.five { --a: calc(var(--slant) * 0.9); --b: calc(var(--slant) * -0.8); height: clamp(560px, 58vw, 94vh); }
+.five .art { --fill: var(--ink); }
+.strip, .strip .cut { position: absolute; inset: 0; }
+.strip .cut { --e0: 0; --e1: 20; clip-path: polygon(calc(var(--e0) * 1% + 3.4% + var(--line) / 2) 0, calc(var(--e1) * 1% + 3.4% - var(--line) / 2) 0, calc(var(--e1) * 1% - 3.4% - var(--line) / 2) 100%, calc(var(--e0) * 1% - 3.4% + var(--line) / 2) 100%); }
+.strip .ink { --e0: -10; --e1: 30; } .strip .newsprint { --e0: 30; --e1: 43; } .strip .pop { --e0: 43; --e1: 57; } .strip .noir { --e0: 57; --e1: 70; } .strip .manga { --e0: 70; --e1: 110; }
+.strip .cut picture, .strip .cut img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+.strip .cut { will-change: clip-path; }
+.signs { position: absolute; z-index: 2; left: calc(var(--pad) * 0.7); top: calc(var(--slant) * 0.62 + var(--pad) * 0.42); font-size: clamp(2.6rem, 1.2rem + 4.4vw, 6rem); line-height: 0.9; pointer-events: none; }
+.signs span { display: block; width: max-content; background: #fff; border: var(--line) solid var(--ink); padding: 0.16em 0.24em 0.14em; box-shadow: 0.08em 0.1em 0 var(--ink); rotate: -1.4deg; }
+.signs span + span { margin: -0.07em 0 0 0.42em; rotate: 0.5deg; position: relative; }
+.names { position: absolute; inset: auto 0 calc(var(--slant) * 0.8 + 26px); height: 0; }
+.names button { position: absolute; bottom: 0; left: 0; translate: -50% 0; background: #fff; border: var(--line) solid var(--ink); font: 700 clamp(1.05rem, 0.96rem + 0.4vw, 1.35rem)/1 Letters, sans-serif; padding: 0.55em 0.7em 0.42em; white-space: nowrap; transition: background .15s; text-align: left; display: grid; }
+.names button { --half: 5%; left: clamp(var(--half), var(--x) * 1%, 100% - var(--half)); }
+.names .ink { --x: 15; } .names .newsprint { --x: 34; } .names .pop { --x: 48; } .names .noir { --x: 61; } .names .manga { --x: 82; }
+.names button span { font: 400 var(--small)/1.3 var(--mac); display: block; max-width: 0; max-height: 0; overflow: hidden; opacity: 0; transition: opacity .2s; }
+.names button[aria-pressed='true'] { background: var(--yellow); z-index: 2; }
+.names button[aria-pressed='true'] span { max-width: 17rem; max-height: 3em; opacity: 1; padding-top: 0.35em; }
+.before { position: absolute; z-index: 3; right: calc(var(--pad) * 0.62); top: calc(var(--slant) * 0.9 + var(--pad) * 0.3); width: clamp(130px, 15.5vw, 250px); background: #fff; border: var(--line) solid var(--ink); padding: 0.55em 0.55em 0; rotate: 4deg; box-shadow: 6px 8px 0 #14121a40; pointer-events: none; }
+.before img { width: 100%; aspect-ratio: 1.42; object-fit: cover; }
+.before figcaption { font: 700 1.1rem/1 Letters, sans-serif; padding: 0.62em 0.1em 0.5em; }
+@media (max-width: 760px) {
+  .five { height: min(126vw, 84svh); }
+  .strip { top: calc(var(--slant) + 84px); clip-path: polygon(0 0, 100% 12px, 100% 100%, 0 100%); }
+  .five .signs { font-size: 10.4vw; }
+  .names button { --half: 10%; } .names .newsprint { --half: 15%; } .names button[aria-pressed='true'] { --half: 24%; }
+  .names button { font-size: 0.95rem; padding: 0.55em 0.55em 0.42em; }
+  .names button:nth-child(odd) { bottom: 46px; }
+  .names button[aria-pressed='true'] span { white-space: normal; width: 9.5rem; max-height: 4em; }
+  .before { width: 23vw; right: 12px; padding: 0.35em 0.35em 0; } .before figcaption { font-size: 0.86rem; }
+}

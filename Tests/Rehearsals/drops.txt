@@ -1,0 +1,32 @@
+# Dropping pictures on panels, then saving twice and printing. Uses pictures that come with macOS.
+blank Comic book
+wait 0.4
+expect panels 5
+drop 240 100 /Library/User Pictures/Animals/Owl.heic
+idle
+expect pictures 1
+drop 120 360 /Library/User Pictures/Animals/Eagle.heic|/Library/User Pictures/Animals/Parrot.heic
+idle
+expect pictures 3
+undo
+expect pictures 1
+redo
+expect pictures 3
+click 120 100
+expect asset yes
+shot $OUT/p1.png
+save $OUT/Dropped.suddenly
+drop 120 600 /Library/User Pictures/Animals/Penguin.heic
+idle
+expect pictures 4
+autosave
+printout $OUT/Printed.pdf
+# A file that isn't there, and one that isn't a picture.
+drop 380 600 /tmp/no-such-picture.png
+idle
+expect pictures 4
+print-notice
+drop 380 600 /etc/hosts|/Library/User Pictures/Animals/Zebra.heic
+idle
+expect pictures 5
+print-notice

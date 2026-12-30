@@ -1,0 +1,32 @@
+# The assistant as a person uses it, against the stand-in server.
+# Positions are in points from the top left of the sheet, or from the bottom right when negative.
+appearance light
+blank Comic book
+wait 0.4
+menu Tools>Write or Draw with AI…
+wait 0.7
+expect windows 2
+tap 250 122
+type Two people want the last biscuit
+shot $OUT/j1.png
+tap -71 -35
+wait 0.8
+idle
+expect windows 1
+expect title The Last Biscuit
+expect window The Last Biscuit
+expect panels 4
+expect pictures 0
+menu Tools>Write or Draw with AI…
+wait 0.7
+tap 277 34
+wait 0.4
+shot $OUT/j2.png
+tap -60 -35
+wait 0.8
+idle
+expect windows 1
+expect pictures 4
+shot $OUT/j3.png
+undo
+expect pictures 0

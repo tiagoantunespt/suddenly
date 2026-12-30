@@ -1,0 +1,9 @@
+TITLE: How a Lighthouse Works
+
+PAGE 1
+PANEL 1: A lighthouse at night.
+CAPTION: How a *lighthouse* works, by class 4B
+PANEL 2: The lamp.
+CAPTION: The lamp is small. The *lens* around it bends the light into one long beam.
+PANEL 3: The cat finds out.
+CAPTION: Each one blinks in its own way, so sailors can tell *which* it is.

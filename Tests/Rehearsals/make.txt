@@ -1,0 +1,23 @@
+# A whole comic from one sentence. The page on the web hands it over like this. Nothing may start by itself.
+appearance light
+link suddenly://make?idea=Two%20people%20want%20the%20last%20biscuit%20%2B%20a%20dragon&pages=1&style=manga
+wait 0.8
+expect windows 1
+expect documents 0
+shot $OUT/m1.png
+tap -90 -40
+wait 0.5
+expect documents 1
+idle
+expect windows 1
+expect title The Last Biscuit
+expect panels 4
+expect pictures 4
+expect elements 6
+expect notice Drew 4 panels for $0.16.
+shot $OUT/m2.png
+undo
+expect pictures 0
+expect title Untitled
+redo
+expect pictures 4

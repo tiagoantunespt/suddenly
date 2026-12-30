@@ -1,0 +1,58 @@
+# Makes the film's page in the real app, the way the film shows it, with a picture of the window after every step.
+# Run by session.sh, which fills in $PHOTOS and $OUT.
+appearance light
+blank Widescreen
+size 1440 880
+idle
+# The layout with one panel.
+tap 1227 112
+idle
+save $OUT/cut0.suddenly
+# The little pictures of the looks take a moment.
+wait 2.5
+shot $OUT/1-blank.png
+tool cut
+drag 14 266 946 238
+expect panels 2
+save $OUT/cut1.suddenly
+tool cut
+drag 556 14 524 244
+expect panels 3
+save $OUT/cut2.suddenly
+tool cut
+drag 316 262 350 526
+expect panels 4
+save $OUT/cut3.suddenly
+key escape
+wait 0.3
+shot $OUT/4-cut.png
+drop 250 130 $PHOTOS/night.jpg
+idle
+shot $OUT/5-drop.png
+drop 740 130 $PHOTOS/lamp.jpg
+idle
+shot $OUT/6-drop.png
+drop 160 400 $PHOTOS/startled.jpg
+idle
+shot $OUT/7-drop.png
+drop 640 400 $PHOTOS/door.jpg
+idle
+key escape
+wait 0.3
+shot $OUT/8-drop.png
+expect pictures 4
+save $OUT/pictures.suddenly
+# The cat, so that its looks show on the right.
+click 160 400
+wait 0.4
+shot $OUT/8-picture.png
+script The Keeper\n\nPAGE 1\nPANEL 1: A cat on a wall.\nCAPTION: It was an ordinary night.\nCAT (thinking): Nobody has fed me since *Tuesday*.\nPANEL 2: The lamp bursts into life.\nSFX: KLANG!\nPANEL 3: Close on the cat.\nCAT (shouting): ?!\nPANEL 4: A robot in the doorway.\nROBOT (radio): Good evening. I am the new keeper.\nCAT: Do you have *fish*?
+tap 137 72
+wait 0.4
+shot $OUT/9-script.png
+menu Tools>Letter This Page from Script
+idle
+wait 2.5
+expect elements 6
+shot $OUT/10-lettered.png
+save $OUT/lettered.suddenly

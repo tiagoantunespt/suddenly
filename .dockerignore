@@ -1,0 +1,14 @@
+# Only what the web side needs. No keys, no people's pictures, no Mac app.
+*
+!server
+!web
+!site
+!scripts/Info.plist
+**/node_modules
+**/dist
+**/.DS_Store
+**/.env
+server/target
+server/.local
+server/data
+site/art

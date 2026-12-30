@@ -1,0 +1,9 @@
+TITLE: Potential
+
+PAGE 1
+PANEL 1: Two of them, one empty bowl.
+CAT: This is *empty*.
+PANEL 2: The robot, hopeful.
+ROBOT (radio): It is full of *potential*.
+PANEL 3: The cat is not.
+CAT: Potential is not a *fish*.

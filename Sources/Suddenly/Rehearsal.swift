@@ -1,0 +1,416 @@
+#if DEBUG
+import AppKit
+import ComicCore
+
+/// Plays a list of steps against the real interface, so it can be checked without anyone at the keyboard.
+/// Debug builds only: set SUDDENLY_REHEARSAL to a file of steps. See scripts/rehearse.sh.
+private final class Drag: NSObject, NSDraggingInfo {
+    let draggingPasteboard: NSPasteboard, draggingLocation: NSPoint, draggingDestinationWindow: NSWindow?
+    init(_ board: NSPasteboard, _ place: NSPoint, _ window: NSWindow) { draggingPasteboard = board; draggingLocation = place; draggingDestinationWindow = window }
+    var draggingSourceOperationMask: NSDragOperation { .copy }
+    var draggedImageLocation: NSPoint { draggingLocation }
+    var draggedImage: NSImage? { nil }
+    var draggingSource: Any? { nil }
+    var draggingSequenceNumber: Int { 1 }
+    var draggingFormation = NSDraggingFormation.default, animatesToDestination = false, numberOfValidItemsForDrop = 1
+    var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+    func slideDraggedImage(to screenPoint: NSPoint) {}
+    func enumerateDraggingItems(options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: @escaping (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
+    func resetSpringLoading() {}
+}
+
+@MainActor
+enum Rehearsal {
+    private static var failures = 0
+    static let isOn = ProcessInfo.processInfo.environment["SUDDENLY_REHEARSAL"] != nil
+
+    static func startIfAsked() -> Bool {
+        guard let path = ProcessInfo.processInfo.environment["SUDDENLY_REHEARSAL"], let raw = try? String(contentsOfFile: path, encoding: .utf8) else { return false }
+        let text = raw.replacingOccurrences(of: "$OUT", with: ProcessInfo.processInfo.environment["OUT"] ?? NSTemporaryDirectory())
+        // So a run that gets stuck still shows how far it came, and one that throws stops there and then.
+        setvbuf(stdout, nil, _IOLBF, 0)
+        UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
+        Task {
+            for line in text.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) }) where !line.isEmpty && !line.hasPrefix("#") {
+                do { try await perform(line) } catch { failures += 1; print("FAIL  \(line)\n      \(error.localizedDescription)") }
+            }
+            print(failures == 0 ? "All steps passed." : "\(failures) step(s) failed.")
+            exit(failures == 0 ? 0 : 1)
+        }
+        return true
+    }
+
+    struct Problem: LocalizedError { var errorDescription: String?; init(_ s: String) { errorDescription = s } }
+
+    private static var controller: ComicWindowController? { NSDocumentController.shared.documents.last?.windowControllers.first as? ComicWindowController }
+    private static func front() throws -> ComicWindowController { guard let c = controller else { throw Problem("no comic is open") }; return c }
+    private static func settle(_ s: Double = 0.12) async { try? await Task.sleep(for: .seconds(s)) }
+
+    private static func perform(_ line: String) async throws {
+        let parts = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init), verb = parts[0], rest = String(line.dropFirst(verb.count)).trimmingCharacters(in: .whitespaces)
+        let numbers = parts.dropFirst().compactMap(Double.init)
+        switch verb {
+        case "welcome": Welcome.show()
+        case "sample": Welcome.openSample()
+        case "blank": Welcome.blank(PageSize.all.first { $0.name == rest } ?? .comicBook)
+        case "pictures": Welcome.start(with: rest.components(separatedBy: "|").map { .file(URL(fileURLWithPath: $0)) })
+        case "open": _ = try await NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: rest), display: true)
+        case "save", "autosave":
+            let d = try front().document as! NSDocument, start = CACurrentMediaTime()
+            if verb == "save" { try await d.save(to: URL(fileURLWithPath: rest), ofType: ComicPackage.typeIdentifier, for: .saveAsOperation) }
+            else { try await d.save(to: d.fileURL!, ofType: ComicPackage.typeIdentifier, for: .autosaveInPlaceOperation) }
+            print(String(format: "      took %.0f ms", (CACurrentMediaTime() - start) * 1000))
+        case "wait": await settle(numbers.first ?? 0.5)
+        case "idle":
+            for _ in 0..<200 { await settle(0.05); if let e = controller?.editor, !e.isWorking, !e.pictures.isBusy { await settle(0.2); if !e.isWorking, !e.pictures.isBusy { return } } }
+            throw Problem("still busy after ten seconds")
+        case "size": let w = try front().window!; w.setContentSize(NSSize(width: numbers[0], height: numbers[1]))
+        case "click", "drag": try await pointer(verb, numbers, Set(parts))
+        case "type": for c in rest { try key(String(c), 0); await settle(0.004) }
+        case "key":
+            let codes: [String: (String, UInt16)] = ["return": ("\r", 36), "escape": ("\u{1b}", 53), "tab": ("\t", 48), "delete": ("\u{7f}", 51), "space": (" ", 49),
+                "left": ("\u{F702}", 123), "right": ("\u{F703}", 124), "up": ("\u{F700}", 126), "down": ("\u{F701}", 125)]
+            guard let k = codes[parts[1]] else { throw Problem("unknown key \(parts[1])") }
+            try key(k.0, k.1, parts.contains("option") ? .option : parts.contains("shift") ? .shift : [])
+        case "write": try front().editor.write(.init(idea: rest))
+        case "draw": try front().editor.draw(.allEmpty, style: .clear, reletter: true)
+        case "match": try front().editor.matchPictures()
+        case "script": try front().editor.change("Script") { $0.script = rest.replacingOccurrences(of: "\\n", with: "\n") }
+        case "appearance": NSApp.appearance = NSAppearance(named: rest == "light" ? .aqua : .darkAqua)
+        case "awake": awaken()
+        case "settings": SettingsWindow.show(SettingsWindow.Pane(rawValue: rest))
+        case "tap": try tap(numbers); await settle(0.3)
+        case "windows": for w in NSApp.orderedWindows where w.isVisible { print("      \(type(of: w)) “\(w.title)” \(Int(w.frame.width))×\(Int(w.frame.height)) level \(w.level.rawValue)") }
+        case "export":
+            let o = ExportPanel.Options(), url = URL(fileURLWithPath: rest)
+            o.format = Exporter.Format.allCases.first { $0.rawValue == url.pathExtension } ?? .png; o.fine = 0; o.reveal = false
+            ExportPanel.export(try front().editor, o, to: url)
+        case "link": Links.open(URL(string: rest)!)
+        case "agent": print("      " + (try await agent(parts[1], parts.dropFirst(2).joined(separator: " "))).replacingOccurrences(of: "\n", with: "\n      "))
+        case "undo": try front().editor.undo?.undo()
+        case "redo": try front().editor.undo?.redo()
+        case "close": let d = try front().document as! NSDocument; d.updateChangeCount(.changeCleared); d.close()
+        case "drop":
+            // Positions are on the page, like clicks. Uses a pasteboard of its own, never the person’s.
+            let w = try front().window!, canvas = try canvas(in: w), board = NSPasteboard.withUniqueName(), names = rest.components(separatedBy: " ").dropFirst(2).joined(separator: " ")
+            board.writeObjects(names.components(separatedBy: "|").map { URL(fileURLWithPath: $0) as NSURL })
+            let drag = Drag(board, canvas.convert(NSPoint(x: numbers[0] + CanvasView.margin, y: numbers[1] + CanvasView.margin), to: nil), w)
+            guard canvas.draggingEntered(drag) == .copy, canvas.performDragOperation(drag) else { throw Problem("the drop was refused") }
+            canvas.draggingEnded(drag); board.releaseGlobally()
+        case "printout":
+            let op = try (front().document as! NSDocument).printOperation(withSettings: [:])
+            op.printInfo.jobDisposition = .save; op.printInfo.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = URL(fileURLWithPath: rest)
+            op.showsPrintPanel = false; op.showsProgressPanel = false
+            guard op.run() else { throw Problem("printing failed") }
+        case "tool": try front().editor.tool = Tool(rawValue: rest) ?? .select
+        case "menu": try menu(rest)
+        case "shot": try shoot(rest)
+        case "expect": try expect(parts[1], parts.dropFirst(2).joined(separator: " "))
+        case "monkey": try await monkey(UInt64(numbers[0]), Int(numbers[1]))
+        case "print": print(rest)
+        case "print-notice": print("      the app says: \(try front().editor.notice ?? "nothing")")
+        default: throw Problem("unknown step")
+        }
+        await settle()
+        if verb != "shot" && verb != "print" { print("ok    \(line)") }
+    }
+
+    /// Does what an agent would: starts the helper inside the app, asks it for one thing and waits. Meanwhile the app goes on, as it has to.
+    private static func agent(_ tool: String, _ arguments: String) async throws -> String {
+        let p = Process(), into = Pipe(), out = Pipe()
+        p.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/suddenly"); p.arguments = ["mcp"]; p.standardInput = into; p.standardOutput = out
+        try p.run()
+        for m in [#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"codex","version":"1"}}}"#,
+                  #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"\#(tool)","arguments":\#(arguments.isEmpty ? "{}" : arguments)}}"#] { into.fileHandleForWriting.write(Data((m + "\n").utf8)) }
+        for try await line in out.fileHandleForReading.bytes.lines {
+            guard let m = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any], m["id"] as? Int == 2 else { continue }
+            try into.fileHandleForWriting.close()
+            guard let r = m["result"] as? [String: Any], let text = (r["content"] as? [[String: Any]])?.first?["text"] as? String else { throw Problem(line) }
+            if r["isError"] as? Bool == true { throw Problem(text) }
+            return text
+        }
+        throw Problem("the helper said nothing")
+    }
+
+    /// Positions are on the page, in points.
+    private static func pointer(_ verb: String, _ n: [Double], _ words: Set<String>) async throws {
+        let w = try front().window!, canvas = try canvas(in: w)
+        func place(_ x: Double, _ y: Double) -> NSPoint { canvas.convert(NSPoint(x: x + CanvasView.margin, y: y + CanvasView.margin), to: nil) }
+        var flags: NSEvent.ModifierFlags = []
+        if words.contains("shift") { flags.insert(.shift) }; if words.contains("option") { flags.insert(.option) }
+        func send(_ t: NSEvent.EventType, _ p: NSPoint, _ clicks: Int = 1) throws {
+            guard let e = NSEvent.mouseEvent(with: t, location: p, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1) else { throw Problem("no event") }
+            w.sendEvent(e)
+        }
+        let a = place(n[0], n[1])
+        try send(.leftMouseDown, a)
+        if verb == "drag" {
+            let b = place(n[2], n[3])
+            let steps = n.count > 4 ? Int(n[4]) : 12
+            var times: [Double] = []
+            let began = CACurrentMediaTime()
+            for i in 1...steps {
+                // There and back again, for the long ones.
+                let t = steps > 12 ? abs(sin(CGFloat(i) / 25)) : CGFloat(i) / CGFloat(steps), start = CACurrentMediaTime()
+                try send(.leftMouseDragged, NSPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+                canvas.displayIfNeeded()
+                times.append((CACurrentMediaTime() - start) * 1000)
+                await settle(0.008)
+            }
+            try send(.leftMouseUp, b)
+            if words.contains("quietly") { return }
+            times.sort()
+            // Rests of 8 ms between steps cap this at 125.
+            print(String(format: "      each step took %.1f ms, the slowest %.1f ms; %.0f steps a second", times[times.count / 2], times.last!, Double(steps) / (CACurrentMediaTime() - began)))
+        } else {
+            try send(.leftMouseUp, a)
+            if words.contains("twice") { try send(.leftMouseDown, a, 2); try send(.leftMouseUp, a, 2) }
+        }
+    }
+
+    /// Uses the app at random, then checks what must hold whatever anyone does: every page can still be laid out,
+    /// undoing everything gives back the comic it started with, redoing everything gives back the result, and saving keeps all of it.
+    private static func monkey(_ seed: UInt64, _ count: Int) async throws {
+        var dice = Dice(seed), recent: [String] = []
+        let e = try front().editor, first = e.comic, canvas = try canvas(in: front().window!)
+        let commands = ["Edit>Duplicate", "Edit>Delete", "Edit>Select All", "Page>Add Page", "Page>Duplicate Page", "Page>Delete Page", "Page>Next Page", "Page>Previous Page", "Page>Fit Layout to Pictures",
+            "Page>Fit Layout, Slanted", "Page>Split Panel Top and Bottom", "Page>Split Panel Left and Right", "Page>Remove Panel", "Arrange>Bring to Front", "Arrange>Send to Back", "Arrange>Join Balloons",
+            "Arrange>Separate Balloons", "Tools>Letter This Page from Script", "Tools>Letter All Pages from Script", "Tools>Build Pages from Script", "View>Zoom In", "View>Zoom Out", "View>Fit Page in Window", "View>Pages", "View>Script"]
+        let keys: [(String, UInt16)] = [("\t", 48), ("\u{19}", 48), ("\u{7f}", 51), ("\r", 36), ("\u{1b}", 53), ("\u{F702}", 123), ("\u{F703}", 124), ("\u{F700}", 126), ("\u{F701}", 125), ("\u{F72C}", 116), ("\u{F72D}", 121)]
+        let words = ["Zap", "What now?", "I…", "no NO *no*", "Åh, señor!", "🙂", " ", "supercalifragilisticexpialidocious", "10%"]
+        func roll(_ n: Int) -> Int { Int(dice.next() * Double(n)) }
+        func pick<T>(_ all: [T]) -> T { all[roll(all.count)] }
+        func some(_ r: ClosedRange<Double>) -> Double { r.lowerBound + dice.next() * (r.upperBound - r.lowerBound) }
+        // Mostly on the page, sometimes just off it, and often exactly on something.
+        // Only where it can be seen: at the window’s edge AppKit waits for a real button to come up.
+        func spot() -> [Double] {
+            let seen = canvas.visibleRect.insetBy(dx: 12, dy: 12).offsetBy(dx: -CanvasView.margin, dy: -CanvasView.margin)
+            for _ in 0..<40 {
+                var p = CGPoint(x: some(-25...e.comic.size.width + 25), y: some(-25...e.comic.size.height + 25))
+                if roll(3) == 0, !e.page.elements.isEmpty { p = pick(e.page.elements).center }
+                if seen.contains(p) { return [p.x, p.y] }
+            }
+            return [seen.midX, seen.midY]
+        }
+        func tweak() -> String {
+            switch roll(16) {
+            case 0: let l = pick(Look.allCases); e.editPanels("Change Look") { $0.look = l }; return "panel look \(l)"
+            case 1: let v = some(0...log(6)); e.editPanels("Zoom Picture", merge: "zoom") { $0.picture?.zoom = exp(v) }; return "zoom"
+            case 2: e.editPanels("Flip Picture") { $0.picture?.flipped.toggle() }; return "flip"
+            case 3: e.editPanels("Break the Border") { $0.popsOut.toggle() }; return "break the border"
+            case 4: e.editPanels("Bleed") { $0.bleeds.toggle() }; return "bleed"
+            case 5: let k = pick(Backdrop.Kind.allCases); e.editPanels("Background") { $0.backdrop.kind = k }; return "backdrop \(k)"
+            case 6: let k = pick(Balloon.Kind.allCases); e.editBalloon("Change Balloon") { $0.kind = k }; return "balloon \(k)"
+            case 7: let v = some(0.5...3); e.editBalloon("Lettering Size", merge: "bscale") { $0.scale = v }; return "balloon scale"
+            case 8: let b = some(-1...1), w = some(0.4...2.2); e.editBalloon("Tail") { for i in $0.tails.indices { $0.tails[i].bend = b; $0.tails[i].width = w } }; return "tail"
+            case 9: e.editBalloon("Add Tail") { $0.tails.append(Tail(tip: CGPoint(x: $0.center.x + 14, y: $0.center.y + 58))) }; return "add tail"
+            case 10: let s = pick(SoundEffect.Shape.allCases), a = some(0...1.4); e.editEffect("Warp") { $0.shape = s; $0.amount = a }; return "warp \(s) \(a)"
+            case 11: let v = some(log(10)...log(320)), r = some(-1.57...1.57); e.editEffect("Size", merge: "esize") { $0.size = exp(v); $0.rotation = r }; return "effect size"
+            case 12: let d = some(0...24), o = some(0...10); e.editEffect("Depth", merge: "depth") { $0.depth = d; $0.outlineWidth = o }; return "effect depth"
+            case 13: let v = some(6...22); e.change("Lettering Size", merge: "lsize") { $0.style.letteringSize = v }; return "lettering size"
+            case 14: let l = pick(Look.allCases); e.change("Change Look") { $0.style.look = l }; return "look \(l)"
+            default: guard e.comic.pages.count > 1 else { return "nothing" }; let a = roll(e.comic.pages.count), b = roll(e.comic.pages.count + 1); e.movePage(a, before: b); return "move page \(a) before \(b)"
+            }
+        }
+        func check() throws {
+            for (i, page) in e.comic.pages.enumerated() {
+                let l = e.comic.layout(page)
+                guard !l.panels.isEmpty || page.root.panels.isEmpty else { throw Problem("page \(i + 1) lost its panels") }
+                for p in l.panels { let b = p.bounds; guard b.width.isFinite, b.height.isFinite, b.minX.isFinite, b.minY.isFinite, b.width > 0, b.height > 0 else { throw Problem("page \(i + 1) has a panel at \(b)") } }
+                for x in page.elements { guard x.center.x.isFinite, x.center.y.isFinite else { throw Problem("something on page \(i + 1) is nowhere") } }
+                guard Set(page.root.panels.map(\.id)).count == page.root.panels.count, Set(page.elements.map(\.id)).count == page.elements.count else { throw Problem("page \(i + 1) has twins") }
+            }
+            guard e.comic.pages.indices.contains(e.pageIndex) else { throw Problem("page \(e.pageIndex + 1) of \(e.comic.pages.count) is open") }
+        }
+        var singles = 0, joined: [String] = []
+        for i in 0..<count {
+            var did = ""
+            let before = e.comic, page = e.pageIndex
+            do {
+                switch roll(100) {
+                case 0..<20: let p = spot(), how = pick(["", "", "", "shift", "twice", "twice"]); did = "click \(p) \(how)"; try await pointer("click", p, [how])
+                case 20..<42: let p = spot() + spot() + [5], how = pick(["", "", "shift", "option"]); did = "drag \(p) \(how)"; try await pointer("drag", p, [how, "quietly"])
+                case 42..<50: e.tool = pick(Tool.allCases); did = "tool \(e.tool)"
+                case 50..<62: let k = pick(keys); did = "key \(k.1)"; try key(k.0, k.1, roll(4) == 0 ? .shift : [])
+                case 62..<67: if e.typing != nil { let w = pick(words); did = "type \(w)"; for c in w { try key(String(c), 0) } }
+                case 67..<79: did = tweak()
+                case 79..<91: did = pick(commands); try menu(did)
+                case 91..<97: did = "undo"; if e.undo?.canUndo == true { e.undo?.undo() }
+                default: did = "redo"; if e.undo?.canRedo == true { e.undo?.redo() }
+                }
+            } catch is Problem {} // A command that isn’t available just now.
+            recent.append(did); if recent.count > 8 { recent.removeFirst() }
+            if e.comic.pages.count > 12 { e.deletePage(roll(e.comic.pages.count)) }
+            await pause()
+            // Double-clicking an empty panel asks for a picture.
+            if let w = canvas.window, let s = w.attachedSheet { w.endSheet(s, returnCode: .cancel); await pause() }
+            if i % 25 == 0 { canvas.displayIfNeeded() }
+            // Now and then, one step back and one forth. Work in the background would get in between, so not then.
+            let after = e.comic
+            if after != before, !e.isWorking, roll(3) == 0, !did.hasPrefix("undo"), !did.hasPrefix("redo") {
+                e.undo?.undo(); await pause(); let undone = e.comic
+                e.undo?.redo(); await pause()
+                guard e.comic == after else { throw Problem("after \(i + 1) actions, undo and redo of “\(did)” on page \(page + 1) don’t give the same comic back\(difference(after, e.comic))") }
+                if undone == before { singles += 1 } else { joined.append(did) }
+            }
+            do { try check() } catch { throw Problem("after \(i + 1) actions, \(error.localizedDescription). The last ones: \(recent.joined(separator: ", "))") }
+        }
+        e.typing = nil
+        for _ in 0..<100 { await settle(0.05); if !e.isWorking { break } }
+        await pause()
+        let last = e.comic
+        var back = 0, forth = 0
+        while e.undo?.canUndo == true, back < 20_000 { e.undo?.undo(); back += 1; if back % 50 == 0 { await settle(0.001) } }
+        guard e.comic == first else { throw Problem("undoing all \(back) steps doesn’t give the first comic back\(difference(first, e.comic))") }
+        // As many as were undone: a session that ends with an undo of its own has more to redo than that.
+        while e.undo?.canRedo == true, forth < back { e.undo?.redo(); forth += 1; if forth % 50 == 0 { await settle(0.001) } }
+        guard forth == back, e.comic == last else { throw Problem("undoing \(back) steps and redoing \(forth) doesn’t give the result back\(difference(last, e.comic))") }
+        print("      \(singles) single steps gave back the comic of just before, \(joined.count) went further: \(joined.joined(separator: " | "))")
+        let read = try ComicPackage.read(ComicPackage.wrapper(last, store: e.store)).0
+        guard read == last else { throw Problem("saving changes the comic\(difference(last, read))") }
+        print("      \(count) actions, \(back) steps back and \(forth) forth; \(last.pages.count) pages, \(last.pages.reduce(0) { $0 + $1.root.panels.count }) panels, \(last.pages.reduce(0) { $0 + $1.elements.count }) balloons and effects")
+    }
+
+    /// Lets an event go by, as there always is between two things a person does. The undo manager goes by those.
+    private static func pause() async {
+        if let e = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) { NSApp.postEvent(e, atStart: false) }
+        await settle(0.004)
+    }
+
+    /// The first place where two comics differ.
+    private static func difference(_ a: Comic, _ b: Comic) -> String {
+        if a.pages.count != b.pages.count { return ": \(a.pages.count) pages became \(b.pages.count)" }
+        if a.style != b.style { return ": the style changed" }
+        if a.script != b.script { return ": the script changed" }
+        for (i, (x, y)) in zip(a.pages, b.pages).enumerated() where x != y {
+            if x.root != y.root { return ": the panels of page \(i + 1) changed" }
+            for (p, q) in zip(x.elements, y.elements) where p != q { return ": page \(i + 1) had \(p), now \(q)" }
+            return ": page \(i + 1) changed"
+        }
+        return ": \(a.title), \(a.size) became \(b.title), \(b.size)"
+    }
+
+    private static func canvas(in w: NSWindow) throws -> CanvasView {
+        func find(_ v: NSView) -> CanvasView? { v as? CanvasView ?? v.subviews.lazy.compactMap(find).first }
+        guard let c = w.contentView.flatMap(find) else { throw Problem("no canvas") }
+        return c
+    }
+
+    private static func key(_ s: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) throws {
+        let w = try top()
+        for t in [NSEvent.EventType.keyDown, .keyUp] {
+            guard let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: s, charactersIgnoringModifiers: s, isARepeat: false, keyCode: code) else { continue }
+            w.sendEvent(e)
+        }
+    }
+
+    private static func menu(_ path: String) throws {
+        var menu = NSApp.mainMenu!, item: NSMenuItem?
+        for t in path.components(separatedBy: ">") {
+            guard let i = menu.items.first(where: { $0.title == t || $0.submenu?.title == t }) else { throw Problem("no menu item \(t)") }
+            item = i; if let s = i.submenu { menu = s }
+        }
+        guard let item, let action = item.action else { throw Problem("not a command") }
+        let w = try front()
+        if let v = w as NSMenuItemValidation?, w.responds(to: action), !v.validateMenuItem(item) { throw Problem("the command is disabled") }
+        var r: NSResponder? = w.window?.firstResponder
+        while let x = r { if x.responds(to: action) { x.perform(action, with: item); return }; r = x.nextResponder }
+        if let d = w.document as? NSDocument, d.responds(to: action) { d.perform(action, with: item); return }
+        if let um = w.editor.undo { if path.hasSuffix("Undo") { um.undo(); return }; if path.hasSuffix("Redo") { um.redo(); return } }
+        guard NSApp.sendAction(action, to: item.target, from: item) else { throw Problem("nothing handled it") }
+    }
+
+    /// What a person would be looking at: a sheet, the reader, or the comic itself.
+    private static func top() throws -> NSWindow {
+        guard let w = NSApp.orderedWindows.first(where: { $0.isVisible && $0.frame.width > 100 }) else { throw Problem("no window") }
+        return w
+    }
+
+    /// Clicks a point of the top window by way of the event queue, like a real click.
+    /// Counted in points from its top left corner; negative numbers count from the bottom right.
+    private static func tap(_ n: [Double]) throws {
+        let w = try top(), n = [n[0] < 0 ? w.frame.width + n[0] : n[0], n[1] < 0 ? w.frame.height + n[1] : n[1]]
+        for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let e = NSEvent.mouseEvent(with: t, location: NSPoint(x: n[0], y: w.frame.height - n[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { continue }
+            NSApp.postEvent(e, atStart: false)
+        }
+    }
+
+    private static func refresh(_ v: NSView) { v.layoutSubtreeIfNeeded(); v.displayIfNeeded(); v.subviews.forEach(refresh) }
+
+    /// Draws windows the way they look while somebody uses them, for pictures of the app, without taking the screen from whoever is at it.
+    private static func awaken() {
+        let yes = imp_implementationWithBlock({ _ in true } as @convention(block) (AnyObject) -> Bool)
+        for name in ["_hasActiveAppearance", "_hasKeyAppearance", "_hasMainAppearance", "isKeyWindow", "isMainWindow"] {
+            if let m = class_getInstanceMethod(NSWindow.self, NSSelectorFromString(name)) { method_setImplementation(m, yes) }
+        }
+        for w in NSApp.windows where w.isVisible {
+            for n in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification] { NotificationCenter.default.post(name: n, object: w) }
+            w.contentView?.superview?.needsDisplay = true; w.display()
+        }
+    }
+
+    private static func shoot(_ path: String) throws {
+        let w = try top()
+        w.displayIfNeeded()
+        // With the display asleep nothing reaches the screen, so the window draws itself into a picture. Glass and shadows are missing from those.
+        if CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+            guard let v = w.contentView?.superview, let ctx = CGContext(data: nil, width: Int(v.bounds.width) * 2, height: Int(v.bounds.height) * 2, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw Problem("nothing to draw") }
+            ctx.scaleBy(x: 2, y: 2); ctx.setFillColor(NSColor.windowBackgroundColor.cgColor); ctx.fill(v.bounds)
+            refresh(v)
+            func draw(_ part: NSView, on paper: Bool) {
+                let place = part.convert(part.bounds, to: v)
+                if paper { ctx.setFillColor(NSColor.windowBackgroundColor.cgColor); ctx.fill(place) }
+                if let r = part.bitmapImageRepForCachingDisplay(in: part.bounds) { part.cacheDisplay(in: part.bounds, to: r); if let i = r.cgImage { ctx.draw(i, in: place) } }
+            }
+            draw(v, on: false)
+            // What sits in glass has to be drawn once more by itself.
+            func glass(_ x: NSView) { for y in x.subviews { if "\(type(of: y))".contains("Glass"), let inside = y.subviews.first { draw(inside, on: true) } else { glass(y) } } }
+            glass(v)
+            guard let png = ctx.makeImage().flatMap(Exporter.png) else { throw Problem("nothing drawn") }
+            try png.write(to: URL(fileURLWithPath: path)); return
+        }
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { throw Problem("cannot capture") }
+        let parent = w
+        guard let image = unsafeBitCast(f, to: Capture.self)(.null, 1 << 3, UInt32(parent.windowNumber), 1 << 0 | 1 << 3)?.takeRetainedValue(), let png = Exporter.png(image) else { throw Problem("nothing captured") }
+        try png.write(to: URL(fileURLWithPath: path))
+    }
+
+    private static func expect(_ what: String, _ value: String) throws {
+        if what == "windows" { let n = NSApp.windows.filter { $0.isVisible && $0.frame.width > 100 }.count; guard "\(n)" == value else { throw Problem("there are \(n) windows") }; return }
+        if what == "documents" { let n = NSDocumentController.shared.documents.count; guard "\(n)" == value else { throw Problem("there are \(n) documents") }; return }
+        if what == "visited" { guard let last = Browser.visited.last?.absoluteString, last.contains(value) else { throw Problem("the browser was sent to \(Browser.visited.last?.absoluteString ?? "nowhere")") }; return }
+        if what == "connected" { let is_ = Account.shared.connection == nil ? "no" : "yes"; guard is_ == value else { throw Problem("connected: \(is_)") }; return }
+        if what == "agents" { let on = KnownAgent.allCases.filter(AgentSetup.standard.isConnected).map(\.rawValue).joined(separator: " "); guard (on.isEmpty ? "none" : on) == value else { throw Problem("connected agents: \(on)") }; return }
+        if what == "clipboard" { let t = NSPasteboard.app.string(forType: .string) ?? "nothing"; guard t.hasPrefix(value) else { throw Problem("the clipboard has: \(t.prefix(200))") }; return }
+        if what == "reading" {
+            // Asks the reader’s layers where the panel ended up, the right way up.
+            guard let v = NSApp.windows.compactMap({ $0.contentView as? ReaderView }).first(where: { $0.window?.isVisible == true }) else { throw Problem("the reader isn’t open") }
+            let r = v.inView; guard "\(Int(r.midX / v.pageSize.width * 3)),\(Int(r.midY / v.pageSize.height * 3))" == value else { throw Problem("the reader shows \(r)") }; return
+        }
+        let e = try front().editor, page = e.page
+        let found: String = switch what {
+        case "pages": "\(e.comic.pages.count)"
+        case "page": "\(e.pageIndex + 1)"
+        case "panels": "\(page.root.panels.count)"
+        case "pictures": "\(page.root.panels.filter { $0.picture != nil }.count)"
+        case "elements": "\(page.elements.count)"
+        case "selection": switch e.selection { case .none: "none"; case .panels(let i): "panels \(i.count)"; case .elements(let i): "elements \(i.count)" }
+        case "words": e.selectedBalloon?.text ?? e.selectedEffect?.text ?? "nothing selected"
+        case "typing": e.typing == nil ? "no" : "yes"
+        case "tails": "\(e.selectedBalloon?.tails.count ?? -1)"
+        case "notice": e.notice ?? "none"
+        case "title": e.comic.title
+        case "work": e.work?.title ?? "none"
+        case "window": try front().window?.title ?? ""
+        case "look": e.comic.style.look.rawValue
+        case "script": e.comic.script.components(separatedBy: "\n").first ?? ""
+        case "sidebar": e.sidebar == .pages ? "pages" : "script"
+        case "asset": e.selectedPanels.first?.picture == nil ? "no" : "yes"
+        default: "?"
+        }
+        guard found == value else { throw Problem("\(what) is \(found), not \(value)") }
+    }
+}
+#endif

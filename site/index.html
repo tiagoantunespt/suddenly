@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suddenly, a free comic maker for the Mac</title>
+<meta name="description" content="Suddenly turns your photos into comic pages on your Mac. Drop in pictures, type what everyone says, and it does the inking and the lettering. Then publish them on a page of your own. Free and open source.">
+<meta name="theme-color" content="#14121a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Suddenly, your photos are a comic">
+<meta property="og:description" content="A free comic maker for the Mac. Drop in pictures, type what everyone says, and it does the inking and the lettering. Then give your comics a page of their own.">
+<meta property="og:image" content="{{url}}/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A startled cat sits on a wall by the sea. A lighthouse beam spells the word Suddenly.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/letters-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/boom.woff2" as="font" type="font/woff2" crossorigin>
+<script src="./scripts-on.js"></script>
+<link rel="stylesheet" href="/src/styles/main.css">
+<noscript><style>#hello .away { position: static; width: auto; height: auto; margin: 0; clip-path: none; background: #ee3524; color: #fff; border: 5px solid #14121a; padding: 0.24em 0.44em 0.2em; font: 700 1em/1.08 Letters, sans-serif; } .stage .beam { display: none; } .switch, .bar .more { display: none !important; }</style></noscript>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+
+<header class="bar" id="bar">
+  <a class="home" href="#top" aria-label="Suddenly, back to the top"><img src="/icon-180.png" width="52" height="52" alt=""></a>
+  <nav aria-label="On this page" id="menu">
+    <a href="#make">Try it</a>
+    <a href="#looks">Looks</a>
+    <a href="#app">The app</a>
+    <a href="#share">Your page</a>
+    <a href="#plans">Prices</a>
+    <a href="#questions">Questions</a>
+  </nav>
+  <button class="more" type="button" aria-expanded="false" aria-controls="menu"><span class="away">Show the menu</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h10v8H3zM15.5 3H21v8h-5.5zM3 13.5h5.5V21H3zM11 13.5h10V21H11z" fill="currentColor"/></svg></button>
+  <a class="in" data-link="app" href="/app">Sign in</a>
+  <a class="btn yellow small get" href="#download"><span>Download</span></a>
+</header>
+
+<main id="content">
+
+<section class="panel hero" id="top" aria-labelledby="hello">
+  <div class="frame"><div class="art">
+    <div class="stage" aria-hidden="true">
+      <div class="scene photo">
+        <picture class="sky"><source type="image/avif" srcset="/art/sky-dark-900.avif 900w, /art/sky-dark-1600.avif 1600w" sizes="100vw"><img src="/art/sky-dark-1600.webp" width="1600" height="1000" alt="" fetchpriority="high"></picture>
+        <picture class="far"><source type="image/avif" srcset="/art/far-dark-1000.avif 1000w, /art/far-dark-1800.avif 1800w" sizes="110vw"><img src="/art/far-dark-1800.webp" width="1800" height="396" alt=""></picture>
+        <picture class="tower"><source type="image/avif" srcset="/art/light-dark-500.avif 500w, /art/light-dark-900.avif 900w" sizes="50vw"><img src="/art/light-dark-900.webp" width="900" height="1008" alt=""></picture>
+        <picture class="near"><source type="image/avif" srcset="/art/near-dark-1000.avif 1000w, /art/near-dark-1800.avif 1800w" sizes="110vw"><img src="/art/near-dark-1800.webp" width="1800" height="396" alt=""></picture>
+        <picture class="cat"><source type="image/avif" srcset="/art/cat-dark-600.avif 600w, /art/cat-dark-1000.avif 1000w" sizes="50vw"><img src="/art/cat-dark-1000.webp" width="1000" height="1000" alt=""></picture>
+      </div>
+      <div class="scene comic">
+        <div class="night"><i class="tone"></i></div>
+        <picture class="sky"><source type="image/avif" srcset="/art/things-1000.avif 1000w, /art/things-2000.avif 2000w" sizes="100vw"><img src="/art/things-2000.webp" width="2000" height="1250" alt=""></picture>
+        <div class="beam"><svg class="cone"></svg><div class="flown"></div></div>
+        <picture class="far"><source type="image/avif" srcset="/art/far-1200.avif 1200w, /art/far-2400.avif 2400w" sizes="110vw"><img src="/art/far-2400.webp" width="2400" height="528" alt=""></picture>
+        <picture class="tower"><source type="image/avif" srcset="/art/light-600.avif 600w, /art/light-1100.avif 1100w" sizes="50vw"><img src="/art/light-1100.webp" width="1100" height="1232" alt=""></picture>
+        <picture class="near"><source type="image/avif" srcset="/art/near-1200.avif 1200w, /art/near-2400.avif 2400w" sizes="110vw"><img src="/art/near-2400.webp" width="2400" height="528" alt=""></picture>
+        <div class="cat"><picture><source type="image/avif" srcset="/art/cat-700.avif 700w, /art/cat-1200.avif 1200w" sizes="50vw"><img src="/art/cat-1200.webp" width="1200" height="1200" alt=""></picture>
+          <svg class="eyes" viewBox="0 0 1500 1500"><g class="pupil"><circle cx="678" cy="402" r="24" fill="#14121a"/><circle cx="670" cy="394" r="7.5" fill="#fff"/></g><g class="pupil"><circle cx="846" cy="397" r="22" fill="#14121a"/><circle cx="838.5" cy="390" r="7" fill="#fff"/></g></svg></div>
+      </div>
+      <i class="flash"></i>
+      <i class="lamp"></i>
+    </div>
+  </div></div>
+  <i class="lamp-touch" aria-hidden="true"></i>
+  <p class="narrator box" aria-hidden="true">An ordinary night.</p>
+  <div class="copy">
+    <h1 id="hello"><span class="away">Suddenly,</span> <span class="box one">your photos</span> <span class="box two">are a comic.</span></h1>
+    <div class="says"><p>A comic maker for the Mac. Drop in pictures, type what everyone says, and Suddenly does the inking and the lettering.</p><p class="fine">Free and open source. Needs macOS 14 or later.</p></div>
+    <div class="actions"><a class="btn" href="#download"><span>Download for Mac</span></a><a class="btn white" href="#film"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2.5 17.5 10 4 17.5z" fill="currentColor"/></svg><span>Watch the film</span></a></div>
+  </div>
+  <div class="switch" role="group" aria-label="Show the picture as a photo or as a comic"><button type="button" data-as="photo" aria-pressed="false">Photo</button><button type="button" data-as="comic" aria-pressed="true">Comic</button><i></i></div>
+</section>
+
+<section class="panel joined what" id="what" aria-labelledby="what-title">
+  <div class="frame"><div class="art"><i class="rays"></i><i class="tone foot"></i></div></div>
+  <div class="inside">
+    <h2 class="statement" id="what-title"><span class="row"><span class="word" data-letters>Photos</span> <span class="tile shot" aria-hidden="true"><img src="/photos/startled.webp" width="1280" height="853" alt="" loading="lazy"><img class="inked" src="/looks/ink-1000.webp" width="1000" height="480" alt="" loading="lazy"></span> <span class="word" data-letters>in.</span></span> <span class="row"><span class="word" data-letters>Comics</span> <span class="tile leaf" aria-hidden="true"><img src="/comics/holiday-620.webp" width="620" height="959" alt="" loading="lazy"></span> <span class="word" data-letters>out.</span></span></h2>
+    <p class="lead">You know the holiday, the birthday and the look the cat gave you. You have the pictures. Suddenly gives them panels, ink and the words they were missing.</p>
+    <figure class="real">
+      <div class="glass"><picture><source type="image/avif" srcset="/windows/keeper-looks-1100.avif 1100w, /windows/keeper-looks-2200.avif 2200w" sizes="(max-width: 900px) 170vw, 86vw"><img src="/windows/keeper-looks-2200.webp" srcset="/windows/keeper-looks-1100.webp 1100w, /windows/keeper-looks-2200.webp 2200w" sizes="(max-width: 900px) 170vw, 86vw" width="2560" height="1600" alt="The Suddenly window. On the left is a script, in the middle a finished comic page about a cat and a lighthouse, and on the right the looks a picture can have." loading="lazy" decoding="async"></picture></div>
+      <figcaption>
+        <span class="note a"><b>Write it like a script.</b> Who speaks, and what they say.</span>
+        <span class="note b"><b>It letters the page.</b> Balloons keep off faces and read in order.</span>
+        <span class="note c"><b>Pick a look.</b> Photo to ink in one click.</span>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="panel joined make" id="make" aria-labelledby="make-title" data-step="cut">
+  <div class="frame"><div class="art"><i class="tone foot"></i></div></div>
+  <div class="inside">
+    <header class="opening">
+      <h2 class="title" id="make-title"><span class="line" data-letters>Make a page.</span> <span class="line" data-letters>Right here.</span></h2>
+      <p>This page cuts, inks and letters by the app’s own rules. <span class="play-along">Watch it go, or take over whenever you like.</span></p>
+    </header>
+    <div class="bench">
+      <div class="table" data-step="cut">
+        <div class="sheet"><img class="still" src="/comics/keeper-1800.webp" width="1800" height="1013" alt="A finished comic page. A cat waits by a lighthouse, the lamp comes on with a klang, and a robot introduces itself as the new keeper." loading="lazy"><canvas class="page" role="img" aria-label="Your page"></canvas></div>
+        <p class="told" role="status"></p>
+      </div>
+      <ol class="steps">
+        <li class="step" data-step="cut"><h3><span class="box">First…</span> Cut the page.</h3>
+          <div class="does"><p>Draw a line across it and one panel becomes two, at any angle you like. Or start from one of 28 ready layouts.</p>
+            <div class="row"><button type="button" class="key cutter">Cut it for me</button><button type="button" class="key plain over">Start over</button></div></div></li>
+        <li class="step" data-step="fill"><h3><span class="box">Then…</span> Drop in pictures.</h3>
+          <div class="does"><p>Photos, sketches, screenshots. The app looks for faces and frames each picture around what matters.</p>
+            <div class="tray"><button type="button" class="snap" data-photo="night" aria-label="Put in the photo of the cat on the wall"><img src="/photos/night.webp" width="1280" height="640" alt="" loading="lazy"></button><button type="button" class="snap" data-photo="lamp" aria-label="Put in the photo of the lamp"><img src="/photos/lamp.webp" width="1280" height="853" alt="" loading="lazy"></button><button type="button" class="snap" data-photo="startled" aria-label="Put in the photo of the startled cat"><img src="/photos/startled.webp" width="1280" height="853" alt="" loading="lazy"></button><button type="button" class="snap" data-photo="door" aria-label="Put in the photo of the robot in the doorway"><img src="/photos/door.webp" width="1280" height="640" alt="" loading="lazy"></button><label class="snap yours"><input type="file" accept="image/*" multiple aria-label="Use your own pictures"><span>Use yours</span></label></div>
+            <p class="fine">Your pictures stay in this browser.</p></div></li>
+        <li class="step" data-step="look"><h3><span class="box">Next…</span> Give it a look.</h3>
+          <div class="does"><p>One click and the photo is drawn. The dots stay the same size in every panel, and your original is never touched.</p>
+            <div class="looks" role="radiogroup" aria-label="Look"><label><input type="radio" name="look" value="original" checked><canvas width="132" height="88" aria-hidden="true"></canvas><span>Untouched</span></label><label><input type="radio" name="look" value="ink"><canvas width="132" height="88" aria-hidden="true"></canvas><span>Ink</span></label><label><input type="radio" name="look" value="newsprint"><canvas width="132" height="88" aria-hidden="true"></canvas><span>Newsprint</span></label><label><input type="radio" name="look" value="pop"><canvas width="132" height="88" aria-hidden="true"></canvas><span>Pop</span></label><label><input type="radio" name="look" value="noir"><canvas width="132" height="88" aria-hidden="true"></canvas><span>Noir</span></label><label><input type="radio" name="look" value="manga"><canvas width="132" height="88" aria-hidden="true"></canvas><span>Manga</span></label></div></div></li>
+        <li class="step" data-step="say"><h3><span class="box">Meanwhile…</span> Write what they say.</h3>
+          <div class="does"><p>Type it like a script. The balloons draw themselves, stay off faces and line up in reading order.</p>
+            <div class="script"><pre aria-hidden="true"></pre><textarea aria-label="The script" spellcheck="false" autocapitalize="off" autocomplete="off" rows="11"></textarea></div>
+            <p class="fine">Change a word and watch the page. You can drag the balloons, too.</p></div></li>
+        <li class="step" data-step="noise"><h3><span class="box">Suddenly!</span> Make some noise.</h3>
+          <div class="does"><p>Type a sound. The app picks the shape, the colors and the bang to go with it.</p>
+            <div class="sound"><input type="text" aria-label="The sound" maxlength="14" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="KLANG!"></div>
+            <div class="sounds"><button type="button" data-sound="KAPOW!" aria-label="KAPOW!">KAPOW!</button><button type="button" data-sound="BOOM!" aria-label="BOOM!">BOOM!</button><button type="button" data-sound="WHOOSH" aria-label="WHOOSH">WHOOSH</button><button type="button" data-sound="SPLASH" aria-label="SPLASH">SPLASH</button><button type="button" data-sound="ZZZAP" aria-label="ZZZAP">ZZZAP</button><button type="button" data-sound="RING" aria-label="RING">RING</button><button type="button" data-sound="zzz" aria-label="zzz">zzz</button><button type="button" data-sound="THOOM" aria-label="THOOM">THOOM</button></div></div></li>
+        <li class="step" data-step="read"><h3><span class="box">At last…</span> Show everyone.</h3>
+          <div class="does"><p>Publish it on a page of your own. Read it panel by panel on the big screen. Print it, or send a PDF, a CBZ for comic readers or PNG pictures.</p>
+            <div class="row"><button type="button" class="key reader">Read it</button><button type="button" class="key plain keep">Save your page</button></div></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="panel joined five" id="looks" aria-labelledby="looks-title">
+  <div class="frame"><div class="art"><div class="strip" role="img" aria-label="The same photo of a startled cat in five looks, side by side"><div class="cut ink"><picture><source type="image/avif" srcset="/looks/ink-1000.avif 1000w, /looks/ink-2000.avif 2000w" sizes="100vw"><img src="/looks/ink-2000.webp" srcset="/looks/ink-1000.webp 1000w, /looks/ink-2000.webp 2000w" sizes="100vw" width="2000" height="959" alt="" loading="lazy" decoding="async"></picture></div><div class="cut newsprint"><picture><source type="image/avif" srcset="/looks/newsprint-1000.avif 1000w, /looks/newsprint-2000.avif 2000w" sizes="100vw"><img src="/looks/newsprint-2000.webp" srcset="/looks/newsprint-1000.webp 1000w, /looks/newsprint-2000.webp 2000w" sizes="100vw" width="2000" height="959" alt="" loading="lazy" decoding="async"></picture></div><div class="cut pop"><picture><source type="image/avif" srcset="/looks/pop-1000.avif 1000w, /looks/pop-2000.avif 2000w" sizes="100vw"><img src="/looks/pop-2000.webp" srcset="/looks/pop-1000.webp 1000w, /looks/pop-2000.webp 2000w" sizes="100vw" width="2000" height="959" alt="" loading="lazy" decoding="async"></picture></div><div class="cut noir"><picture><source type="image/avif" srcset="/looks/noir-1000.avif 1000w, /looks/noir-2000.avif 2000w" sizes="100vw"><img src="/looks/noir-2000.webp" srcset="/looks/noir-1000.webp 1000w, /looks/noir-2000.webp 2000w" sizes="100vw" width="2000" height="959" alt="" loading="lazy" decoding="async"></picture></div><div class="cut manga"><picture><source type="image/avif" srcset="/looks/manga-1000.avif 1000w, /looks/manga-2000.avif 2000w" sizes="100vw"><img src="/looks/manga-2000.webp" srcset="/looks/manga-1000.webp 1000w, /looks/manga-2000.webp 2000w" sizes="100vw" width="2000" height="959" alt="" loading="lazy" decoding="async"></picture></div></div></div></div>
+  <h2 class="signs" id="looks-title"><span>One photo.</span> <span>Five looks.</span></h2>
+  <div class="names" role="group" aria-label="Looks"><button type="button" class="ink" aria-pressed="false"><b>Ink</b><span>Bold lines and strong color.</span></button><button type="button" class="newsprint" aria-pressed="false"><b>Newsprint</b><span>Four inks on cheap paper.</span></button><button type="button" class="pop" aria-pressed="false"><b>Pop</b><span>Four flat colors and big dots.</span></button><button type="button" class="noir" aria-pressed="false"><b>Noir</b><span>Black, white and not much else.</span></button><button type="button" class="manga" aria-pressed="false"><b>Manga</b><span>Pen lines and gray screens.</span></button></div>
+  <figure class="before"><img src="/looks/photo.webp" width="640" height="427" alt="" loading="lazy"><figcaption>The photo</figcaption></figure>
+</section>
+
+<section class="loud" id="noise" aria-label="Sound effects">
+  <div class="lane"></div>
+  <div class="lane"></div>
+  <p class="box">Eight kinds of loud, for any word you type.</p>
+</section>
+
+<section class="panel ideas" id="ideas" aria-labelledby="ideas-title">
+  <div class="frame"><div class="art"><i class="tone"></i></div></div>
+  <div class="inside">
+    <div class="head"><h2 class="title" id="ideas-title"><span class="line" data-letters>What will</span> <span class="line" data-letters>you make?</span></h2>
+      <div class="turn"><button type="button" class="btn yellow small back" aria-label="Back"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 3 5 10l8.5 7z" fill="currentColor"/></svg></button><button type="button" class="btn yellow small on" aria-label="Next"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 3 15 10l-8.5 7z" fill="currentColor"/></svg></button></div></div>
+    <div class="rail" tabindex="0" role="group" aria-label="Ideas. Use the arrow keys to move."><ul class="cards"><li class="card cyan"><div class="leaf"><picture><source type="image/avif" srcset="/comics/holiday-620.avif 620w, /comics/holiday-1240.avif 1240w" sizes="(max-width: 760px) 80vw, 460px"><img src="/comics/holiday-1240.webp" srcset="/comics/holiday-620.webp 620w, /comics/holiday-1240.webp 1240w" sizes="(max-width: 760px) 80vw, 460px" width="1240" height="1918" alt="A comic page about a cat and a robot at the beach" loading="lazy" decoding="async"></picture></div><h3>A holiday with a plot</h3><p>Two hundred beach photos become one good page.</p></li><li class="card yellow"><div class="leaf"><picture><source type="image/avif" srcset="/comics/birthday-620.avif 620w, /comics/birthday-1240.avif 1240w" sizes="(max-width: 760px) 80vw, 460px"><img src="/comics/birthday-1240.webp" srcset="/comics/birthday-620.webp 620w, /comics/birthday-1240.webp 1240w" sizes="(max-width: 760px) 80vw, 460px" width="1240" height="1240" alt="A birthday comic with a robot and a cake" loading="lazy" decoding="async"></picture></div><h3>A birthday card that shouts</h3><p>Put the whole cake on the page, then add a bang.</p></li><li class="card green wide"><div class="leaf"><picture><source type="image/avif" srcset="/comics/strip-900.avif 900w, /comics/strip-1800.avif 1800w" sizes="(max-width: 760px) 90vw, 700px"><img src="/comics/strip-1800.webp" srcset="/comics/strip-900.webp 900w, /comics/strip-1800.webp 1800w" sizes="(max-width: 760px) 90vw, 700px" width="1800" height="558" alt="A three panel strip about the cat" loading="lazy" decoding="async"></picture></div><h3>A strip every Friday</h3><p>Three panels and a punchline, in newspaper strip size.</p></li><li class="card magenta"><div class="leaf"><picture><source type="image/avif" srcset="/comics/homework-620.avif 620w, /comics/homework-1240.avif 1240w" sizes="(max-width: 760px) 80vw, 460px"><img src="/comics/homework-1240.webp" srcset="/comics/homework-620.webp 620w, /comics/homework-1240.webp 1240w" sizes="(max-width: 760px) 80vw, 460px" width="1240" height="1755" alt="A school comic about how a lighthouse works" loading="lazy" decoding="async"></picture></div><h3>Homework people finish</h3><p>Class 4B explains a lighthouse in three panels.</p></li><li class="card violet"><div class="leaf"><picture><source type="image/avif" srcset="/comics/space-620.avif 620w, /comics/space-1240.avif 1240w" sizes="(max-width: 760px) 80vw, 460px"><img src="/comics/space-1240.webp" srcset="/comics/space-620.webp 620w, /comics/space-1240.webp 1240w" sizes="(max-width: 760px) 80vw, 460px" width="1240" height="1550" alt="A comic about the robot and the cat in space" loading="lazy" decoding="async"></picture></div><h3>Toys with big plans</h3><p>Photograph the shelf, then send it to the moon.</p></li><li class="card orange wide"><div class="leaf"><picture><source type="image/avif" srcset="/comics/storyboard-900.avif 900w, /comics/storyboard-1800.avif 1800w" sizes="(max-width: 760px) 90vw, 700px"><img src="/comics/storyboard-1800.webp" srcset="/comics/storyboard-900.webp 900w, /comics/storyboard-1800.webp 1800w" sizes="(max-width: 760px) 90vw, 700px" width="1800" height="1013" alt="A storyboard with six numbered shots" loading="lazy" decoding="async"></picture></div><h3>A storyboard by lunch</h3><p>Six numbered shots, before anyone rents a camera.</p></li></ul><span class="grip box" aria-hidden="true">Drag</span></div>
+  </div>
+</section>
+
+<section class="panel joined desk" id="app" aria-labelledby="app-title">
+  <div class="frame"><div class="art"><i class="tone foot"></i></div></div>
+  <div class="inside">
+    <div class="head"><h2 class="title" id="app-title"><span class="line" data-letters>A proper</span> <span class="line" data-letters>Mac app.</span></h2>
+      <p class="lead">Not a web page in a window. It has your menus, your shortcuts and your dark mode. Comics save themselves as you work, and Undo goes all the way back.</p></div>
+    <div class="tabs"><div class="track" role="tablist" aria-label="Parts of the app"><i class="slide" aria-hidden="true"></i><button type="button" role="tab" id="t-layouts" aria-controls="v-layouts" aria-selected="true">Layouts</button><button type="button" role="tab" id="t-script" aria-controls="v-script" aria-selected="false">Script</button><button type="button" role="tab" id="t-looks" aria-controls="v-looks" aria-selected="false">Looks</button><button type="button" role="tab" id="t-balloons" aria-controls="v-balloons" aria-selected="false">Balloons</button><button type="button" role="tab" id="t-noises" aria-controls="v-noises" aria-selected="false">Noises</button><button type="button" role="tab" id="t-reader" aria-controls="v-reader" aria-selected="false">Reader</button><button type="button" role="tab" id="t-dark" aria-controls="v-dark" aria-selected="false">Dark mode</button></div></div>
+    <div class="views">
+      <div class="view is-layouts on" role="tabpanel" id="v-layouts" aria-labelledby="t-layouts"><div class="window"><picture><source type="image/avif" srcset="/windows/holiday-page-1100.avif 1100w, /windows/holiday-page-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/holiday-page-2200.webp" srcset="/windows/holiday-page-1100.webp 1100w, /windows/holiday-page-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2560" height="1600" alt="The app with a comic page about a day at the beach. On the right are the layouts for this page size." loading="lazy" decoding="async"></picture></div><div class="close" data-from="0.7969 0.0750 0.1969 0.4250"><picture><source type="image/avif" srcset="/windows/close-holiday-page.avif"><img src="/windows/close-holiday-page.webp" width="504" height="680" alt="" loading="lazy" decoding="async"></picture></div><div class="tells"><h3 class="box">Start from 28 layouts</h3><p>There are nine page sizes, from comic book to phone screen. Press Fit to Pictures and the panels shape themselves around your photos.</p></div></div>
+      <div class="view is-script left" role="tabpanel" id="v-script" aria-labelledby="t-script"><div class="window"><picture><source type="image/avif" srcset="/windows/keeper-script-1100.avif 1100w, /windows/keeper-script-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/keeper-script-2200.webp" srcset="/windows/keeper-script-1100.webp 1100w, /windows/keeper-script-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2560" height="1600" alt="The app with a script on the left and the page it became in the middle." loading="lazy" decoding="async"></picture></div><div class="close" data-from="0.0094 0.1875 0.1500 0.4450"><picture><source type="image/avif" srcset="/windows/close-keeper-script.avif"><img src="/windows/close-keeper-script.webp" width="384" height="712" alt="" loading="lazy" decoding="async"></picture></div><div class="tells"><h3 class="box">Write it as a script</h3><p>Say who is talking and what they say. Press Letter Pages, and every line gets its balloon, its place and its tail.</p></div></div>
+      <div class="view is-looks" role="tabpanel" id="v-looks" aria-labelledby="t-looks"><div class="window"><picture><source type="image/avif" srcset="/windows/birthday-look-1100.avif 1100w, /windows/birthday-look-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/birthday-look-2200.webp" srcset="/windows/birthday-look-1100.webp 1100w, /windows/birthday-look-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2560" height="1600" alt="The app with a birthday comic in the Pop look. On the right are all six choices." loading="lazy" decoding="async"></picture></div><div class="close" data-from="0.7969 0.2550 0.1969 0.2725"><picture><source type="image/avif" srcset="/windows/close-birthday-look.avif"><img src="/windows/close-birthday-look.webp" width="504" height="436" alt="" loading="lazy" decoding="async"></picture></div><div class="tells"><h3 class="box">Pick a look, any look</h3><p>Give one to the whole comic, or a different one to each panel. A slider sets how strong it is.</p></div></div>
+      <div class="view is-balloons" role="tabpanel" id="v-balloons" aria-labelledby="t-balloons"><div class="window"><picture><source type="image/avif" srcset="/windows/holiday-balloon-1100.avif 1100w, /windows/holiday-balloon-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/holiday-balloon-2200.webp" srcset="/windows/holiday-balloon-1100.webp 1100w, /windows/holiday-balloon-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2560" height="1600" alt="The app with a balloon selected. On the right are six kinds of balloon and the words inside." loading="lazy" decoding="async"></picture></div><div class="close" data-from="0.7969 0.0738 0.1969 0.2375"><picture><source type="image/avif" srcset="/windows/close-holiday-balloon.avif"><img src="/windows/close-holiday-balloon.webp" width="504" height="380" alt="" loading="lazy" decoding="async"></picture></div><div class="tells"><h3 class="box">Six ways to say it</h3><p>Speech, thought, shout, whisper, radio and caption. Each fits itself to its words, and its tail stays on whoever is talking.</p></div></div>
+      <div class="view is-noises" role="tabpanel" id="v-noises" aria-labelledby="t-noises"><div class="window"><picture><source type="image/avif" srcset="/windows/birthday-noise-1100.avif 1100w, /windows/birthday-noise-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/birthday-noise-2200.webp" srcset="/windows/birthday-noise-1100.webp 1100w, /windows/birthday-noise-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2560" height="1600" alt="The app with the words Happy Birthday selected as a sound effect. On the right are eight sounds to start from." loading="lazy" decoding="async"></picture></div><div class="close" data-from="0.7969 0.0700 0.1969 0.3813"><picture><source type="image/avif" srcset="/windows/close-birthday-noise.avif"><img src="/windows/close-birthday-noise.webp" width="504" height="610" alt="" loading="lazy" decoding="async"></picture></div><div class="tells"><h3 class="box">Bend it until it bangs</h3><p>Pick a sound and type your own word over it. Then set the warp, the depth, the colors and the burst behind it.</p></div></div>
+      <div class="view is-reader" role="tabpanel" id="v-reader" aria-labelledby="t-reader"><div class="window screen"><picture class="on"><source type="image/avif" srcset="/windows/read-1-1100.avif 1100w, /windows/read-1-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/read-1-2200.webp" srcset="/windows/read-1-1100.webp 1100w, /windows/read-1-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2200" height="1238" alt="The first panel fills the screen. A cat on a wall thinks: nobody has fed me since Tuesday." loading="lazy" decoding="async"></picture><picture class=""><source type="image/avif" srcset="/windows/read-2-1100.avif 1100w, /windows/read-2-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/read-2-2200.webp" srcset="/windows/read-2-1100.webp 1100w, /windows/read-2-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2200" height="1238" alt="The second panel. A lighthouse lamp bursts on. Klang!" loading="lazy" decoding="async"></picture><picture class=""><source type="image/avif" srcset="/windows/read-3-1100.avif 1100w, /windows/read-3-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/read-3-2200.webp" srcset="/windows/read-3-1100.webp 1100w, /windows/read-3-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2200" height="1238" alt="The third panel. The startled cat." loading="lazy" decoding="async"></picture><picture class=""><source type="image/avif" srcset="/windows/read-4-1100.avif 1100w, /windows/read-4-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/read-4-2200.webp" srcset="/windows/read-4-1100.webp 1100w, /windows/read-4-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2200" height="1238" alt="The fourth panel. A robot in the doorway says: good evening, I am the new keeper. The cat asks: do you have fish?" loading="lazy" decoding="async"></picture></div><div class="keys" role="group" aria-label="Move through the panels"><button type="button" class="keycap" data-by="-1" aria-label="Previous panel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H4M9 4.5 3.5 10 9 15.5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button><button type="button" class="keycap" data-by="1" aria-label="Next panel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M11 4.5 16.5 10 11 15.5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg></button></div><div class="tells"><h3 class="box">Read it panel by panel</h3><p>It fills the screen and moves with the arrow keys. Try them.</p></div></div>
+      <div class="view is-dark" role="tabpanel" id="v-dark" aria-labelledby="t-dark"><div class="window"><picture><source type="image/avif" srcset="/windows/space-dark-1100.avif 1100w, /windows/space-dark-2200.avif 2200w" sizes="(max-width: 760px) 100vw, 1100px"><img src="/windows/space-dark-2200.webp" srcset="/windows/space-dark-1100.webp 1100w, /windows/space-dark-2200.webp 2200w" sizes="(max-width: 760px) 100vw, 1100px" width="2560" height="1600" alt="The app in dark mode with a comic about a cat on the moon." loading="lazy" decoding="async"></picture></div><div class="close" data-from="0.7969 0.2550 0.1969 0.2725"><picture><source type="image/avif" srcset="/windows/close-space-dark.avif"><img src="/windows/close-space-dark.webp" width="504" height="436" alt="" loading="lazy" decoding="async"></picture></div><div class="tells"><h3 class="box">Made for late nights</h3><p>It follows your Mac into the dark. The page stays as bright as the paper it will be.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel joined share" id="share" aria-labelledby="share-title">
+  <div class="frame"><div class="art"><i class="tone"></i></div></div>
+  <div class="inside">
+    <div class="head"><h2 class="title" id="share-title"><span class="line" data-letters>A page of</span> <span class="line" data-letters>your own.</span></h2>
+      <p class="lead">Press Publish, and your comic becomes a book on a page with your name on it. Start from one of eight designs. Then change the colors, the type and the order, or write your own CSS.</p></div>
+    <div class="wheel" tabindex="0" role="group" aria-label="One page in eight designs. Use the arrow keys to turn the wheel."><ul><li class="design" data-name="Newsstand" data-line="Loud covers on a rack"><span class="addr" aria-hidden="true">/@thekeeper</span><picture><source type="image/avif" srcset="/share/page-newsstand-560.avif 560w, /share/page-newsstand-1100.avif 1100w" sizes="(max-width: 760px) 66vw, 480px"><img src="/share/page-newsstand-1100.webp" srcset="/share/page-newsstand-560.webp 560w, /share/page-newsstand-1100.webp 1100w" sizes="(max-width: 760px) 66vw, 480px" width="1100" height="1352" alt="Newsstand. A page with big outlined lettering on a red burst, and comic covers on a rack." loading="lazy" decoding="async" draggable="false"></picture></li><li class="design" data-name="The shelf" data-line="Spines, wallpaper, a quiet room"><span class="addr" aria-hidden="true">/@thekeeper</span><picture><source type="image/avif" srcset="/share/page-shelf-560.avif 560w, /share/page-shelf-1100.avif 1100w" sizes="(max-width: 760px) 66vw, 480px"><img src="/share/page-shelf-1100.webp" srcset="/share/page-shelf-560.webp 560w, /share/page-shelf-1100.webp 1100w" sizes="(max-width: 760px) 66vw, 480px" width="1100" height="1352" alt="The shelf. A quiet page with striped wallpaper and books standing on a wooden shelf." loading="lazy" decoding="async" draggable="false"></picture></li><li class="design" data-name="Lights out" data-line="Dark, with a torch in your hand"><span class="addr" aria-hidden="true">/@thekeeper</span><picture><source type="image/avif" srcset="/share/page-lights-560.avif 560w, /share/page-lights-1100.avif 1100w" sizes="(max-width: 760px) 66vw, 480px"><img src="/share/page-lights-1100.webp" srcset="/share/page-lights-560.webp 560w, /share/page-lights-1100.webp 1100w" sizes="(max-width: 760px) 66vw, 480px" width="1100" height="1352" alt="Lights out. A dark page. A lighthouse beam lights up part of the name." loading="lazy" decoding="async" draggable="false"></picture></li><li class="design" data-name="Sunday paper" data-line="Columns, a masthead, news of the day"><span class="addr" aria-hidden="true">/@thekeeper</span><picture><source type="image/avif" srcset="/share/page-sunday-560.avif 560w, /share/page-sunday-1100.avif 1100w" sizes="(max-width: 760px) 66vw, 480px"><img src="/share/page-sunday-1100.webp" srcset="/share/page-sunday-560.webp 560w, /share/page-sunday-1100.webp 1100w" sizes="(max-width: 760px) 66vw, 480px" width="1100" height="1352" alt="Sunday paper. A page set like a newspaper, with a masthead and columns." loading="lazy" decoding="async" draggable="false"></picture></li><li class="design" data-name="Photocopy" data-line="Scissors, glue and one spot color"><span class="addr" aria-hidden="true">/@thekeeper</span><picture><source type="image/avif" srcset="/share/page-photocopy-560.avif 560w, /share/page-photocopy-1100.avif 1100w" sizes="(max-width: 760px) 66vw, 480px"><img src="/share/page-photocopy-1100.webp" srcset="/share/page-photocopy-560.webp 560w, /share/page-photocopy-1100.webp 1100w" sizes="(max-width: 760px) 66vw, 480px" width="1100" height="1352" alt="Photocopy. A black and white page of cut-out letters with one loud color." loading="lazy" decoding="async" draggable="false"></picture></li><li class="design" data-name="Splash page" data-line="One picture, as big as it goes"><span class="addr" aria-hidden="true">/@thekeeper</span><picture><source type="image/avif" srcset="/share/page-splash-560.avif 560w, /share/page-splash-1100.avif 1100w" sizes="(max-width: 760px) 66vw, 480px"><img src="/share/page-splash-1100.webp" srcset="/share/page-splash-560.webp 560w, /share/page-splash-1100.webp 1100w" sizes="(max-width: 760px) 66vw, 480px" width="1100" height="1352" alt="Splash page. A page filled by one drawn panel, with the name across it." loading="lazy" decoding="async" draggable="false"></picture></li><li class="design" data-name="Long scroll" data-line="The newest comic, straight down"><span class="addr" aria-hidden="true">/@thekeeper</span><picture><source type="image/avif" srcset="/share/page-scroll-560.avif 560w, /share/page-scroll-1100.avif 1100w" sizes="(max-width: 760px) 66vw, 480px"><img src="/share/page-scroll-1100.webp" srcset="/share/page-scroll-560.webp 560w, /share/page-scroll-1100.webp 1100w" sizes="(max-width: 760px) 66vw, 480px" width="1100" height="1352" alt="Long scroll. A narrow page that shows the newest comic right away, panel after panel." loading="lazy" decoding="async" draggable="false"></picture></li><li class="design" data-name="White cube" data-line="Frames, labels, a lot of wall"><span class="addr" aria-hidden="true">/@thekeeper</span><picture><source type="image/avif" srcset="/share/page-cube-560.avif 560w, /share/page-cube-1100.avif 1100w" sizes="(max-width: 760px) 66vw, 480px"><img src="/share/page-cube-1100.webp" srcset="/share/page-cube-560.webp 560w, /share/page-cube-1100.webp 1100w" sizes="(max-width: 760px) 66vw, 480px" width="1100" height="1352" alt="White cube. A white page where comics hang like pictures in a gallery." loading="lazy" decoding="async" draggable="false"></picture></li></ul></div>
+    <div class="pick"><button type="button" class="keycap back" aria-label="Design before this one"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 3 5 10l8.5 7z" fill="currentColor"/></svg></button><p role="status"><b class="box">Newsstand</b><span>Loud covers on a rack</span></p><button type="button" class="keycap on" aria-label="Next design"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 3 15 10l-8.5 7z" fill="currentColor"/></svg></button></div>
+  </div>
+</section>
+
+<div class="pair">
+  <section class="panel bind" aria-labelledby="bind-title">
+    <div class="frame"><div class="art"><i class="tone foot"></i></div></div>
+    <div class="inside">
+      <button type="button" class="turner" aria-label="Turn the book over to another cover"><picture class="on"><source type="image/avif" srcset="/share/book-1-360.avif 360w, /share/book-1-620.avif 620w" sizes="(max-width: 760px) 60vw, 330px"><img src="/share/book-1-620.webp" srcset="/share/book-1-360.webp 360w, /share/book-1-620.webp 620w" sizes="(max-width: 760px) 60vw, 330px" width="620" height="964" alt="" loading="lazy" decoding="async" draggable="false"></picture><picture><source type="image/avif" srcset="/share/book-2-360.avif 360w, /share/book-2-620.avif 620w" sizes="(max-width: 760px) 60vw, 330px"><img src="/share/book-2-620.webp" srcset="/share/book-2-360.webp 360w, /share/book-2-620.webp 620w" sizes="(max-width: 760px) 60vw, 330px" width="620" height="964" alt="" loading="lazy" decoding="async" draggable="false"></picture><picture><source type="image/avif" srcset="/share/book-3-360.avif 360w, /share/book-3-620.avif 620w" sizes="(max-width: 760px) 60vw, 330px"><img src="/share/book-3-620.webp" srcset="/share/book-3-360.webp 360w, /share/book-3-620.webp 620w" sizes="(max-width: 760px) 60vw, 330px" width="620" height="964" alt="" loading="lazy" decoding="async" draggable="false"></picture><picture><source type="image/avif" srcset="/share/book-4-360.avif 360w, /share/book-4-620.avif 620w" sizes="(max-width: 760px) 60vw, 330px"><img src="/share/book-4-620.webp" srcset="/share/book-4-360.webp 360w, /share/book-4-620.webp 620w" sizes="(max-width: 760px) 60vw, 330px" width="620" height="964" alt="" loading="lazy" decoding="async" draggable="false"></picture><picture><source type="image/avif" srcset="/share/book-5-360.avif 360w, /share/book-5-620.avif 620w" sizes="(max-width: 760px) 60vw, 330px"><img src="/share/book-5-620.webp" srcset="/share/book-5-360.webp 360w, /share/book-5-620.webp 620w" sizes="(max-width: 760px) 60vw, 330px" width="620" height="964" alt="" loading="lazy" decoding="async" draggable="false"></picture><picture><source type="image/avif" srcset="/share/book-6-360.avif 360w, /share/book-6-620.avif 620w" sizes="(max-width: 760px) 60vw, 330px"><img src="/share/book-6-620.webp" srcset="/share/book-6-360.webp 360w, /share/book-6-620.webp 620w" sizes="(max-width: 760px) 60vw, 330px" width="620" height="964" alt="" loading="lazy" decoding="async" draggable="false"></picture><picture><source type="image/avif" srcset="/share/book-7-360.avif 360w, /share/book-7-620.avif 620w" sizes="(max-width: 760px) 60vw, 330px"><img src="/share/book-7-620.webp" srcset="/share/book-7-360.webp 360w, /share/book-7-620.webp 620w" sizes="(max-width: 760px) 60vw, 330px" width="620" height="964" alt="" loading="lazy" decoding="async" draggable="false"></picture><picture><source type="image/avif" srcset="/share/book-8-360.avif 360w, /share/book-8-620.avif 620w" sizes="(max-width: 760px) 60vw, 330px"><img src="/share/book-8-620.webp" srcset="/share/book-8-360.webp 360w, /share/book-8-620.webp 620w" sizes="(max-width: 760px) 60vw, 330px" width="620" height="964" alt="" loading="lazy" decoding="async" draggable="false"></picture></button>
+      <div class="words"><h2 id="bind-title">Bind it like a real book.</h2>
+        <p>Floppy, paperback, hardcover, zine or spiral. Pick the picture, the lettering and the finish. Or press this button until something makes you laugh. The real one works the same way.</p>
+        <button type="button" class="btn white surprise"><span>Surprise me</span></button></div>
+    </div>
+  </section>
+  <section class="panel roam" aria-labelledby="roam-title">
+    <div class="frame"><div class="art"><i class="tone foot"></i></div></div>
+    <div class="inside">
+      <div class="words"><h2 id="roam-title">Send the link.</h2>
+        <p>Your readers need a browser and nothing else. Phones go from panel to panel, big screens show whole pages. Open to everybody, to whoever has the link, or only to you.</p></div>
+      <button type="button" class="phone" aria-label="Pause"><video width="780" height="1560" muted loop playsinline disablepictureinpicture preload="none" poster="/share/reader.webp" aria-label="A comic being read on a phone, one panel after the other"><source src="/share/reader.mp4" type="video/mp4"></video></button>
+    </div>
+  </section>
+</div>
+
+<section class="panel joined ask" id="ask" aria-labelledby="ask-title">
+  <div class="frame"><div class="art"><i class="tone foot"></i></div></div>
+  <div class="inside">
+    <div class="tell">
+      <h2 class="title" id="ask-title"><span class="line" data-letters>Or just ask.</span></h2>
+      <p class="lead">Claude, Codex and other agents can use Suddenly the way you do. This is a real page. Claude made it from this:</p>
+      <blockquote class="said"><p>A snail enters a race against a hare. The hare stops to take selfies. Three or four panels, last one is the punchline.</p></blockquote>
+      <div class="did" role="tablist" aria-orientation="vertical" aria-label="What Claude did"><button type="button" role="tab" id="d-1" aria-controls="s-1" aria-selected="false"><b>Writes.</b><span><i>The panels, the lines and the noises are in place before there is any art.</i></span></button><button type="button" role="tab" id="d-2" aria-controls="s-2" aria-selected="false"><b>Draws.</b><span><i>A hare, a snail and a finish line, one panel after the other.</i></span></button><button type="button" role="tab" id="d-3" aria-controls="s-3" aria-selected="false"><b>Looks.</b><span><i>At its own page. “Both CLICK!s sit on the hare’s body,” it said, and moved them.</i></span></button><button type="button" role="tab" id="d-4" aria-controls="s-4" aria-selected="true"><b>Fiddles.</b><span><i>With the punchline, until it lands. All of it took two minutes and fifty seconds.</i></span></button></div>
+    </div>
+    <div class="sheets"><div role="tabpanel" id="s-1" aria-labelledby="d-1"><picture><source type="image/avif" srcset="/share/snail-1.avif"><img src="/share/snail-1.webp" width="776" height="1200" alt="The page with empty panels. Four pairs of balloons and two noises are already in place." loading="lazy" decoding="async"></picture></div><div role="tabpanel" id="s-2" aria-labelledby="d-2"><picture><source type="image/avif" srcset="/share/snail-2.avif"><img src="/share/snail-2.webp" width="776" height="1200" alt="The same page, drawn. A hare with a headband takes selfies while a snail crawls past. The word CLICK! covers its legs, twice." loading="lazy" decoding="async"></picture></div><div role="tabpanel" id="s-3" aria-labelledby="d-3"><picture><source type="image/avif" srcset="/share/snail-3.avif"><img src="/share/snail-3.webp" width="776" height="1200" alt="The same page with the noises and balloons moved, so nothing covers the hare." loading="lazy" decoding="async"></picture></div><div role="tabpanel" id="s-4" aria-labelledby="d-4" class="on"><picture><source type="image/avif" srcset="/share/snail-4.avif"><img src="/share/snail-4.webp" width="776" height="1200" alt="The finished page. In the last panel the snail takes a selfie at the finish line, and the hare says: oh, come on!" loading="lazy" decoding="async"></picture></div></div>
+    <div class="plug">
+      <div><h3>Plug it in.</h3><p>In the app, open Settings, then Agents. One click connects Claude, Codex or Cursor. Anything else that speaks MCP can use this command.</p></div>
+      <div><div class="code"><code>/Applications/<wbr>Suddenly.app/<wbr>Contents/<wbr>Helpers/<wbr>suddenly mcp</code><button type="button" class="key copy">Copy</button></div>
+        <ul><li>It takes no keys and opens no ports.</li><li>You can undo every step it takes.</li><li>It’s told to publish only when you ask.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel joined plans" id="plans" aria-labelledby="plans-title">
+  <div class="frame"><div class="art"><i class="tone"></i></div></div>
+  <div class="inside">
+    <div class="head"><h2 class="title" id="plans-title"><span class="line" data-letters>Free.</span> <span class="line" data-letters>Paint costs extra.</span></h2>
+      <div class="deal"><p class="lead">The app, your page and your books cost nothing. A plan pays for one thing only: pictures and scripts made by Suddenly’s own AI.</p>
+        <div class="every" role="group" aria-label="Pay by"><i class="slide" aria-hidden="true"></i><button type="button" aria-pressed="true" data-every="month">Monthly</button><button type="button" aria-pressed="false" data-every="year">Yearly, two months free</button></div></div></div>
+    <div class="offers">
+      <article><picture><source type="image/avif" srcset="/share/plan-pencils.avif"><img src="/share/plan-pencils.webp" width="760" height="754" alt="The cat on the wall, only sketched in pencil." loading="lazy" decoding="async"></picture>
+        <p class="price box"><b>Free</b></p><h3>{{pencils.name}}</h3><p>{{pencils.words}}</p>
+        <ul><li>The whole app, with nothing held back</li><li>{{pencils.pictures}} pictures and {{pencils.scripts}} scripts, once, to try the AI</li><li>{{pencils.space}} for your books</li></ul>
+        <a class="btn" href="#download"><span>Get the app</span></a><small></small></article>
+      <article><picture><source type="image/avif" srcset="/share/plan-inks.avif"><img src="/share/plan-inks.webp" width="760" height="754" alt="The same cat, inked in black and white." loading="lazy" decoding="async"></picture>
+        <p class="price box"><b data-month="{{inks.month}}" data-year="{{inks.monthly}}">{{inks.month}}</b> a month</p><h3>{{inks.name}}</h3><p>{{inks.words}}</p>
+        <ul><li>{{inks.pictures}} pictures and {{inks.scripts}} scripts, every month</li><li>{{inks.space}} for your books</li><li>No “Made with Suddenly” on your page</li></ul>
+        <a class="btn yellow" data-link="plan" href="/app/plan"><span>Get {{inks.name}}</span></a><small data-month="" data-year="{{inks.year}} once a year"></small></article>
+      <article><picture><source type="image/avif" srcset="/share/plan-colors.avif"><img src="/share/plan-colors.webp" width="760" height="754" alt="The same cat in full color." loading="lazy" decoding="async"></picture>
+        <p class="price box"><b data-month="{{colors.month}}" data-year="{{colors.monthly}}">{{colors.month}}</b> a month</p><h3>{{colors.name}}</h3><p>{{colors.words}}</p>
+        <ul><li>{{colors.pictures}} pictures and {{colors.scripts}} scripts, every month</li><li>{{colors.space}} for your books</li><li>No “Made with Suddenly” on your page</li></ul>
+        <a class="btn white" data-link="plan" href="/app/plan"><span>Get {{colors.name}}</span></a><small data-month="" data-year="{{colors.year}} once a year"></small></article>
+    </div>
+    <p class="rather">Rather not? Let your own agent write and draw, or put your own OpenRouter key in the app and pay them directly. Panels, looks, balloons and noises never needed any AI.</p>
+  </div>
+</section>
+
+<section class="panel joined film" id="film" aria-labelledby="film-title">
+  <div class="frame"><div class="art"><div class="still"><picture class="poster"><source type="image/avif" srcset="/film/poster-960.avif 960w, /film/poster-1920.avif 1920w" sizes="100vw"><img src="/film/poster-1920.webp" srcset="/film/poster-960.webp 960w, /film/poster-1920.webp 1920w" sizes="100vw" width="1920" height="1080" alt="A toy robot reads a comic called The Keeper to a toy cat, who has a bowl of fish." loading="lazy" decoding="async"></picture><picture class="face glance"><source type="image/avif" srcset="/film/glance.avif"><img src="/film/glance.webp" width="540" height="780" alt="" loading="lazy" decoding="async"></picture><picture class="face blink"><source type="image/avif" srcset="/film/blink.avif"><img src="/film/blink.webp" width="540" height="780" alt="" loading="lazy" decoding="async"></picture></div></div></div>
+  <div class="inside">
+    <h2 class="signs" id="film-title"><span>The film.</span> <span>One minute.</span></h2>
+    <a class="btn play" href="./film/suddenly-hevc.mp4"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2.5 17.5 10 4 17.5z" fill="currentColor"/></svg><span>Play it</span></a>
+    <p class="box">Music and noises, no talking.</p>
+  </div>
+</section>
+
+<section class="panel joined talk" id="questions" aria-labelledby="talk-title">
+  <div class="frame"><div class="art"><i class="tone foot"></i></div></div>
+  <div class="inside">
+    <div class="who"><h2 class="title" id="talk-title"><span class="line" data-letters>Ask the</span> <span class="line" data-letters>keeper.</span></h2>
+      <picture class="robot"><source type="image/avif" srcset="/art/robot-sticker-360.avif 360w, /art/robot-sticker-760.avif 760w" sizes="(max-width: 760px) 40vw, 360px"><img src="/art/robot-sticker-760.webp" srcset="/art/robot-sticker-360.webp 360w, /art/robot-sticker-760.webp 760w" sizes="(max-width: 760px) 40vw, 360px" width="760" height="760" alt="" loading="lazy" decoding="async"></picture></div>
+    <div class="list">
+      <details open><summary><span class="q">Do I need to be able to draw?</span><i class="sign" aria-hidden="true"></i></summary><div class="reply"><p>No. Take photos, or use pictures you already have, and the looks do the drawing. If you can draw, scan your panels in and use it for the layout and the lettering.</p></div></details>
+      <details><summary><span class="q">Is it really free?</span><i class="sign" aria-hidden="true"></i></summary><div class="reply"><p>The app is, all of it: no trial, no watermark, no account. A page for your comics is free too. The only thing to buy is a plan for pictures and scripts that our AI makes, and you can do without. The code is open, under the MIT License.</p></div></details>
+      <details><summary><span class="q">Where do my photos go?</span><i class="sign" aria-hidden="true"></i></summary><div class="reply"><p>Nowhere, until you send them. Inking, lettering and the search for faces all happen on your Mac. Publishing sends the finished pages to your page on the web. The AI parts send your words, and small copies of the pictures they have to see.</p></div></details>
+      <details><summary><span class="q">Is there AI in it?</span><i class="sign" aria-hidden="true"></i></summary><div class="reply"><p>Only if you turn it on. It can draft a script or paint a panel, and you pick who does the work: your own agent, your own key, or a plan. A painting that fails is not counted. Everything else in the app works without any of it.</p></div></details>
+      <details><summary><span class="q">What can my agent do in there?</span><i class="sign" aria-hidden="true"></i></summary><div class="reply"><p>Make comics, change them and export them, and nothing else on your Mac that it couldn’t do before. You see each change in the window and can undo it. It’s told to publish only when you ask, and a new book stays private unless you say otherwise.</p></div></details>
+      <details><summary><span class="q">Which Macs does it run on?</span><i class="sign" aria-hidden="true"></i></summary><div class="reply"><p>Any Mac with macOS 14 or later, with Apple silicon or an Intel processor.</p></div></details>
+      <details><summary><span class="q">What can I send people?</span><i class="sign" aria-hidden="true"></i></summary><div class="reply"><p>A link to your page, a PDF, a CBZ for comic readers, or a PNG of each page. Or print it, fold it and leave it on their desk.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section class="panel joined grab" id="download" aria-labelledby="grab-title">
+  <div class="frame"><div class="art"><i class="rays"></i><i class="tone foot"></i></div></div>
+  <div class="inside">
+    <h2 class="away" id="grab-title">Download Suddenly</h2>
+    <div class="sign-off" aria-hidden="true"></div>
+    <ul class="tags"><li>Free</li><li>Open source</li><li>Made for the Mac</li></ul>
+    <div class="actions"><a class="btn big" data-link="download" href="{{download}}" download><span>Download for Mac</span></a><a class="btn white big" data-link="source" href="#" hidden><span>See the source</span></a></div>
+    <p class="fine">{{fine}}</p>
+    <picture class="cat"><source type="image/avif" srcset="/art/cat-sticker-360.avif 360w, /art/cat-sticker-760.avif 760w" sizes="(max-width: 760px) 40vw, 400px"><img src="/art/cat-sticker-760.webp" srcset="/art/cat-sticker-360.webp 360w, /art/cat-sticker-760.webp 760w" sizes="(max-width: 760px) 40vw, 400px" width="760" height="760" alt="" loading="lazy" decoding="async"></picture>
+    <picture class="robot"><source type="image/avif" srcset="/art/robot-sticker-360.avif 360w, /art/robot-sticker-760.avif 760w" sizes="(max-width: 760px) 40vw, 400px"><img src="/art/robot-sticker-760.webp" srcset="/art/robot-sticker-360.webp 360w, /art/robot-sticker-760.webp 760w" sizes="(max-width: 760px) 40vw, 400px" width="760" height="760" alt="" loading="lazy" decoding="async"></picture>
+  </div>
+</section>
+
+<section class="panel joined end" aria-label="The last panel">
+  <div class="frame"><div class="art"><picture><source type="image/avif" srcset="/comics/reading-1000.avif 1000w, /comics/reading-1920.avif 1920w" sizes="100vw"><img src="/comics/reading-1920.webp" srcset="/comics/reading-1000.webp 1000w, /comics/reading-1920.webp 1920w" sizes="100vw" width="1920" height="1080" alt="The robot and the cat again, drawn in ink. The robot has just finished reading the comic aloud." loading="lazy" decoding="async"></picture></div></div>
+  <p class="says robot"><span>The end.</span></p>
+  <a class="says cat" href="#top"><span>Read it <em>again</em>.</span></a>
+</section>
+
+</main>
+
+<footer class="credits">
+  <p><b>Suddenly</b> is free and open source under the MIT License. Its fonts are free too, under the SIL Open Font License.</p>
+  <p>The cat, the robot and their sea were built in Blender. The ink, the balloons and the lettering are the app’s own work.</p>
+</footer>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

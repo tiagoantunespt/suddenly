@@ -1,0 +1,27 @@
+# Drawing through an account, which comes with six pictures. The second comic runs out of them halfway.
+appearance dark
+settings web
+wait 0.5
+tap 110 150
+wait 3
+expect connected yes
+shot $OUT/n1.png
+link suddenly://make?idea=Two+people+want+the+last+biscuit&pages=1
+wait 0.8
+shot $OUT/n2.png
+tap -90 -40
+wait 0.5
+idle
+expect notice Drew 4 panels.
+expect pictures 4
+link suddenly://make?idea=Again&pages=1&style=noir
+wait 0.8
+tap -90 -40
+wait 0.5
+idle
+expect pictures 2
+expect notice Stopped after 2 of 4: You’ve used the pictures that come with a free account. Pick a plan to go on.
+expect work none
+expect windows 4
+wait 1
+shot $OUT/n3.png

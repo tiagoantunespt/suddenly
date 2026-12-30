@@ -1,0 +1,70 @@
+[package]
+name = "suddenly-server"
+version = "0.1.0"
+default-run = "suddenly-server"
+edition = "2024"
+license = "MIT"
+description = "Accounts, books, personal pages, subscriptions and metered AI for Suddenly"
+
+[lib]
+name = "suddenly_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "suddenly-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "standins"
+path = "src/bin/standins.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8.9", features = ["macros"] }
+base64 = "0.23.1"
+bytes = "1.12.2"
+dotenvy = "0.15.7"
+futures-util = "0.3.34"
+hex = "0.4.3"
+hmac = "0.13.0"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "rayon"] }
+lettre = { version = "0.11.27", default-features = false, features = ["tokio1-rustls-tls", "smtp-transport", "builder", "hostname"] }
+object_store = { version = "0.14.2", features = ["aws"] }
+openidconnect = { version = "4", default-features = false }
+password-auth = "2"
+rand = "0.10.5"
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json", "stream", "form", "query"] }
+resvg = { version = "0.51.0", default-features = false, features = ["text", "raster-images", "system-fonts", "memmap-fonts"] }
+rsa = "0.10"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "uuid", "time", "json", "migrate", "macros"] }
+subtle = "2.6.1"
+time = { version = "0.3.55", features = ["serde", "formatting", "parsing", "macros"] }
+tokio = { version = "1.55.1", features = ["full"] }
+toml = "1.2.3"
+tower = { version = "0.5.3", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["fs", "compression-br", "compression-gzip", "limit", "trace", "set-header"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+uuid = { version = "1.30.0", features = ["v7", "serde"] }
+webp = { version = "0.3.1", default-features = false }
+zxcvbn = { version = "3", default-features = false }
+
+[dev-dependencies]
+hyper-util = { version = "0.1", features = ["server-auto", "tokio"] }
+s3s = "0.14.1"
+s3s-fs = "0.14.1"
+
+
+[profile.dev]
+debug = "line-tables-only"
+
+# Pictures are far too slow to work on without this.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+strip = true
+lto = "thin"

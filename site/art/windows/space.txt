@@ -1,0 +1,11 @@
+awake
+appearance dark
+open $OUT/One Small Step.suddenly
+size 1280 800
+awake
+idle
+click 300 500
+idle
+wait 2.5
+awake
+shot $OUT/space-dark.png

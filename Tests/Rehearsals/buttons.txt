@@ -1,0 +1,29 @@
+# Presses real controls. Positions are in points from the top left of a 1320 x 900 window.
+appearance light
+sample
+idle
+size 1320 900
+expect sidebar pages
+# The Script tab, then the script itself: page 2 comes into view.
+tap 137 72
+expect sidebar script
+shot $OUT/b1.png
+# Pages again, then Add Page.
+tap 79 72
+expect sidebar pages
+tap 62 875
+expect pages 3
+undo
+expect pages 2
+# A look, a layout, the capitals switch.
+tap 1246 484
+expect look newsprint
+undo
+expect look ink
+tap 1246 110
+expect panels 3
+expect notice 2 panels didn’t fit, so they have moved to the next page.
+undo
+expect notice none
+expect panels 5
+shot $OUT/b2.png

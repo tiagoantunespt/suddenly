@@ -1,0 +1,6 @@
+blank Comic book
+wait 0.4
+shot $OUT/x0.png
+menu Tools>Write or Draw with AI…
+wait 0.8
+shot $OUT/x1.png

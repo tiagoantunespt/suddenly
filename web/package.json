@@ -1,0 +1,36 @@
+{
+  "name": "suddenly-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Suddenly on the web: a shelf, personal pages, a reader and the plan",
+  "scripts": {
+    "dev": "vite --port 5404 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/alegreya": "^6.0.1",
+    "@fontsource-variable/big-shoulders": "^6.0.2",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.1",
+    "@fontsource/bowlby-one": "^6.0.0",
+    "@fontsource/bungee": "^6.0.1",
+    "@fontsource/caprasimo": "^6.0.0",
+    "@fontsource/gloock": "^6.0.0",
+    "@fontsource/londrina-solid": "^6.0.0",
+    "@fontsource/shrikhand": "^6.0.0",
+    "@fontsource/special-elite": "^6.0.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "wouter": "^3.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

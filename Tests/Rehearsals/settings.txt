@@ -1,0 +1,6 @@
+blank Newspaper strip
+wait 0.4
+shot $OUT/x2.png
+settings
+wait 0.8
+shot $OUT/x3.png

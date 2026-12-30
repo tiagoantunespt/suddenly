@@ -1,0 +1,53 @@
+# Pages, script, saving and opening again.
+sample
+idle
+menu Page>Add Page
+expect pages 3
+expect page 2
+menu Page>Duplicate Page
+expect pages 4
+menu Page>Delete Page
+menu Page>Delete Page
+expect pages 2
+menu Page>Previous Page
+expect page 1
+key escape
+click 330 110
+menu Page>Split Panel Left and Right
+expect panels 6
+menu Page>Remove Panel
+expect panels 5
+menu Page>Fit Layout, Slanted
+expect panels 5
+shot $OUT/f1.png
+menu Page>Fit Layout to Pictures
+undo
+undo
+undo
+undo
+menu Tools>Letter All Pages from Script
+idle
+expect elements 6
+shot $OUT/f2.png
+save $OUT/Saved.suddenly
+close
+open $OUT/Saved.suddenly
+idle
+expect pages 2
+expect panels 5
+expect pictures 5
+expect elements 6
+expect title The Keeper
+export $OUT/Exported.pdf
+idle
+expect notice Exported Exported.pdf.
+export $OUT/Exported.cbz
+idle
+export $OUT/Pages
+idle
+expect notice Exported Pages.
+menu Tools>Build Pages from Script
+idle
+expect pages 2
+expect panels 5
+shot $OUT/f3.png

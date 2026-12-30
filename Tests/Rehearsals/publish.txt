@@ -1,0 +1,40 @@
+# From no account at all to a book on the shelf, and then a second edition of it.
+# Positions are in points from the top left of the sheet, or from the bottom right when negative.
+appearance light
+sample
+idle
+expect connected no
+menu File>Publish…
+wait 1
+expect windows 2
+shot $OUT/p1.png
+tap 314 135
+wait 0.7
+shot $OUT/p2.png
+expect visited connect?code=KRAK-1234
+wait 2.4
+expect connected yes
+shot $OUT/p3.png
+tap -70 -40
+wait 3
+shot $OUT/p4.png
+tap -60 -40
+wait 0.6
+expect windows 1
+menu File>Publish…
+wait 1
+shot $OUT/p5.png
+tap -100 -40
+wait 3
+shot $OUT/p6.png
+tap -60 -40
+wait 0.6
+settings web
+wait 0.8
+shot $OUT/p7.png
+settings ai
+wait 0.8
+shot $OUT/p8.png
+settings agents
+wait 0.8
+shot $OUT/p9.png
