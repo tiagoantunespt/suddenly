@@ -3,6 +3,8 @@
 //! Stripe is the only one who knows whether someone has paid. Whatever event arrives, in whatever order, the server
 //! asks Stripe how the subscription stands now and copies that.
 
+use std::sync::Arc;
+
 use std::{collections::HashMap, time::Duration};
 
 use axum::{Json, body::Bytes, extract::State, http::HeaderMap};
@@ -15,12 +17,17 @@ use crate::{
     App, Ctx, Reply,
     auth::{Member, sign},
     config::{Config, Plan},
+    mail,
     problem::{Body, Problem, problem},
 };
 
 const VERSION: &str = "2026-09-30.endive";
 /// Tells our checkouts apart in Stripe’s dashboard.
 const LABEL: &str = "suddenly_kwtmzrpa";
+
+/// How long people can take back a plan they bought. It is the law in the EU, and everybody gets it.
+const UNDO: time::Duration = time::Duration::days(14);
+const RUNNING: &[&str] = &["active", "trialing", "past_due"];
 
 /// What someone may still do.
 #[derive(Serialize)]
@@ -35,6 +42,9 @@ pub struct Allowance {
     pub renews: Option<OffsetDateTime>,
     pub ending: bool,
     pub frozen: bool,
+    /// Until when the plan can be taken back, for someone who just bought it.
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub undo: Option<OffsetDateTime>,
     pub pictures_used: i64,
     pub scripts_used: i64,
     #[serde(skip)]
@@ -59,6 +69,7 @@ struct Row {
     ends_at: Option<OffsetDateTime>,
     ending: bool,
     frozen: bool,
+    bought_at: Option<OffsetDateTime>,
 }
 
 fn plus_months(t: OffsetDateTime, n: i32) -> OffsetDateTime {
@@ -90,7 +101,7 @@ pub fn day(t: OffsetDateTime) -> String {
 }
 
 pub async fn allowance(app: &App, who: Uuid) -> Reply<Allowance> {
-    let row: Option<Row> = sqlx::query_as("select plan, every, status, starts_at, ends_at, ending, frozen from private.subscriptions where user_id = $1").bind(who).fetch_optional(&app.db).await?;
+    let row: Option<Row> = sqlx::query_as("select plan, every, status, starts_at, ends_at, ending, frozen, case when not exists (select from private.withdrawals w where w.subscription = s.subscription) then bought_at end as bought_at from private.subscriptions s where user_id = $1").bind(who).fetch_optional(&app.db).await?;
     let plans = &app.config.plans;
     let now = OffsetDateTime::now_utc();
     let paid = row
@@ -119,6 +130,12 @@ pub async fn allowance(app: &App, who: Uuid) -> Reply<Allowance> {
         every: row.as_ref().and_then(|r| r.every.clone()),
         renews: row.as_ref().and_then(|r| r.ends_at),
         ending: row.as_ref().is_some_and(|r| r.ending),
+        undo: row
+            .as_ref()
+            .filter(|r| RUNNING.contains(&r.status.as_str()))
+            .and_then(|r| r.bought_at)
+            .map(|t| t + UNDO)
+            .filter(|t| *t > now),
         plan,
         since,
         until,
@@ -288,6 +305,12 @@ pub async fn checkout(State(app): Ctx, member: Member, Body(b): Body<Buy>) -> Re
         ("integration_identifier", LABEL),
         ("allow_promotion_codes", "true"),
     ]);
+    if app.config.legal.is_some() {
+        form.push((
+            "custom_text[submit][message]".into(),
+            format!("By subscribing you agree to the [terms]({home}/terms). It renews by itself until you stop it. For 14 days you can withdraw and get everything back."),
+        ));
+    }
     if app.config.stripe_tax {
         form.extend(f(&[
             ("automatic_tax[enabled]", "true"),
@@ -347,6 +370,99 @@ pub async fn end_now(app: &App, who: Uuid) -> Reply<()> {
         .await?;
     }
     Ok(())
+}
+
+#[derive(Deserialize)]
+pub struct Withdrawal {
+    name: String,
+}
+
+/// Takes a plan back in the days after buying it, without a reason. The plan ends now. The money goes back by hand, in
+/// Stripe, because our key can’t move any.
+pub async fn withdraw(
+    State(app): Ctx,
+    member: Member,
+    Body(w): Body<Withdrawal>,
+) -> Reply<Json<Value>> {
+    let name = w.name.trim();
+    if name.is_empty() || name.chars().count() > 200 || name.contains(char::is_control) {
+        return Err(problem(400, "bad_name", "Write your name."));
+    }
+    let bought: Option<(String, String, String, String)> = sqlx::query_as(
+        "select s.customer, s.subscription, s.plan, u.email from private.subscriptions s join private.users u on u.id = s.user_id
+         where s.user_id = $1 and s.status = any($2) and s.bought_at > now() - interval '14 days'",
+    )
+    .bind(member.id)
+    .bind(RUNNING)
+    .fetch_optional(&app.db)
+    .await?;
+    let Some((customer, subscription, plan, email)) = bought else {
+        return Err(problem(
+            409,
+            "too_late",
+            "There is no plan to withdraw from. That is possible for 14 days after buying one.",
+        ));
+    };
+    let plan = app.config.plans.get(&plan).map_or(plan, |p| p.name.clone());
+    // Written down first. What someone has said counts, also when Stripe can’t be reached.
+    let (at,): (OffsetDateTime,) = sqlx::query_as(
+        "insert into private.withdrawals (subscription, user_id, name, email, plan) values ($1, $2, $3, $4, $5)
+         on conflict (subscription) do update set name = excluded.name returning at",
+    )
+    .bind(&subscription)
+    .bind(member.id)
+    .bind(name)
+    .bind(&email)
+    .bind(&plan)
+    .fetch_one(&app.db)
+    .await?;
+    let ended = async {
+        end_now(&app, member.id).await?;
+        sync(&app, &subscription).await
+    }
+    .await;
+    if let Err(p) = &ended {
+        tracing::error!(
+            "{subscription} was withdrawn from but still runs: {}",
+            p.message
+        );
+    }
+    let when = when(at);
+    let ours = app
+        .config
+        .legal
+        .iter()
+        .map(|l| &l.email)
+        .chain(&app.config.admins)
+        .next();
+    mail::post(
+        &app,
+        email.clone(),
+        format!("You have withdrawn from {plan}"),
+        format!(
+            "We have received this from you:\n\n    I withdraw from my contract for the Suddenly plan {plan}.\n\n    Name: {name}\n    Email: {email}\n    Subscription: {subscription}\n    Sent: {when}\n\nThe plan has ended. Everything you paid for it comes back to you within 14 days, the way you paid. Your comics and your page stay.\n{}",
+            ours.map(|o| format!("\nQuestions? Write to {o}.\n"))
+                .unwrap_or_default()
+        ),
+    );
+    if let Some(ours) = ours {
+        mail::post(
+            &app,
+            ours.clone(),
+            format!("Refund {name}: withdrawn from {plan}"),
+            format!(
+                "{name} ({email}) withdrew from {plan} on {when}.\n\nGive back everything paid for {subscription} within 14 days:\n\n    https://dashboard.stripe.com/customers/{customer}\n{}",
+                if ended.is_ok() {
+                    ""
+                } else {
+                    "\nThe subscription could not be ended, so cancel it there as well.\n"
+                }
+            ),
+        );
+    }
+    Ok(Json(
+        json!({ "at": at.format(&time::format_description::well_known::Rfc3339).map_err(anyhow::Error::from)?, "email": email }),
+    ))
 }
 
 // MARK: Hearing from Stripe
@@ -414,7 +530,7 @@ pub async fn webhook(State(app): Ctx, headers: HeaderMap, body: Bytes) -> Reply<
     Ok(Json(json!({ "ok": true })))
 }
 
-async fn handle(app: &App, event: &Value) -> Reply<()> {
+async fn handle(app: &Arc<App>, event: &Value) -> Reply<()> {
     let kind = event["type"].as_str().unwrap_or_default();
     let o = &event["data"]["object"];
     let id = |v: &Value| v.as_str().or_else(|| v["id"].as_str()).map(str::to_owned);
@@ -424,6 +540,7 @@ async fn handle(app: &App, event: &Value) -> Reply<()> {
         | "checkout.session.async_payment_failed" => {
             if let Some(s) = id(&o["subscription"]) {
                 sync(app, &s).await?;
+                confirm(app, &s).await?;
             }
         }
         k if k.starts_with("customer.subscription.") => {
@@ -448,6 +565,60 @@ async fn handle(app: &App, event: &Value) -> Reply<()> {
         _ => {}
     }
     Ok(())
+}
+
+/// What was agreed, in a letter that people can keep. The law wants that, and it is good to have.
+async fn confirm(app: &Arc<App>, subscription: &str) -> Reply<()> {
+    let Some(legal) = &app.config.legal else {
+        return Ok(());
+    };
+    let bought: Option<(String, String, Option<OffsetDateTime>, String)> = sqlx::query_as(
+        "update private.subscriptions s set confirmed = s.subscription from private.users u
+         where u.id = s.user_id and s.subscription = $1 and s.status = 'active' and s.confirmed is distinct from s.subscription
+         returning s.plan, s.every, s.bought_at, u.email",
+    )
+    .bind(subscription)
+    .fetch_optional(&app.db)
+    .await?;
+    let Some((plan, every, Some(at), email)) = bought else {
+        return Ok(());
+    };
+    let Some(plan) = app.config.plans.get(&plan) else {
+        return Ok(());
+    };
+    let price = if every == "year" {
+        plan.year
+    } else {
+        plan.month
+    };
+    let (home, until) = (home(&app.config), at + UNDO);
+    mail::post(
+        app,
+        email,
+        format!("Your Suddenly plan: {}", plan.name),
+        format!(
+            "Thank you. {name} is on.\n\n    Plan: Suddenly {name}, {pictures} pictures and {scripts} scripts every month\n    Price: {price} {currency} every {every}, less any discount you had\n    Bought: {bought}\n    Subscription: {subscription}\n\nIt renews every {every} until you stop it, which you can do at any time:\n\n    {home}/app/plan\n\nUntil {until} you can withdraw from this contract without giving a reason, and get back everything you paid. Press \"Withdraw from contract\" at the same address, or write to {ours}.\n\nThe terms: {home}/terms\n\n{seller}, {address}\n",
+            name = plan.name,
+            pictures = plan.pictures,
+            scripts = plan.scripts,
+            currency = app.config.plans.currency.to_uppercase(),
+            bought = when(at),
+            until = when(until),
+            ours = legal.email,
+            seller = legal.name,
+            address = legal.address,
+        ),
+    );
+    Ok(())
+}
+
+fn when(t: OffsetDateTime) -> String {
+    let (day, month, year) = (t.day(), t.month(), t.year());
+    format!(
+        "{day} {month} {year} at {:02}:{:02} UTC",
+        t.hour(),
+        t.minute()
+    )
 }
 
 /// A dispute names a charge, and the charge names the customer.
@@ -515,7 +686,7 @@ async fn sync(app: &App, subscription: &str) -> Reply<()> {
         .unwrap_or_default();
     // An old subscription ending must not undo a newer one that is running.
     let r = sqlx::query(
-        "update private.subscriptions set subscription = $2, plan = $3, every = $4, status = $5, starts_at = $6, ends_at = $7, ending = $8, updated_at = now()
+        "update private.subscriptions set subscription = $2, plan = $3, every = $4, status = $5, starts_at = $6, ends_at = $7, ending = $8, bought_at = $9, updated_at = now()
          where customer = $1 and (subscription is null or subscription = $2 or status not in ('active', 'trialing', 'past_due'))",
     )
     .bind(customer)
@@ -526,6 +697,7 @@ async fn sync(app: &App, subscription: &str) -> Reply<()> {
     .bind(starts)
     .bind(ends)
     .bind(s["cancel_at_period_end"].as_bool().unwrap_or(false) || s["cancel_at"].is_i64())
+    .bind(at(&s["start_date"]))
     .execute(&app.db)
     .await?;
     if r.rows_affected() == 0 {

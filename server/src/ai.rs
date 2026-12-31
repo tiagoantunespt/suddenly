@@ -253,6 +253,9 @@ fn too_long() -> Problem {
     )
 }
 
+/// Has OpenRouter use only those who don’t train on what they get. The privacy policy promises it.
+const NO_TRAINING: &str = "deny";
+
 pub async fn chat(State(app): Ctx, member: Member, Body(b): Body<Value>) -> Reply<Json<Value>> {
     let mut messages = Vec::new();
     let mut length = 0;
@@ -270,12 +273,12 @@ pub async fn chat(State(app): Ctx, member: Member, Body(b): Body<Value>) -> Repl
         return Err(too_long());
     }
     let model = &app.config.plans.text_model;
-    let mut body = json!({ "model": model, "messages": messages, "max_tokens": 8000 });
+    let mut body = json!({ "model": model, "messages": messages, "max_tokens": 8000, "provider": { "data_collection": NO_TRAINING } });
     if b["response_format"]["type"] == "json_schema"
         && b["response_format"].to_string().len() < 20_000
     {
         body["response_format"] = b["response_format"].clone();
-        body["provider"] = json!({ "require_parameters": true });
+        body["provider"]["require_parameters"] = true.into();
     }
     let held = Held::take(&app, member.id, "script", model).await?;
     let answer = ask(&app, "chat/completions", &body, PATIENCE).await?;
@@ -299,7 +302,7 @@ pub async fn images(State(app): Ctx, member: Member, Body(b): Body<Value>) -> Re
         .filter(|r| RATIOS.contains(r))
         .unwrap_or("1:1");
     let model = &app.config.plans.image_model;
-    let mut body = json!({ "model": model, "prompt": prompt, "aspect_ratio": ratio, "n": 1 });
+    let mut body = json!({ "model": model, "prompt": prompt, "aspect_ratio": ratio, "n": 1, "provider": { "data_collection": NO_TRAINING } });
     // Only pictures sent along with the request. An address would have the model fetch it for someone.
     let references: Vec<Value> = b["input_references"]
         .as_array()

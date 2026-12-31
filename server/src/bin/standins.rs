@@ -238,7 +238,22 @@ fn number_before(text: &str, word: &str) -> Option<usize> {
     text[..at].split_whitespace().last()?.parse().ok()
 }
 
+/// The privacy policy says that nobody trains on what we send, so a request that forgets to ask for it gets nothing.
+fn may_train(b: &Value) -> Option<Response> {
+    (b["provider"]["data_collection"] != "deny").then(|| {
+        let why = "This request lets others train on it.";
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": { "message": why } })),
+        )
+            .into_response()
+    })
+}
+
 async fn write(State(s): S, Json(b): Json<Value>) -> Response {
+    if let Some(no) = may_train(&b) {
+        return no;
+    }
     let ask = b["messages"]
         .as_array()
         .and_then(|m| m.last())
@@ -306,6 +321,9 @@ async fn write(State(s): S, Json(b): Json<Value>) -> Response {
 }
 
 async fn draw(State(s): S, Json(b): Json<Value>) -> Response {
+    if let Some(no) = may_train(&b) {
+        return no;
+    }
     let prompt = b["prompt"].as_str().unwrap_or_default().to_lowercase();
     // The scene comes first. What everyone looks like comes after, and would match everything.
     let scene = prompt
@@ -562,7 +580,7 @@ async fn pay(State(s): S, Path(id): Path<String>) -> Response {
     let v = {
         let mut b = s.books.lock().unwrap();
         let sub = b.id("sub");
-        let v = json!({ "id": sub, "object": "subscription", "customer": f["customer"], "status": "active", "cancel_at_period_end": false,
+        let v = json!({ "id": sub, "object": "subscription", "customer": f["customer"], "status": "active", "cancel_at_period_end": false, "start_date": now.unix_timestamp(),
             "items": { "data": [{ "price": p, "current_period_start": now.unix_timestamp(), "current_period_end": ends.unix_timestamp() }] } });
         b.subscriptions.insert(sub, v.clone());
         v

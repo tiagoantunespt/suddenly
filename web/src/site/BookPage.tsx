@@ -152,7 +152,7 @@ export function BookPage({ data }: { data: BookData }) {
             <Covers all={data.more.slice(0, 4)} owner={data.owner} most={4} words={false} />
           </section>
         )}
-        <Foot owner={data.owner} credit={data.credit} address={`${data.owner.url}/${b.slug}`} />
+        <Foot owner={data.owner} credit={data.credit} legal={data.legal} address={`${data.owner.url}/${b.slug}`} />
         {data.site.css && <style>{data.site.css}</style>}
         {data.mine && <Yours to={`/app/books/${b.id}`}>Dress this book</Yours>}
       </div>

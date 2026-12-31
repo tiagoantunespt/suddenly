@@ -64,7 +64,7 @@ export function Page({ data }: { data: PageData }) {
             <Section key={b.id} b={b} c={c} on={picked === b.id} />
           ))}
       </main>
-      <Foot owner={data.owner} credit={data.credit} address={data.owner.url} />
+      <Foot owner={data.owner} credit={data.credit} legal={data.legal} address={data.owner.url} />
       {site.css && <style>{site.css}</style>}
       {data.mine && !preview && <Yours to="/app/page">Design this page</Yours>}
     </div>

@@ -10,6 +10,7 @@ pub mod config;
 pub mod counting;
 pub mod files;
 pub mod google;
+pub mod legal;
 pub mod limits;
 pub mod mail;
 pub mod pages;

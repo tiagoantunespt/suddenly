@@ -154,6 +154,15 @@
 .credits p {
   max-width: 62ch;
 }
+.credits .legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  max-width: none;
+}
+.credits a {
+  text-underline-offset: 0.18em;
+}
 @media (max-width: 760px) {
   .grab .inside {
     padding: calc(var(--slant) + 66px) var(--pad) calc(var(--slant) + 42vw);

@@ -253,7 +253,17 @@ export const safe = (url: string) => {
   }
 }
 
-export function Foot({ owner, credit, address }: { owner: Owner; credit: boolean; address: string }) {
+export function Foot({
+  owner,
+  credit,
+  legal,
+  address,
+}: {
+  owner: Owner
+  credit: boolean
+  legal: boolean
+  address: string
+}) {
   const [open, set] = useState(false)
   return (
     <footer className="page-foot">
@@ -261,6 +271,7 @@ export function Foot({ owner, credit, address }: { owner: Owner; credit: boolean
       <button type="button" onClick={() => set(true)}>
         Report this page
       </button>
+      {legal && <a href="/privacy">Privacy</a>}
       {credit && (
         <a className="made" href="/">
           <Mark size={22} />

@@ -87,7 +87,7 @@ Pages tell the server when somebody opens them and, while they stay, every 20 se
 
 `published` is how many comics others can read, on the page or by link. Private ones don't count, and new editions are always fine. When a plan ends everything that is out stays out, but nothing can be added until there is room. The server checks this when a comic is published and when its readers change, so the database lets nobody change `visibility` directly.
 
-Moving up is paid at once. Moving down, and leaving, wait for the end of what is paid for.
+Moving up is paid at once. Moving down, and leaving, wait for the end of what is paid for. In the first 14 days a plan can also be taken back at once, for all the money (`withdraw` in `src/billing.rs`).
 
 A picture or a script is counted when it arrives. One that fails goes back.
 
@@ -112,7 +112,7 @@ A picture or a script is counted when it arrives. One that fails goes back.
 4. A proxy with a certificate in front. If it sets `X-Forwarded-For`, set `TRUST_PROXY=1`.
 5. The Mac app built with `SERVER=https://…`, so it knows where accounts live: see [docs/release.md](../docs/release.md).
 
-Before asking anyone for money you also need terms, a privacy policy and somebody who reads the reports readers send. None of that is written yet.
+Before asking anyone for money you also need terms, a privacy policy and somebody who reads the reports readers send. The first two are there once the five `LEGAL_…` variables are set: [docs/deploy.md](../docs/deploy.md#10-before-you-tell-anyone) says how, and what to check.
 
 ## Tests
 

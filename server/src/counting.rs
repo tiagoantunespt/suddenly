@@ -332,11 +332,17 @@ pub async fn active(app: &App, user: Uuid) -> Reply<()> {
     Ok(())
 }
 
-/// A bit more than a year is enough to compare with.
+/// A bit more than a year is enough to compare with. What concerns money has to be kept for ten.
 pub async fn forget_old(app: &App) -> Reply<()> {
-    for table in ["views", "active", "ai_trouble"] {
+    for (table, at, how_long) in [
+        ("views", "at", "400 days"),
+        ("active", "at", "400 days"),
+        ("ai_trouble", "at", "400 days"),
+        ("reports", "created_at", "400 days"),
+        ("withdrawals", "at", "10 years"),
+    ] {
         sqlx::query(&format!(
-            "delete from private.{table} where at < now() - interval '400 days'"
+            "delete from private.{table} where {at} < now() - interval '{how_long}'"
         ))
         .execute(&app.db)
         .await?;

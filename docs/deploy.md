@@ -41,6 +41,7 @@ Coolify ignores pushes to `main`, so it never deploys before the image is there.
 | `STRIPE_KEY` | See step 8 | For payments |
 | `STRIPE_WEBHOOK_SECRET` | See step 8 | For payments |
 | `STRIPE_TAX` | `1`, only once you are registered for tax in Stripe | Later |
+| `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_NUMBER`, `LEGAL_EMAIL`, `LEGAL_HOST` | See step 10. All five or none | Before you tell anyone |
 | `IMAGE_TAG` | Which image to run, `sha-<commit>`. Without it, the newest | To go back |
 
 `SERVICE_PASSWORD_64_POSTGRES` and `SERVICE_PASSWORD_64_JWT` appear by themselves. Leave them alone: Postgres keeps the password it was first given. Don't add `SUDDENLY_DEV`; it would show sign-in codes to anyone, and the server refuses to start with it.
@@ -116,17 +117,17 @@ The free plan includes 6 pictures and 5 scripts for each account, so every new a
    scripts/stripe.sh acct_… live https://comics.example.com
    ```
 
-3. **Key:** in live mode, at [dashboard.stripe.com/apikeys](https://dashboard.stripe.com/apikeys), create a restricted key. It starts with `rk_live_`. Put it into `STRIPE_KEY`.
+3. **Key:** in live mode, at [dashboard.stripe.com/apikeys](https://dashboard.stripe.com/apikeys), create a key for **your own integration** with **custom permissions**. It starts with `rk_live_`. Put it into `STRIPE_KEY`.
 
    | Resource | Permission |
    | --- | --- |
    | Customers, Checkout Sessions, Customer portal, Subscriptions | Write |
-   | Prices, Charges | Read |
+   | Prices, Charges and Refunds | Read |
 
    Prices may be listed under Plans.
 4. **Webhook secret:** at [dashboard.stripe.com/webhooks](https://dashboard.stripe.com/webhooks), open the one for your address and reveal its signing secret (`whsec_…`). Put it into `STRIPE_WEBHOOK_SECRET`.
 5. **Redeploy.** Until both are there, the plans can be seen but not bought.
-6. **What people see on their card:** set the statement descriptor under Settings, Business, Public details. People dispute charges they don't recognize.
+6. **What people see on their card:** set the **Statement descriptor** under Settings, Business, Business details. People dispute charges they don't recognize.
 
 `STRIPE_TAX=1` has Stripe work out tax. It collects nothing until you have registered in Stripe for the places where you owe it.
 
@@ -143,7 +144,21 @@ The app has to know the address of the server, which is trysuddenly.com unless `
 ## 10. Before you tell anyone
 
 - **Backups:** the `backup` service keeps a copy of the database for each day of the month, but on the same disk. Turn on backups or snapshots of the whole server at your host. With R2 the pictures are safe from a broken disk, but R2 keeps no older copies: what is deleted there is gone.
-- **Legal:** terms, a privacy policy, and somebody who reads the reports readers send. None of these exist yet. The policy also has to say how visits are counted: [the server's README](../server/README.md#the-admin-page) lists what is stored.
+- **Reports:** somebody has to read what readers report. They are on `/admin`.
+- **Terms and privacy:** `/terms` and `/privacy` exist once the server knows who runs it:
+
+  | Variable | What goes in |
+  | --- | --- |
+  | `LEGAL_NAME` | The company, as registered |
+  | `LEGAL_ADDRESS` | Its address, with the country |
+  | `LEGAL_NUMBER` | Its company and tax number |
+  | `LEGAL_EMAIL` | An address that a person reads. Withdrawals go there |
+  | `LEGAL_HOST` | Whose computer the server runs on, and in which country: `Some Host GmbH, in Germany` |
+
+  Everyone can read these. They are in no file of the project, so a copy of it never speaks in your name. Then deploy, and links appear on the landing page, at sign-in, on the plans, in Settings and on people's pages.
+
+  The words are in [site/terms.html](../site/terms.html) and [site/privacy.html](../site/privacy.html). They describe what this code does, for a company in Portugal that uses the services in this guide. They are not legal advice. Have a lawyer read them, and change them if you are somewhere else, use other services or change what is stored.
+- **Taking a plan back:** for 14 days after buying one, people see **Withdraw from contract** on the Plan page, as EU law asks. It ends the plan and writes to them and to `LEGAL_EMAIL`. The server's key can't move money, so give it back by hand in Stripe, within 14 days.
 
 ## When something is wrong
 

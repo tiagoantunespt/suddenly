@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { get, post, words } from '../../lib/api'
 import type { Plan as One, Use } from '../../lib/types'
-import { Button, Choice, complain, cx, Loading, Meter, say } from '../../ui/kit'
+import { Button, Choice, complain, cx, Dialog, Field, Input, Loading, Meter, say } from '../../ui/kit'
 import { Top } from '../Shell'
 import { load, now, plural, use, useLoaded, when } from '../store'
 
@@ -19,6 +19,55 @@ const size = (b: number) =>
     : b < 1e9
       ? `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`
       : `${+(b / 1e9).toFixed(1)} GB`
+/** The law asks for a button that says exactly this, and for a second one that says the other. */
+function Withdraw({ plan, until, email, name }: { plan: string; until: string; email: string; name: string }) {
+  const [open, set] = useState(false),
+    [who, call] = useState(name),
+    [busy, wait] = useState(false)
+  const send = async () => {
+    wait(true)
+    try {
+      await post('/api/billing/withdraw', { name: who })
+      set(false)
+      say(`You have withdrawn. Your money comes back within 14 days. We sent the details to ${email}.`)
+      await load('me')
+    } catch (e) {
+      complain(words(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <section className="undo">
+      <div>
+        <h2>Changed your mind?</h2>
+        <p className="soft">
+          Until {day(until)} you can take {plan} back and get back everything you paid for it. You don’t have to say
+          why.
+        </p>
+      </div>
+      <Button onClick={() => set(true)}>Withdraw from contract</Button>
+      <Dialog open={open} onClose={() => set(false)} title="Withdraw from your contract">
+        <p>
+          Your plan, {plan}, ends now, and we pay back what you paid within 14 days. Your page and your comics stay. We
+          send a confirmation to {email}.
+        </p>
+        <Field label="Your name">
+          {(id) => (
+            <Input id={id} autoComplete="name" maxLength={200} value={who} onChange={(e) => call(e.target.value)} />
+          )}
+        </Field>
+        <div className="actions">
+          <Button onClick={() => set(false)}>Keep {plan}</Button>
+          <Button kind="danger" busy={busy} disabled={!who.trim()} onClick={send}>
+            Confirm withdrawal
+          </Button>
+        </div>
+      </Dialog>
+    </section>
+  )
+}
+
 const FROM: Record<string, string> = { app: 'the Mac app', agent: 'an agent', cli: 'the command line' }
 
 export default function Plan() {
@@ -223,8 +272,15 @@ export default function Plan() {
             </article>
           ))}
         </div>
+        {me.selling && me.legal && !paying && (
+          <p className="soft small">
+            A plan renews by itself until you stop it. For 14 days you can take it back and get all your money. See the{' '}
+            <a href="/terms">terms</a>.
+          </p>
+        )}
         {!me.selling && <p className="soft small">Plans can’t be bought on this server yet: it has no payment keys.</p>}
       </section>
+      {a.undo && <Withdraw plan={a.plan.name} until={a.undo} email={me.email} name={me.profile?.name ?? ''} />}
       <section className="other">
         <h2>Three ways to pay nothing for AI</h2>
         <ul>

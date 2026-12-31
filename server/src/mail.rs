@@ -60,15 +60,20 @@ impl Mailer {
     }
 }
 
-/// Lets people know that a way into their account has changed. Goes out on its own; nobody waits for it.
-pub fn tell(app: &Arc<App>, to: String, subject: &'static str, what: String) {
+/// Lets people know that a way into their account has changed.
+pub fn tell(app: &Arc<App>, to: String, subject: &str, what: String) {
+    let body = format!(
+        "{what}\n\nIf that was you, there is nothing to do.\n\nIf it wasn’t, choose a new password now, which signs out everything else:\n\n    {}/signin\n",
+        app.config.public_url
+    );
+    post(app, to, subject.to_owned(), body);
+}
+
+/// Goes out on its own; nobody waits for it.
+pub fn post(app: &Arc<App>, to: String, subject: String, body: String) {
     let app = app.clone();
     tokio::spawn(async move {
         let Some(smtp) = &app.mail.smtp else { return };
-        let body = format!(
-            "{what}\n\nIf that was you, there is nothing to do.\n\nIf it wasn’t, choose a new password now, which signs out everything else:\n\n    {}/signin\n",
-            app.config.public_url
-        );
         let sent = async {
             smtp.send(
                 Message::builder()

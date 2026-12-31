@@ -14,10 +14,12 @@ use reqwest::{Client, Method, StatusCode};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use suddenly_server::{
-    App,
+    App, auth,
     billing::signature,
     config::{Config, R2},
-    files, migrate, web,
+    files,
+    legal::Legal,
+    migrate, web,
 };
 
 const SECRET: &str = "whsec_test";
@@ -195,6 +197,13 @@ async fn town_with(r2: Option<R2>) -> Town {
     std::fs::create_dir_all(&web_folder).unwrap();
     std::fs::write(web_folder.join("page.html"), "<html><head><!--head--></head><body><div id=root><!--plain--></div><!--data--></body></html>").unwrap();
     std::fs::write(web_folder.join("index.html"), "<html>the web app</html>").unwrap();
+    let site_folder = folder.join("site");
+    std::fs::create_dir_all(&site_folder).unwrap();
+    std::fs::write(
+        site_folder.join("terms.html"),
+        "<html>Terms of [[name]], [[address]]</html>",
+    )
+    .unwrap();
     let (base, standins) = (
         format!("http://127.0.0.1:{me}"),
         format!("http://127.0.0.1:{stand}"),
@@ -209,13 +218,20 @@ async fn town_with(r2: Option<R2>) -> Town {
         data: folder.join("data"),
         r2,
         web: web_folder,
-        site: folder.join("none"),
+        site: site_folder,
         dev: true,
         dev_origin: None,
         trust_proxy: true,
         smtp_url: None,
         mail_from: "Suddenly <a@example.com>".into(),
         admins: vec!["boss@example.com".into()],
+        legal: Some(Legal {
+            name: "Ink & Sons".into(),
+            address: "1 Sea Wall".into(),
+            number: "500000000".into(),
+            email: "hello@example.com".into(),
+            host: "A cupboard in Portugal".into(),
+        }),
         google: Some(("suddenly".into(), "k".into())),
         google_url: format!("http://localhost:{stand}/google"),
         openrouter_key: Some("k".into()),
@@ -1948,6 +1964,30 @@ async fn moving_to_a_bucket() {
 async fn what_the_world_sees() {
     let t = town().await;
 
+    // Who is behind it all.
+    let page = async |path: &str| {
+        let r = reqwest::get(format!("{}{path}", t.base)).await.unwrap();
+        (
+            r.status().as_u16(),
+            r.url().path().to_owned(),
+            r.text().await.unwrap(),
+        )
+    };
+    let terms = "<html>Terms of Ink &amp; Sons, 1 Sea Wall</html>".to_owned();
+    assert_eq!(page("/terms").await, (200, "/terms".into(), terms.clone()));
+    assert_eq!(page("/terms.html").await, (200, "/terms".into(), terms));
+    assert_eq!(page("/privacy.html").await.0, 404, "not written");
+    // Codes nobody used don’t keep an address.
+    t.sql("insert into private.codes (email, code_hash, expires_at) values ('gone@example.com', '', now() - interval '1 minute'), ('here@example.com', '', now() + interval '1 minute')").await;
+    auth::forget_old(&t.app).await.unwrap();
+    let left: Vec<(String,)> = sqlx::query_as(
+        "select email from private.codes where email in ('gone@example.com', 'here@example.com')",
+    )
+    .fetch_all(&t.app.db)
+    .await
+    .unwrap();
+    assert_eq!(left, [("here@example.com".to_owned(),)]);
+
     // Films come whole or in parts, also for those who ask for everything compressed, as Cloudflare does.
     std::fs::create_dir_all(t.folder.join("web/art")).unwrap();
     std::fs::write(t.folder.join("web/art/film.mp4"), [7u8; 5000]).unwrap();
@@ -2329,6 +2369,53 @@ async fn drawing_and_paying() {
         s == 402 && v["error"]["message"].as_str().unwrap().contains("disputed"),
         "{v}"
     );
+
+    // Taking a plan back in the first two weeks.
+    let dog = t.member("the-dog").await;
+    let withdraw = async |name: &str| {
+        dog.post("/api/billing/withdraw", json!({ "name": name }))
+            .await
+    };
+    let buy_again = async || {
+        let v = dog
+            .post(
+                "/api/billing/checkout",
+                json!({ "plan": "inks", "every": "month" }),
+            )
+            .await
+            .1;
+        let pay = v["url"].as_str().unwrap().replace("localhost", "127.0.0.1");
+        assert_eq!(dog.http.post(&pay).send().await.unwrap().status(), 303);
+        dog.get("/api/me").await.1["allowance"].clone()
+    };
+    assert_eq!(withdraw("Dog").await.0, 409, "nothing bought yet");
+    let a = buy_again().await;
+    assert!(a["plan"]["id"] == "inks" && a["undo"].is_string(), "{a}");
+    assert_eq!(withdraw(" ").await.0, 400);
+    let (s, v) = withdraw("Dog").await;
+    assert_eq!(
+        (s.as_u16(), &v["email"]),
+        (200, &json!("the-dog@example.com"))
+    );
+    let a = dog.get("/api/me").await.1["allowance"].clone();
+    assert!(a["plan"]["id"] == "pencils" && a["undo"].is_null(), "{a}");
+    assert_eq!(withdraw("Dog").await.0, 409, "once is enough");
+    assert!(buy_again().await["undo"].is_string());
+    t.sql("update private.subscriptions set bought_at = now() - interval '14 days' where user_id = (select id from api.profiles where handle = 'the-dog')").await;
+    assert_eq!(withdraw("Dog").await.0, 409, "too late");
+    let a = dog.get("/api/me").await.1["allowance"].clone();
+    assert!(a["plan"]["id"] == "inks" && a["undo"].is_null(), "{a}");
+
+    // What someone has said counts, also when Stripe has lost track.
+    t.sql("update private.subscriptions set bought_at = now(), subscription = 'sub_lost' where user_id = (select id from api.profiles where handle = 'the-dog')").await;
+    assert_eq!(withdraw("Dog").await.0, 200);
+    let a = dog.get("/api/me").await.1["allowance"].clone();
+    assert!(a["plan"]["id"] == "inks" && a["undo"].is_null(), "{a}");
+    let (said,): (i64,) = sqlx::query_as("select count(*) from private.withdrawals")
+        .fetch_one(&t.app.db)
+        .await
+        .unwrap();
+    assert_eq!(said, 2);
 
     // Only Stripe can say someone has paid.
     let body = json!({ "id": "evt_1", "type": "customer.subscription.updated", "data": { "object": { "id": "sub_none" } } }).to_string();

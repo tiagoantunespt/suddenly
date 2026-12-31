@@ -50,7 +50,8 @@ export default function Signin() {
     [bad, setBad] = useState(googleTrouble)
   const [password, setPassword] = useState(''),
     [forgot, setForgot] = useState(false),
-    [google, setGoogle] = useState(false)
+    [google, setGoogle] = useState(false),
+    [legal, setLegal] = useState(false)
   const [name, setName] = useState(''),
     [handle, setHandle] = useState(''),
     [own, setOwn] = useState(false),
@@ -75,8 +76,11 @@ export default function Signin() {
     },
     chosen = password || undefined
   useEffect(() => {
-    get<{ google: boolean }>('/api/auth/ways').then(
-      (w) => setGoogle(w.google),
+    get<{ google: boolean; legal: boolean }>('/api/auth/ways').then(
+      (w) => {
+        setGoogle(w.google)
+        setLegal(w.legal)
+      },
       () => {},
     )
   }, [])
@@ -421,6 +425,13 @@ export default function Signin() {
         </AnimatePresence>
         <p className="foot">
           The Mac app is free and works without an account. You only need one to publish, or to use our AI.
+          {legal && (
+            <>
+              {' '}
+              By making one you agree to the <a href="/terms">terms</a>. The <a href="/privacy">privacy policy</a> says
+              what we keep.
+            </>
+          )}
         </p>
       </section>
       <section className={cx('scene', lit && 'lit')} aria-hidden="true">

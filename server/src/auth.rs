@@ -304,7 +304,19 @@ pub async fn finish(State(app): Ctx, headers: HeaderMap, Body(b): Body<Finish>) 
 
 /// Which ways in there are besides the code and a password.
 pub async fn ways(State(app): Ctx) -> Json<Value> {
-    Json(json!({ "google": app.config.google.is_some() }))
+    Json(json!({ "google": app.config.google.is_some(), "legal": app.config.legal.is_some() }))
+}
+
+/// Codes hold an address, also of people who never came in.
+pub async fn forget_old(app: &App) -> Reply<()> {
+    for table in ["codes", "pairings", "sessions"] {
+        sqlx::query(&format!(
+            "delete from private.{table} where expires_at < now()"
+        ))
+        .execute(&app.db)
+        .await?;
+    }
+    Ok(())
 }
 
 pub async fn open_session(app: &App, user: Uuid, headers: &HeaderMap) -> Reply<String> {
@@ -401,6 +413,7 @@ pub async fn me(State(app): Ctx, member: Member) -> Reply<Json<Value>> {
         "sharing": { "used": books::shared(&app.db, member.id).await?, "most": allowance.plan.published },
         "drawing": app.config.openrouter_key.is_some(),
         "selling": app.config.stripe_key.is_some(),
+        "legal": app.config.legal.is_some(),
         "admin": admin::is_admin(&app, &member).await?,
     })))
 }

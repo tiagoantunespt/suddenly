@@ -81,7 +81,11 @@ export default defineConfig({
   base: './',
   define: { __DOWNLOAD__: JSON.stringify(download()) },
   plugins: [facts()],
-  build: { target: 'es2022', assetsInlineLimit: 2048 },
+  build: {
+    target: 'es2022',
+    assetsInlineLimit: 2048,
+    rolldownOptions: { input: ['index.html', 'terms.html', 'privacy.html'] },
+  },
   server: { port: 5391, strictPort: true },
   preview: { port: 5392 },
 })

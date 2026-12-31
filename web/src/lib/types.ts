@@ -107,6 +107,8 @@ export type Allowance = {
   renews: string | null
   ending: boolean
   frozen: boolean
+  /** Until when a plan just bought can be taken back. */
+  undo: string | null
   pictures_used: number
   scripts_used: number
 }
@@ -122,13 +124,22 @@ export type Me = {
   sharing: { used: number; most: number | null }
   drawing: boolean
   selling: boolean
+  legal: boolean
   admin: boolean
 }
 export type Device = { id: string; kind: 'web' | 'mac'; name: string; created_at: string; seen_at: string }
 export type Use = { id: string; kind: 'picture' | 'script'; source: string; model: string; created_at: string }
 
 export type Owner = { name: string; handle: string; url: string }
-export type PageData = { kind: 'page'; owner: Owner; site: Site; books: Book[]; credit: boolean; mine: boolean }
+export type PageData = {
+  kind: 'page'
+  owner: Owner
+  site: Site
+  books: Book[]
+  credit: boolean
+  legal: boolean
+  mine: boolean
+}
 export type BookData = {
   kind: 'book' | 'embed'
   owner: Owner
@@ -137,5 +148,6 @@ export type BookData = {
   book: FullBook
   more: Book[]
   credit: boolean
+  legal: boolean
   mine: boolean
 }

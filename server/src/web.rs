@@ -19,7 +19,7 @@ use tower_http::{
 };
 
 use crate::{
-    App, Ctx, admin, ai, auth, billing, books, counting, files, google, pages, passwords,
+    App, Ctx, admin, ai, auth, billing, books, counting, files, google, legal, pages, passwords,
     problem::problem, rest,
 };
 
@@ -60,6 +60,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/plans", get(billing::plans))
         .route("/billing/checkout", post(billing::checkout))
         .route("/billing/portal", post(billing::portal))
+        .route("/billing/withdraw", post(billing::withdraw))
         .route("/stripe/webhook", post(billing::webhook))
         .route("/public/pages/{handle}", get(pages::page_json))
         .route("/public/books/{handle}/{slug}", get(pages::book_json))
@@ -100,7 +101,8 @@ pub fn router(app: Arc<App>) -> Router {
         )
         .nest_service("/app/art", ServeDir::new(web.join("art")))
         .route_service("/app", shell.clone())
-        .route_service("/app/{*path}", shell);
+        .route_service("/app/{*path}", shell)
+        .merge(legal::pages(&app));
     // The landing page, once it is built.
     all = if app.config.site.join("index.html").exists() {
         all.fallback_service(ServeDir::new(&app.config.site))

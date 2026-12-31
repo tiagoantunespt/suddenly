@@ -73,6 +73,7 @@ pub async fn page_data(app: &App, headers: &HeaderMap, handle: &str, draft: bool
         "site": if draft && mine { &o.draft } else { &o.live },
         "books": books.into_iter().map(|b| b.0).collect::<Vec<_>>(),
         "credit": plan.credit,
+        "legal": app.config.legal.is_some(),
         "mine": mine,
     }))
 }
@@ -155,6 +156,7 @@ async fn book_data(
         },
         "more": more,
         "credit": plan.credit,
+        "legal": app.config.legal.is_some(),
         "mine": mine,
     }))
 }

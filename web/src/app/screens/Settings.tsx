@@ -324,6 +324,12 @@ export default function Settings() {
         >
           Sign out here
         </button>
+        {me.legal && (
+          <>
+            <a href="/terms">Terms</a>
+            <a href="/privacy">Privacy policy</a>
+          </>
+        )}
       </p>
     </div>
   )

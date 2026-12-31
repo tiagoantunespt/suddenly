@@ -5,6 +5,8 @@ use std::{env, net::SocketAddr, path::PathBuf};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 
+use crate::legal::Legal;
+
 #[derive(Clone)]
 pub struct Config {
     /// Where people reach the server, without a slash at the end.
@@ -29,6 +31,8 @@ pub struct Config {
     pub mail_from: String,
     /// Who may open /admin. An address has to be proved before it can sign in, so having one here is enough.
     pub admins: Vec<String>,
+    /// Who runs this server. Without it there are no terms and no privacy policy.
+    pub legal: Option<Legal>,
     /// The client ID and its secret.
     pub google: Option<(String, String)>,
     pub google_url: String,
@@ -127,7 +131,7 @@ impl Plans {
     }
 }
 
-fn text(name: &str) -> Option<String> {
+pub fn text(name: &str) -> Option<String> {
     env::var(name)
         .ok()
         .map(|v| v.trim().to_owned())
@@ -190,6 +194,7 @@ impl Config {
                 .map(|a| a.trim().to_lowercase())
                 .filter(|a| !a.is_empty())
                 .collect(),
+            legal: Legal::from_env()?,
             mail_from: or("MAIL_FROM", "Suddenly <hello@localhost>"),
             google: text("GOOGLE_CLIENT_ID").zip(text("GOOGLE_CLIENT_SECRET")),
             google_url: or("GOOGLE_URL", "https://accounts.google.com"),

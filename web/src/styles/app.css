@@ -1915,6 +1915,16 @@ kbd {
   background: var(--yellow);
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
+.undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.undo p {
+  max-width: 56ch;
+}
 .other ul {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1997,7 +2007,13 @@ kbd {
   color: var(--soft);
   font-size: 0.8125rem;
 }
-.bye button {
+.bye {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.bye :is(button, a) {
+  color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
 }

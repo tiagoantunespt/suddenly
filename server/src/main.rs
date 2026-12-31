@@ -1,7 +1,9 @@
 use std::{net::SocketAddr, time::Duration};
 
 use anyhow::Context;
-use suddenly_server::{App, ai, billing, card, config::Config, counting, files, migrate, web};
+use suddenly_server::{
+    App, ai, auth, billing, card, config::Config, counting, files, migrate, web,
+};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -46,6 +48,7 @@ async fn serve() -> anyhow::Result<()> {
         ),
         ("SMTP_URL", config.smtp_url.is_some()),
         ("ADMIN_EMAIL", !config.admins.is_empty()),
+        ("LEGAL_NAME", config.legal.is_some()),
     ] {
         if !there {
             tracing::warn!(
@@ -66,6 +69,7 @@ async fn serve() -> anyhow::Result<()> {
         loop {
             for done in [
                 ai::give_back_forgotten(&tidy).await,
+                auth::forget_old(&tidy).await,
                 counting::forget_old(&tidy).await,
                 card::forget_old(&tidy).await,
             ] {
