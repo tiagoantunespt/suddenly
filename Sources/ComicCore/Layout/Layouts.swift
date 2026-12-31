@@ -140,8 +140,17 @@ public enum SmartLayout {
             })
     }
 
-    /// Finished pages from a pile of photos, in the order given.
+    /// Finished pages from a pile of photos, in the order given. A storybook has a page for each, with room for what it tells.
     public static func pages(from assets: [String], comic: Comic, store: AssetStore, dynamic: Bool = false) -> [Page] {
+        if comic.style.storybook != nil {
+            return assets.map { asset in
+                var page = comic.blankPage
+                if let p = comic.layout(page).panels.first {
+                    page.root.updatePanel(p.id) { $0.picture = framed(asset, in: p, store: store) }
+                }
+                return page
+            }
+        }
         var rest = assets[...]
         return pageSizes(for: assets.count, wide: comic.size.width > comic.size.height * 1.25).map { n in
             let group = Array(rest.prefix(n))

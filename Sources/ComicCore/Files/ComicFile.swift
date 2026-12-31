@@ -44,7 +44,8 @@ public enum ComicFile {
             in: .whitespaces.union(CharacterSet(charactersIn: ".")))
         if name.isEmpty { name = "Untitled" }
         for n in 1... {
-            let url = folder.appendingPathComponent(n == 1 ? name : "\(name) \(n)").appendingPathExtension(type)
+            var url = folder.appendingPathComponent(n == 1 ? name : "\(name) \(n)")
+            if !type.isEmpty { url.appendPathExtension(type) }
             if !FileManager.default.fileExists(atPath: url.path) { return url }
         }
         fatalError()
@@ -140,7 +141,6 @@ extension Comic {
         func keep<V: Equatable>(_ path: WritableKeyPath<Comic, V>) {
             if theirs[keyPath: path] == base[keyPath: path] { out[keyPath: path] = self[keyPath: path] }
         }
-        keep(\.title)
         keep(\.size)
         keep(\.style)
         keep(\.script)
@@ -152,7 +152,16 @@ extension Comic {
         let was = byID(base.pages)
         let mine = byID(pages)
         out.pages = theirs.pages.compactMap { p in p == was[p.id] ? mine[p.id] : p }
-        for (i, p) in pages.enumerated() where was[p.id] == nil { out.pages.insert(p, at: min(i, out.pages.count)) }
-        return out.pages.isEmpty ? theirs : out
+        for (i, p) in pages.enumerated() where was[p.id] == nil {
+            // One cover is enough, if both of us thought of it.
+            if p.role != nil, out.pages.contains(where: { $0.role == p.role }) { continue }
+            out.pages.insert(p, at: min(i, out.pages.count))
+        }
+        guard !out.pages.isEmpty else { return theirs }
+        out.bind()
+        // Last, since they go on the cover, whoever's it is by now.
+        keep(\.title)
+        keep(\.author)
+        return out
     }
 }

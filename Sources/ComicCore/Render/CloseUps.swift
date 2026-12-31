@@ -10,10 +10,12 @@ public struct CloseUp: Sendable {
 }
 
 extension Comic {
+    /// Every panel of a page, in the order they are read. None for a cover, or a picture with its words underneath: those are looked at as a whole.
     public func closeUps(of page: Page) -> [CloseUp] {
+        guard page.role == nil, page.words == nil else { return [] }
         let layout = layout(page)
         return layout.panels.map { p in
-            let mine = page.elements.filter { layout.panel(near: $0.center)?.id == p.id }
+            let mine = page.elements.filter { layout.home(of: $0)?.id == p.id }
             let r = mine.reduce(p.bounds) { r, e in
                 switch e {
                 case .balloon(let b): r.union(BalloonArt(b, style: style).bounds)

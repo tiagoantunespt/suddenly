@@ -244,10 +244,12 @@ struct Drawing: View {
     var body: some View { Canvas { c, size in c.withCGContext { draw($0, size) } } }
 }
 
-func sample(_ elements: [Element], _ ctx: CGContext, _ size: CGSize, _ k: CGFloat) {
+func sample(_ elements: [Element], _ ctx: CGContext, _ size: CGSize, _ k: CGFloat, told: Storybook? = nil) {
+    var comic = Comic()
+    comic.style.storybook = told
     ctx.translateBy(x: size.width / 2, y: size.height / 2)
     ctx.scaleBy(x: k, y: k)
-    PageRenderer(Comic(), store: AssetStore()).drawElements(of: Page(elements: elements), in: ctx, scale: 2)
+    PageRenderer(comic, store: AssetStore()).drawElements(of: Page(elements: elements), in: ctx, scale: 2)
 }
 
 // MARK: Page
@@ -257,25 +259,30 @@ struct PagePane: View {
     private var c: Comic { editor.comic }
 
     var body: some View {
-        Part(title: "Layout") {
-            let all = LayoutTemplate.suited(to: c.size)
-            let ratio = c.size.width / c.size.height
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: ratio > 1.4 ? 3 : 5), spacing: 8) {
-                ForEach(all) { t in
-                    Tile(
-                        name: "\(t.name), \(t.count) panel\(t.count == 1 ? "" : "s")", on: false, showsName: false,
-                        action: { editor.use(t) }
-                    ) {
-                        LayoutDiagram(root: t.make(size: c.frame.size, gutter: c.style.gutter), comic: c).aspectRatio(
-                            ratio, contentMode: .fit)
+        if let role = editor.page.role {
+            CoverPart(editor: editor, role: role)
+        } else {
+            Part(title: "Layout") {
+                let all = LayoutTemplate.suited(to: c.size)
+                let ratio = c.size.width / c.size.height
+                let frame = c.frame(of: editor.page)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: ratio > 1.4 ? 3 : 5), spacing: 8) {
+                    ForEach(all) { t in
+                        Tile(
+                            name: "\(t.name), \(t.count) panel\(t.count == 1 ? "" : "s")", on: false, showsName: false,
+                            action: { editor.use(t) }
+                        ) {
+                            LayoutDiagram(root: t.make(size: frame.size, gutter: c.style.gutter), frame: frame, comic: c).aspectRatio(
+                                ratio, contentMode: .fit)
+                        }
                     }
                 }
+                HStack {
+                    Button("Fit to Pictures") { editor.fitLayoutToPictures() }.help(
+                        "Shape the panels so the pictures are cropped as little as possible")
+                    Button("Fit, Slanted") { editor.fitLayoutToPictures(dynamic: true) }.help("The same, with slanted gutters")
+                }.disabled(editor.page.root.panels.count < 2)
             }
-            HStack {
-                Button("Fit to Pictures") { editor.fitLayoutToPictures() }.help(
-                    "Shape the panels so the pictures are cropped as little as possible")
-                Button("Fit, Slanted") { editor.fitLayoutToPictures(dynamic: true) }.help("The same, with slanted gutters")
-            }.disabled(editor.page.root.panels.count < 2)
         }
         Part(title: "Look") {
             LookPicker(asset: editor.page.root.panels.compactMap(\.picture?.asset).first, store: editor.store, current: c.style.look) { l in
@@ -296,6 +303,7 @@ struct PagePane: View {
                     isOn: Binding(get: { c.style.allCaps }, set: { v in editor.change("Capitals") { $0.style.allCaps = v } }))
             }
         }
+        StorybookPart(editor: editor)
         Part(title: "Page") {
             Choice(label: "Size", value: Binding(get: { c.size }, set: { s in editor.resize(s) })) {
                 ForEach(PageSize.all, id: \.self) { Text($0.name).tag($0) }
@@ -320,7 +328,76 @@ struct PagePane: View {
     }
 }
 
+/// What the cover says, and a way to have it made once more.
+private struct CoverPart: View {
+    @ObservedObject var editor: Editor
+    var role: Page.Role
+
+    var body: some View {
+        Part(title: role.name) {
+            if role == .cover {
+                line("Title", editor.comic.title == "Untitled" ? "" : editor.comic.title, "Untitled") { c, v in
+                    c.title = v.isEmpty ? "Untitled" : v
+                }
+                line("By", editor.comic.author ?? "", "Who made it") { c, v in c.author = v.isEmpty ? nil : v }
+            }
+            Button("Make It Anew") { editor.putOn(role) }.help("With the title, the people and the pictures there are now")
+        }
+    }
+
+    private func line(_ label: String, _ text: String, _ hint: String, _ set: @escaping (inout Comic, String) -> Void) -> some View {
+        HStack(spacing: 8) {
+            Text(label).frame(width: 34, alignment: .leading)
+            TextField(
+                label,
+                text: Binding(get: { text }, set: { v in editor.change("Cover \(label)", merge: "cover-\(label)") { set(&$0, v) } }),
+                prompt: Text(hint)
+            ).labelsHidden().textFieldStyle(.roundedBorder).controlSize(.regular)
+        }
+    }
+}
+
+/// Whether the words go under the pictures, and how they are set there.
+private struct StorybookPart: View {
+    @ObservedObject var editor: Editor
+
+    var body: some View {
+        let story = editor.comic.style.storybook
+        Part(title: "Storybook") {
+            Toggle("Words under the pictures", isOn: Binding(get: { story != nil }, set: { editor.tellStories($0) })).help(
+                "What the captions say goes under the pictures, the way a picture book has it")
+            if let story {
+                FontMenu(current: story.font, suited: LetteringFonts.bookFamilies) { f in
+                    editor.restyle("Change Font", "bookfont") { $0.storybook?.font = f }
+                }
+                Dial(label: "Size", value: story.size, range: 9...40) { v in
+                    editor.restyle("Lettering Size", "booksize") { $0.storybook?.size = v }
+                }
+                if editor.page.role == nil {
+                    if let room = editor.page.words {
+                        Dial(label: "Room", value: room, range: Comic.roomForWords) { v in
+                            editor.reshape("Room for Words", merge: "room") { $0.words = v }
+                        }
+                    }
+                    Toggle(
+                        "Words on this page", isOn: Binding(get: { editor.page.words != nil }, set: { editor.makeRoomForWords($0) })
+                    ).help("Without them, the pictures have the whole page")
+                }
+            }
+        }
+    }
+}
+
 extension Editor {
+    /// Keeps room for words under the pictures of this page, or gives it back to them.
+    func makeRoomForWords(_ on: Bool) {
+        let told = comic.told(on: page)?.id
+        reshape(on ? "Make Room for Words" : "Take the Words Out") { page in
+            if !on { page.elements.removeAll { $0.id == told } }
+            page.words = on ? Comic.roomForWords.lowerBound : nil
+        }
+    }
+
     /// Style changes that move panels take the balloons with them on every page.
     func restyle(_ name: String, _ key: String, _ body: (inout ComicStyle) -> Void) {
         change(name, merge: key) { c in c.reshape(store: store) { body(&$0.style) } }
@@ -330,6 +407,7 @@ extension Editor {
 
 struct LayoutDiagram: View {
     var root: PanelNode
+    var frame: CGRect
     var comic: Comic
     var body: some View {
         Canvas { ctx, size in
@@ -337,7 +415,7 @@ struct LayoutDiagram: View {
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
             ctx.scaleBy(x: k, y: k)
             for p in PageLayout(
-                root, frame: comic.frame, page: comic.bounds, gutter: max(comic.style.gutter, 16), rightToLeft: comic.style.rightToLeft
+                root, frame: frame, page: comic.bounds, gutter: max(comic.style.gutter, 16), rightToLeft: comic.style.rightToLeft
             ).panels {
                 ctx.fill(Path(p.outline.path), with: .color(Color(cgColor: Ink(hex: 0xBFE3F0).cgColor)))
                 ctx.stroke(Path(p.outline.path), with: .color(Color(cgColor: Ink(hex: 0x2B2933).cgColor)), lineWidth: 1.1 / k)
@@ -474,7 +552,7 @@ struct BalloonPane: View {
                         action: {
                             editor.editBalloon("Change Balloon") {
                                 $0.kind = k
-                                if k == .caption {
+                                if !k.isSaid {
                                     $0.tails = []
                                     $0.joinedTo = nil
                                 } else if $0.tails.isEmpty && $0.joinedTo == nil {
@@ -485,10 +563,13 @@ struct BalloonPane: View {
                     ) {
                         Drawing { ctx, size in
                             var b = Balloon(
-                                id: PanelPane.steady, kind: k, text: k == .caption ? "Later…" : k == .shout ? "Hey!" : "Hm.",
-                                center: CGPoint(x: 0, y: k == .caption ? 0 : -7))
-                            if k != .caption { b.tails = [Tail(tip: CGPoint(x: 9, y: 23), bend: -0.3)] }
-                            sample([.balloon(b)], ctx, size, k == .shout ? 0.82 : 1.0)
+                                id: PanelPane.steady, kind: k, text: !k.isSaid ? "Later…" : k == .shout ? "Hey!" : "Hm.",
+                                center: CGPoint(x: 0, y: k.isSaid ? -7 : 0))
+                            if k.isSaid { b.tails = [Tail(tip: CGPoint(x: 9, y: 23), bend: -0.3)] }
+                            // In a storybook these are set like the rest of its words.
+                            var told = editor.comic.style.storybook
+                            told?.size = 14
+                            sample([.balloon(b)], ctx, size, k == .shout ? 0.82 : 1.0, told: told)
                         }.frame(height: 54).background(Color(cgColor: Ink(hex: 0xBFE3F0).cgColor))
                     }
                 }
@@ -508,7 +589,7 @@ struct BalloonPane: View {
             }
             Button("Best Shape for the Words") { editor.editBalloon("Best Shape") { $0.width = nil } }.disabled(balloon.width == nil)
         }
-        if balloon.kind != .caption {
+        if balloon.kind.isSaid {
             Part(title: "Tail") {
                 if let t = balloon.tails.first {
                     Dial(label: "Curve", value: t.bend, range: -1...1) { v in
@@ -530,7 +611,9 @@ struct BalloonPane: View {
             }
         }
         Part(title: "Colors") {
-            InkWell(label: "Fill", ink: balloon.fill ?? balloon.defaultFill) { v in
+            // Plain words have nothing behind them unless somebody wants that.
+            let plain = balloon.kind == .plain
+            InkWell(label: "Fill", ink: balloon.fill ?? (plain ? nil : balloon.defaultFill), allowsNone: plain) { v in
                 editor.editBalloon("Balloon Color", merge: "bfill") { $0.fill = v }
             }
             InkWell(label: "Lettering", ink: balloon.textColor ?? .black) { v in

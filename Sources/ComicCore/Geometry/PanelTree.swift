@@ -217,6 +217,8 @@ public struct PageLayout: Sendable {
 
     public var panels: [PlacedPanel] = []
     public var cuts: [PlacedCut] = []
+    /// The room under the panels that a storybook keeps for its words.
+    public var words: CGRect?
 
     public init(_ root: PanelNode, frame: CGRect, page: CGRect, gutter: CGFloat, rightToLeft: Bool = false) {
         func walk(_ node: PanelNode, _ polygon: Polygon) {
@@ -267,7 +269,24 @@ public struct PageLayout: Sendable {
 }
 
 extension Comic {
-    public func layout(_ page: Page) -> PageLayout {
-        PageLayout(page.root, frame: frame, page: bounds, gutter: style.gutter, rightToLeft: style.rightToLeft)
+    /// The part of this page that its panels are laid out in. In a storybook the words take some of it.
+    public func frame(of page: Page) -> CGRect {
+        var r = frame
+        if let part = page.words { r.size.height *= 1 - min(max(part, 0), 0.9) }
+        return r
+    }
+
+    /// `bleed` is how much larger the paper is than the page, on every side.
+    public func layout(_ page: Page, bleed: CGFloat = 0) -> PageLayout {
+        let room = frame(of: page)
+        var paper = bounds.insetBy(dx: -bleed, dy: -bleed)
+        // Pictures run off three sides of the paper, never under the words.
+        if page.words != nil { paper.size.height = room.maxY - paper.minY }
+        var l = PageLayout(page.root, frame: room, page: paper, gutter: style.gutter, rightToLeft: style.rightToLeft)
+        if page.words != nil {
+            let top = room.maxY + min(style.gutter, (frame.maxY - room.maxY) * 0.2)
+            l.words = CGRect(x: frame.minX, y: top, width: frame.width, height: max(0, frame.maxY - top))
+        }
+        return l
     }
 }

@@ -147,7 +147,9 @@ enum MainMenu {
             "Page",
             [
                 item("Add Page", #selector(W.addPage(_:)), "n", [.command, .shift]), item("Duplicate Page", #selector(W.duplicatePage(_:))),
-                item("Delete Page", #selector(W.deletePage(_:))), line(),
+                item("Delete Page", #selector(W.deletePage(_:))), line(), item("Add Cover", #selector(W.addCover(_:))),
+                item("Add Back Cover", #selector(W.addBackCover(_:))), item("Tell It Like a Storybook", #selector(W.tellStories(_:))),
+                line(),
                 item("Next Page", #selector(W.nextPage(_:)), down, []), item("Previous Page", #selector(W.previousPage(_:)), up, []),
                 line(),
                 item("Fit Layout to Pictures", #selector(W.fitLayout(_:)), "f", [.command, .option]),

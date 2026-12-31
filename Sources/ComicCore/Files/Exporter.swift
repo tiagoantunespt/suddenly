@@ -7,11 +7,14 @@ import UniformTypeIdentifiers
 public struct Exporter {
     public enum Format: String, CaseIterable, Sendable {
         case pdf, png, cbz
+        /// Two PDFs in a folder.
+        case paperback
         public var name: String {
             switch self {
             case .pdf: "PDF"
             case .png: "PNG images"
             case .cbz: "Comic archive (CBZ)"
+            case .paperback: "Paperback, for Amazon"
             }
         }
     }
@@ -50,40 +53,73 @@ public struct Exporter {
     }
 
     /// Lettering and line art stay sharp at any size; pictures are placed at `dpi`.
-    public func pdf(dpi: CGFloat = 300, progress: (Double) -> Void = { _ in }) throws -> Data {
+    ///
+    /// `bleed` is how much more there is around every page than will be left of it, for whoever prints it and cuts it.
+    public func pdf(dpi: CGFloat = 300, bleed: CGFloat = 0, progress: (Double) -> Void = { _ in }) throws -> Data {
+        let renderer = PageRenderer(comic, store: store)
+        renderer.bleed = bleed
+        let sheets = comic.pages.map { page in
+            Sheet(trim: comic.bounds.offsetBy(dx: bleed, dy: bleed)) { ctx in
+                ctx.translateBy(x: bleed, y: bleed)
+                renderer.draw(page, in: ctx, scale: dpi / 72)
+            }
+        }
+        return try Self.document(
+            comic, CGSize(width: comic.size.width + bleed * 2, height: comic.size.height + bleed * 2), sheets, progress: progress)
+    }
+
+    /// A sheet of paper in a PDF, drawn from its top left corner. `trim` is what is left of it once it is cut.
+    struct Sheet {
+        var trim: CGRect
+        var draw: (CGContext) -> Void
+    }
+
+    static func document(_ comic: Comic, _ size: CGSize, _ sheets: [Sheet], progress: (Double) -> Void = { _ in }) throws -> Data {
         let data = NSMutableData()
-        var box = comic.bounds
-        let info = [kCGPDFContextTitle: comic.title, kCGPDFContextCreator: "Suddenly"] as CFDictionary
-        guard let consumer = CGDataConsumer(data: data), let ctx = CGContext(consumer: consumer, mediaBox: &box, info) else {
+        var box = CGRect(origin: .zero, size: size)
+        var info: [CFString: Any] = [kCGPDFContextTitle: comic.title, kCGPDFContextCreator: "Suddenly"]
+        if let author = comic.author, !author.isEmpty { info[kCGPDFContextAuthor] = author }
+        guard let consumer = CGDataConsumer(data: data), let ctx = CGContext(consumer: consumer, mediaBox: &box, info as CFDictionary)
+        else {
             throw Failure.couldNotDraw
         }
-        let renderer = PageRenderer(comic, store: store)
-        for (i, page) in comic.pages.enumerated() {
-            ctx.beginPDFPage(nil)
-            ctx.translateBy(x: 0, y: comic.size.height)
+        for (i, sheet) in sheets.enumerated() {
+            // Boxes are measured from the bottom.
+            var trim = sheet.trim
+            trim.origin.y = size.height - trim.maxY
+            let marks = trim == box ? nil : [kCGPDFContextTrimBox: Data(bytes: &trim, count: MemoryLayout<CGRect>.size)] as CFDictionary
+            ctx.beginPDFPage(marks)
+            ctx.translateBy(x: 0, y: size.height)
             ctx.scaleBy(x: 1, y: -1)
-            renderer.draw(page, in: ctx, scale: dpi / 72)
+            sheet.draw(ctx)
             ctx.endPDFPage()
-            progress(Double(i + 1) / Double(comic.pages.count))
+            progress(Double(i + 1) / Double(sheets.count))
         }
         ctx.closePDF()
         return data as Data
     }
+
+    /// The number a page gets in a pile of files, so that they are in order and page 1 is where the story starts.
+    public func number(_ i: Int) -> String { String(format: "%03d", comic.front == nil ? i + 1 : i) }
 
     /// A zip of page images that every comic reader opens.
     public func cbz(scale: CGFloat = 3, progress: (Double) -> Void = { _ in }) throws -> Data {
         var zip = ZipWriter()
         for (i, page) in comic.pages.enumerated() {
             guard let image = bitmap(page, scale: scale), let jpeg = Self.jpeg(image) else { throw Failure.couldNotDraw }
-            zip.add(String(format: "%03d.jpg", i + 1), jpeg)
+            zip.add(number(i) + ".jpg", jpeg)
             progress(Double(i + 1) / Double(comic.pages.count))
         }
-        let title = comic.title.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-        zip.add(
-            "ComicInfo.xml",
-            Data(
-                "<?xml version=\"1.0\"?>\n<ComicInfo><Title>\(title)</Title><PageCount>\(comic.pages.count)</PageCount>\(comic.style.rightToLeft ? "<Manga>YesAndRightToLeft</Manga>" : "")</ComicInfo>\n"
-                    .utf8))
+        func safe(_ s: String) -> String { s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
+        var info = "<Title>\(safe(comic.title))</Title>"
+        if let author = comic.author, !author.isEmpty { info += "<Writer>\(safe(author))</Writer>" }
+        info += "<PageCount>\(comic.pages.count)</PageCount>"
+        if comic.style.rightToLeft { info += "<Manga>YesAndRightToLeft</Manga>" }
+        let covers = [(comic.front, "FrontCover"), (comic.back, "BackCover")].compactMap { i, kind in
+            i.map { "<Page Image=\"\($0)\" Type=\"\(kind)\"/>" }
+        }
+        if !covers.isEmpty { info += "<Pages>\(covers.joined())</Pages>" }
+        zip.add("ComicInfo.xml", Data("<?xml version=\"1.0\"?>\n<ComicInfo>\(info)</ComicInfo>\n".utf8))
         return zip.finish()
     }
 

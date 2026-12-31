@@ -155,6 +155,13 @@ enum Rehearsal {
             guard let s = Guide.Step.allCases.first(where: { "\($0)" == rest }) else { throw Problem("no such step") }
             Guide.shared.go(s)
         case "idea": Guide.shared.change("Change Idea", merge: "idea") { $1.idea = rest }
+        case "tell":
+            // “tell storybook” or “tell comic”, for the comic being planned or the one that is open.
+            if now().plan == nil {
+                try front().editor.tellStories(rest == "storybook")
+            } else {
+                Guide.shared.tellStories(rest == "storybook")
+            }
         case "stage":
             let start = CACurrentMediaTime()
             while Guide.shared.onStage != Guide.shared.scene {
@@ -314,7 +321,8 @@ enum Rehearsal {
         let casting = try front().casting
         let commands = [
             "Edit>Duplicate", "Edit>Delete", "Edit>Select All", "Page>Add Page", "Page>Duplicate Page", "Page>Delete Page",
-            "Page>Next Page", "Page>Previous Page", "Page>Fit Layout to Pictures",
+            "Page>Next Page", "Page>Previous Page", "Page>Fit Layout to Pictures", "Page>Add Cover", "Page>Add Back Cover",
+            "Page>Tell It Like a Storybook",
             "Page>Fit Layout, Slanted", "Page>Split Panel Top and Bottom", "Page>Split Panel Left and Right", "Page>Remove Panel",
             "Arrange>Bring to Front", "Arrange>Send to Back", "Arrange>Join Balloons",
             "Arrange>Separate Balloons", "Tools>Letter This Page from Script", "Tools>Letter All Pages from Script",
@@ -341,7 +349,7 @@ enum Rehearsal {
             return [seen.midX, seen.midY]
         }
         func tweak() -> String {
-            switch roll(16) {
+            switch roll(20) {
             case 0:
                 let l = pick(Look.allCases)
                 e.editPanels("Change Look") { $0.look = l }
@@ -416,6 +424,22 @@ enum Rehearsal {
                 let l = pick(Look.allCases)
                 e.change("Change Look") { $0.style.look = l }
                 return "look \(l)"
+            case 15:
+                let t = pick(words)
+                if roll(2) == 0 { e.change("Cover Title") { $0.title = t } } else { e.change("Cover By") { $0.author = t } }
+                return "the cover says \(t)"
+            case 16:
+                let v = some(9...40)
+                e.restyle("Lettering Size", "booksize") { $0.storybook?.size = v }
+                return "book size \(v)"
+            case 17:
+                let v = some(Comic.roomForWords)
+                if e.page.words != nil { e.reshape("Room for Words", merge: "room") { $0.words = v } }
+                return "room \(v)"
+            case 18:
+                let on = e.page.words == nil
+                if e.page.role == nil { e.makeRoomForWords(on) }
+                return "words on this page: \(on)"
             default:
                 guard e.comic.pages.count > 1 else { return "nothing" }
                 let a = roll(e.comic.pages.count)
@@ -508,6 +532,11 @@ enum Rehearsal {
             }
             guard e.comic.pages.indices.contains(e.pageIndex) else {
                 throw Problem("page \(e.pageIndex + 1) of \(e.comic.pages.count) is open")
+            }
+            var bound = e.comic
+            bound.bind()
+            guard bound == e.comic, !e.comic.story.isEmpty else {
+                throw Problem("the covers are out of place: \(e.comic.pages.map { $0.role?.rawValue ?? "page" })")
             }
         }
         var singles = 0
@@ -851,6 +880,12 @@ enum Rehearsal {
             case "figures": "\(page.root.panels.reduce(0) { $0 + page.figures(in: $1.id).count })"
             case "pages": "\(e.comic.pages.count)"
             case "page": "\(e.pageIndex + 1)"
+            // The way people count: “Page 1 of 4”, “Cover”.
+            case "place": e.pageLabel
+            // What stands under the pictures of a storybook.
+            case "told": e.comic.told(on: page)?.text ?? "nothing"
+            case "storybook": e.comic.style.storybook == nil ? "no" : "yes"
+            case "author": e.comic.author ?? "nobody"
             case "panels": "\(page.root.panels.count)"
             case "pictures": "\(page.root.panels.filter { $0.picture != nil }.count)"
             case "elements": "\(page.elements.count)"

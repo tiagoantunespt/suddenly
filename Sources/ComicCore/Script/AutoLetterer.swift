@@ -15,12 +15,15 @@ public struct AutoLetterer {
     /// Letters a whole page. Panels and script panels are paired in reading order.
     public func letter(_ page: Page, with script: Script.Page) -> Page {
         var page = page
+        let told = comic.told(on: page)
         page.elements.removeAll {
             if case .sticker = $0 { return false }
-            return true
+            return $0.id != told?.id
         }
+        // First the words under the pictures, since they decide how much room there is for the rest.
+        if comic.style.storybook != nil { comic.tell(script.told, on: &page, store: store) }
         for (placed, panel) in zip(comic.layout(page).panels, script.panels) {
-            page.elements += letter(placed, panel.lines, with: page.figures(in: placed.id))
+            page.elements += letter(placed, comic.inside(panel), with: page.figures(in: placed.id))
             page.root.updatePanel(placed.id) { $0.note = panel.description }
         }
         return page
@@ -143,7 +146,9 @@ public struct AutoLetterer {
         let (faces, subject, attention) = scenery(p, figures)
         let spots = spots(lines, p, faces, subject, cast: !figures.isEmpty)
         let style = comic.style
-        let room = p.outline.inset(by: style.borderWidth / 2 + 4)
+        var room = p.outline.inset(by: style.borderWidth / 2 + 4)
+        // Where a panel runs off the paper, its words don't: whoever prints it cuts a little off.
+        if p.panel.bleeds { room = room.clipped(to: comic.bounds.insetBy(dx: min(style.margin, 18), dy: min(style.margin, 18))) }
         let b = room.bounds
         guard b.width > 10, b.height > 10 else { return [] }
         let keepClear = faces.map { $0.box.insetBy(dx: -$0.box.width * 0.06, dy: -$0.box.height * 0.06) }
@@ -182,7 +187,7 @@ public struct AutoLetterer {
                 }
             }
             if size.width > b.width * 0.94 {
-                ball.width = Double(b.width * (k == .caption ? 0.94 : 0.9))
+                ball.width = Double(b.width * (k.isSaid ? 0.9 : 0.94))
                 size = BalloonText(ball, style: style).body
             }
             // Spikes and puffs reach past the body.
@@ -206,7 +211,7 @@ public struct AutoLetterer {
         for (i, item) in items.enumerated() {
             let w = item.size.width
             let h = item.size.height
-            let isCaption = item.balloon?.kind == .caption
+            let isCaption = item.balloon?.kind.isSaid == false
             let xs = spread(b.minX + w / 2, b.maxX - w / 2, 11)
             let ys = spread(b.minY + h / 2, b.maxY - h / 2, 13)
             let isClosing = isCaption && i > 0 && i == items.count - 1
@@ -286,7 +291,7 @@ public struct AutoLetterer {
         for (item, r) in zip(items, chosen) {
             guard var ball = item.balloon else { continue }
             ball.center = r.center
-            if ball.kind != .caption {
+            if ball.kind.isSaid {
                 if let last = previous, last.speaker == ball.speaker, !ball.speaker.isEmpty, last.kind == ball.kind, ball.kind == .speech {
                     ball.joinedTo = last.id
                 } else if let spot = item.spot {

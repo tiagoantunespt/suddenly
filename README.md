@@ -15,10 +15,13 @@ A comic maker for the Mac. Drop in photos or drawings, type a script, and get le
 - **A guided start.** Pick a story (family, bedtime, a lesson, a birthday, the pet’s day, a trip, a superhero, a gag strip or your own idea), say who is in it, choose a look, then go over the script and the pictures. Every step works by hand, with AI or with your own agent.
 - **A cast.** Give everybody a photo, or one photo of all of you: people and pets are cut out of it and put into the panels the script has them in. Drawn actors play whoever has no photo. Move them, bring them closer or send them somewhere else. All of this happens on the Mac.
 - **Pages.** Ready-made layouts for nine page sizes, from comic books to newspaper strips. Drag across a panel to cut it in two at any angle, drag gutters to move them, or let the layout fit itself to your pictures.
+- **Covers.** One in front, made from the title, the cast and the best picture, and one at the back. Change anything on them, or have them made anew.
+- **Storybooks.** One picture to a page and the words under it, the way a picture book has them. A comic can turn into one, and back.
 - **Pictures.** Eight looks turn photos into ink, bold colors, newsprint, pop, noir, manga, storybook watercolor or cartoon, all worked out on the Mac. A subject can break out of its panel, or be cut out and placed anywhere on the page: hold Option while dropping.
 - **Lettering.** Speech, thought, shout, whisper, electric and caption balloons that shape themselves to their words, with tails that stay on whoever is talking. Sound effects with warps, depth and bursts. The comic fonts were drawn for this app.
 - **Script.** Write the whole comic as plain text and have the pages lettered from it. Balloons are placed around faces and in reading order.
 - **Reading and sharing.** Read panel by panel, print, or export PDF, CBZ and PNG.
+- **Paperbacks.** Export the two files Amazon prints a book from: the pages, and one wide picture with the back, the spine and the front. They follow the sizes Amazon publishes, but nobody has had a book printed from them yet.
 - **A page of your own.** Publish a comic and it becomes a book on a page on the web, in one of eight designs you can change down to the CSS. Give it a binding and a cover, and share it with everybody, with whoever has the link, or with nobody. Others can read two of your comics for free, and all of them with a plan.
 - **Agents.** Claude, Codex, Cursor and others that speak MCP can make and change comics in the app while you watch. Every step can be undone.
 
@@ -52,6 +55,8 @@ SFX: KLANG!
 ```
 
 Panel descriptions are never printed. A note after the name, such as `(shouting)`, `(whispering)`, `(thinking)` or `(radio)`, picks the balloon. Stars mark stressed words.
+
+The covers aren't in the script: page 1 is where the story starts. In a storybook, the captions are the words under the pictures.
 
 Whoever is in the cast is put where the description names them. It also says where they are (a kitchen, a beach, at night), how they feel and how close we are ("Close on Mia").
 

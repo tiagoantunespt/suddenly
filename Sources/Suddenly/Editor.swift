@@ -61,13 +61,15 @@ final class Editor: ObservableObject {
     @Published private(set) var comic: Comic
     @Published var pageIndex = 0 {
         didSet {
-            if oldValue != pageIndex {
+            if oldValue != pageIndex, !isFollowing {
                 typing = nil
                 selection = .none
                 touched = ProcessInfo.processInfo.systemUptime
             }
         }
     }
+    /// The page on show is still the same one, and only has another number.
+    private var isFollowing = false
     @Published var selection: Selection = .none
     @Published var tool: Tool = .select
     @Published var sidebar = Sidebar.Tab.pages
@@ -103,6 +105,10 @@ final class Editor: ObservableObject {
 
     var page: Page { comic.pages[min(pageIndex, comic.pages.count - 1)] }
     var layout: PageLayout { comic.layout(page) }
+    /// Which page is on show, in words. The covers don’t count.
+    var pageLabel: String {
+        comic.storyPage(pageIndex).map { "Page \($0 + 1) of \(comic.story.count)" } ?? comic.name(of: pageIndex)
+    }
 
     var selectedPanels: [Panel] {
         if case .panels(let ids) = selection { return page.root.panels.filter { ids.contains($0.id) } }
@@ -188,13 +194,21 @@ final class Editor: ObservableObject {
         guard next != comic || nextPlan != plan, !next.pages.isEmpty else { return }
         let old = comic
         let oldPlan = plan
+        let oldPage = pageIndex
+        let shown = page.id
         let now = ProcessInfo.processInfo.systemUptime
         let merges = key != nil && key == lastChange?.key && (key!.hasPrefix("drag") || now - (lastChange?.time ?? 0) < 1.2)
         if next != comic { comic = next }
+        // A cover put in front, say by an agent, doesn’t turn the page under somebody’s hands.
+        if let i = comic.pages.firstIndex(where: { $0.id == shown }), i != pageIndex {
+            isFollowing = true
+            pageIndex = i
+            isFollowing = false
+        }
         if nextPlan != plan { plan = nextPlan }
         lastChange = key.map { ($0, now) }
         if !isWorking { touched = now }
-        if merges { document?.updateChangeCount(.changeDone) } else { register(old, oldPlan, pageIndex, name) }
+        if merges { document?.updateChangeCount(.changeDone) } else { register(old, oldPlan, oldPage, name) }
         tidy()
     }
 
@@ -224,7 +238,7 @@ final class Editor: ObservableObject {
         let was = Dictionary(old.pages.map { ($0.id, $0) }) { a, _ in a }
         if let i = merged.pages.firstIndex(where: { was[$0.id] != $0 }) {
             glance(at: i)
-            if let mark { say("\(mark.by) changed page \(i + 1): \(mark.what). You can undo it.") }
+            if let mark { say("\(mark.by) changed \(merged.place(of: i)): \(mark.what). You can undo it.") }
         } else if let mark {
             say("\(mark.by): \(mark.what). You can undo it.")
         }
@@ -276,7 +290,12 @@ final class Editor: ObservableObject {
 
     func changePage(_ name: String, merge: String? = nil, _ body: (inout Page) -> Void) {
         let i = pageIndex
-        change(name, merge: merge) { body(&$0.pages[i]) }
+        change(name, merge: merge) { c in
+            let old = c
+            body(&c.pages[i])
+            // However long the words of a storybook get, its pictures make room for them.
+            c.settle(since: old, store: store)
+        }
     }
 
     /// Changes panels and carries whatever sits on them along: balloons keep their place, tails stay on the mouths they point at.
@@ -334,13 +353,17 @@ final class Editor: ObservableObject {
     // MARK: Pages
 
     func addPage() {
-        let count = min(max(page.root.panels.count, 1), 6)
+        guard comic.style.storybook == nil else { return insert([comic.blankPage], name: "Add Page") }
+        // Like the one on show, unless that is a cover.
+        let like = page.role == nil ? page : comic.story.last.map { comic.pages[$0] } ?? page
+        let count = min(max(like.root.panels.count, 1), 6)
         let t = LayoutTemplate.suited(to: comic.size).first { $0.count == max(count, 2) } ?? LayoutTemplate.suited(to: comic.size)[0]
         insert([Page(root: t.make(size: comic.frame.size, gutter: comic.style.gutter))], name: "Add Page")
     }
 
     func insert(_ pages: [Page], name: String) {
-        let at = pageIndex + 1
+        // Nothing comes after the back cover.
+        let at = page.role == .back ? pageIndex : pageIndex + 1
         change(name) { $0.pages.insert(contentsOf: pages, at: at) }
         pageIndex = at
     }
@@ -353,7 +376,8 @@ final class Editor: ObservableObject {
         let i = i ?? pageIndex
         change("Delete Page") { c in
             c.pages.remove(at: i)
-            if c.pages.isEmpty { c.pages = [Page()] }
+            if c.pages.isEmpty { c.pages = [c.blankPage] }
+            c.bind()
         }
     }
 
@@ -363,8 +387,49 @@ final class Editor: ObservableObject {
         change("Move Page") { c in
             let p = c.pages.remove(at: from)
             c.pages.insert(p, at: to > from ? to - 1 : to)
+            c.bind()
         }
         if let i = comic.pages.firstIndex(where: { $0.id == id }) { pageIndex = i }
+    }
+
+    // MARK: The whole book
+
+    /// Puts a cover on, or makes the one there is anew, and turns to it.
+    func putOn(_ role: Page.Role) {
+        guard isFree() else { return }
+        let store = store
+        let isNew = !comic.pages.contains { $0.role == role }
+        run("Making the \(role.name.lowercased())") { [self] _ in
+            try await workOut("\(isNew ? "Add" : "Remake") \(role.name)") { $0.putOn(role, store: store) }
+            if let i = comic.pages.firstIndex(where: { $0.role == role }) { pageIndex = i }
+        }
+    }
+
+    /// Tells it like a storybook, with the words under the pictures, or like a comic again.
+    func tellStories(_ on: Bool) {
+        guard on != (comic.style.storybook != nil), isFree() else { return }
+        let store = store
+        run(on ? "Making room for the words" : "Putting the words in the pictures") { [self] _ in
+            try await workOut(on ? "Tell as a Storybook" : "Tell as a Comic") {
+                $0.tell(like: on ? Storybook(for: $0.size) : nil, store: store)
+            }
+        }
+    }
+
+    /// Makes one undoable change that takes a moment, away from the main thread. It is worked out for the comic as it is by then.
+    func workOut(_ name: String, merge: String? = nil, _ body: @escaping @Sendable (inout Comic) -> Void) async throws {
+        while true {
+            let old = comic
+            let new = await Task.detached(priority: .userInitiated) {
+                var c = old
+                body(&c)
+                return c
+            }.value
+            try Task.checkCancellation()
+            // Somebody went on with it in the meantime, so it has to go by what they did, too.
+            guard comic == old else { continue }
+            return change(name, merge: merge) { $0 = new }
+        }
     }
 
     // MARK: Layout
@@ -403,6 +468,7 @@ final class Editor: ObservableObject {
             before.carry(&extra.elements, to: c.layout(extra), store: store)
             c.pages[i] = page
             c.pages.insert(extra, at: i + 1)
+            c.bind()
         }
         if !left.isEmpty {
             say(
@@ -412,7 +478,7 @@ final class Editor: ObservableObject {
         }
     }
 
-    func use(_ t: LayoutTemplate) { use(t.make(size: comic.frame.size, gutter: comic.style.gutter)) }
+    func use(_ t: LayoutTemplate) { use(t.make(size: comic.frame(of: page).size, gutter: comic.style.gutter)) }
 
     func fitLayoutToPictures(dynamic: Bool = false) {
         let shapes = page.root.panels.map { p in
@@ -422,7 +488,8 @@ final class Editor: ObservableObject {
             } ?? 1.2
         }
         use(
-            SmartLayout.arrange(shapes.map { CGFloat($0) }, size: comic.frame.size, gutter: comic.style.gutter, dynamic: dynamic),
+            SmartLayout.arrange(
+                shapes.map { CGFloat($0) }, size: comic.frame(of: page).size, gutter: comic.style.gutter, dynamic: dynamic),
             name: "Fit Layout to Pictures")
     }
 
@@ -491,56 +558,68 @@ final class Editor: ObservableObject {
     /// Reads files away from the main thread, including what is in them, then hands over their names.
     func importPictures(_ sources: [PictureSource], then: @escaping @MainActor ([String]) -> Void) {
         guard !sources.isEmpty else { return }
-        let store = store
-        run(sources.count == 1 ? "Reading picture" : "Reading \(sources.count) pictures") { report in
-            var ids = [String?](repeating: nil, count: sources.count)
-            await withTaskGroup(of: (Int, String?).self) { group in
-                var next = 0
-                var done = 0
-                func start() {
-                    guard next < sources.count else { return }
-                    let i = next
-                    let s = sources[i]
-                    next += 1
-                    group.addTask {
-                        let id = s.add(to: store)
-                        if let id { _ = store.scene(id) }
-                        return (i, id)
-                    }
-                }
-                for _ in 0..<4 { start() }
-                for await (i, id) in group {
-                    ids[i] = id
-                    done += 1
-                    report(Double(done) / Double(sources.count))
-                    start()
-                }
-            }
-            let good = ids.compactMap { $0 }
-            let bad = sources.count - good.count
-            if bad > 0 {
-                self.say(
-                    good.isEmpty
-                        ? "That isn’t a picture Suddenly can read."
-                        : bad == 1 ? "One file wasn’t a picture and was left out." : "\(bad) files weren’t pictures and were left out.")
-            }
+        run(Self.reading(sources)) { [self] report in
+            let good = await read(sources, report)
             if !good.isEmpty { then(good) }
         }
     }
 
-    /// Puts pictures into panels: the one they were dropped on, then the empty ones, then new pages.
-    /// Several at once on a page nobody has laid out get a layout that fits them.
-    func place(_ assets: [String], at id: UUID? = nil) {
+    static func reading(_ sources: [PictureSource]) -> String {
+        sources.count == 1 ? "Reading picture" : "Reading \(sources.count) pictures"
+    }
+
+    /// The same as part of a longer job. Whatever isn’t a picture is left out, and that is said.
+    func read(_ sources: [PictureSource], _ report: @MainActor (Double?) -> Void) async -> [String] {
+        let store = store
+        var ids = [String?](repeating: nil, count: sources.count)
+        await withTaskGroup(of: (Int, String?).self) { group in
+            var next = 0
+            var done = 0
+            func start() {
+                guard next < sources.count else { return }
+                let i = next
+                let s = sources[i]
+                next += 1
+                group.addTask {
+                    let id = s.add(to: store)
+                    if let id { _ = store.scene(id) }
+                    return (i, id)
+                }
+            }
+            for _ in 0..<4 { start() }
+            for await (i, id) in group {
+                ids[i] = id
+                done += 1
+                report(Double(done) / Double(sources.count))
+                start()
+            }
+        }
+        let good = ids.compactMap { $0 }
+        let bad = sources.count - good.count
+        if bad > 0 {
+            say(
+                good.isEmpty
+                    ? "That isn’t a picture Suddenly can read."
+                    : bad == 1 ? "One file wasn’t a picture and was left out." : "\(bad) files weren’t pictures and were left out.")
+        }
+        return good
+    }
+
+    /// Puts pictures into panels: the one they were dropped on, then the empty ones, then those on the pages after it that are waiting for
+    /// what the script has there, then new pages. Several at once on a page nobody has laid out get a layout that fits them.
+    func place(_ assets: [String], at id: UUID? = nil, _ step: String = "Add Pictures", merge: String? = nil) {
         guard !assets.isEmpty else { return }
         let i = pageIndex
-        if assets.count > 1, page.elements.isEmpty,
+        if assets.count > 1, page.role == nil, page.elements.isEmpty,
             page.root.panels.allSatisfy({ $0.picture == nil && $0.note.isEmpty && $0.backdrop == .blank }),
             page.root.panels.count == 1 || (comic.pages.count == 1 && page.root == given)
         {
-            change("Add Pictures") { c in c.pages.replaceSubrange(i...i, with: SmartLayout.pages(from: assets, comic: c, store: store)) }
+            change(step, merge: merge) { c in
+                c.pages.replaceSubrange(i...i, with: SmartLayout.pages(from: assets, comic: c, store: store))
+            }
             return
         }
-        change("Add Pictures") { c in
+        change(step, merge: merge) { c in
             var rest = assets[...]
             let panels = c.layout(c.pages[i]).panels
             var slots = panels.filter { c.pages[i].isEmpty($0.panel) && $0.id != id }
@@ -549,11 +628,20 @@ final class Editor: ObservableObject {
             } else if slots.isEmpty, assets.count == 1, let p = panels.first(where: { selectedPanels.map(\.id).contains($0.id) }) {
                 slots = [p]
             }
-            for p in slots {
-                guard let a = rest.popFirst() else { break }
-                c.pages[i].root.updatePanel(p.id) { $0.picture = SmartLayout.framed(a, in: p, store: store) }
+            var last = i
+            func fill(_ slots: [PageLayout.PlacedPanel], on k: Int) {
+                for p in slots {
+                    guard let a = rest.popFirst() else { break }
+                    c.pages[k].root.updatePanel(p.id) { $0.picture = SmartLayout.framed(a, in: p, store: store) }
+                    last = k
+                }
             }
-            if !rest.isEmpty { c.pages.insert(contentsOf: SmartLayout.pages(from: Array(rest), comic: c, store: store), at: i + 1) }
+            fill(slots, on: i)
+            for k in c.story where k > i {
+                fill(c.layout(c.pages[k]).panels.filter { c.pages[k].isEmpty($0.panel) && !$0.panel.note.isEmpty }, on: k)
+            }
+            if !rest.isEmpty { c.pages.insert(contentsOf: SmartLayout.pages(from: Array(rest), comic: c, store: store), at: last + 1) }
+            c.bind()
         }
     }
 
@@ -610,11 +698,11 @@ final class Editor: ObservableObject {
     @discardableResult
     func addBalloon(_ kind: Balloon.Kind, at p: CGPoint, tip: CGPoint? = nil) -> UUID {
         var b = Balloon(kind: kind, text: "", center: p)
-        if kind != .caption, let tip {
+        if kind.isSaid, let tip {
             b.tails = [Tail(tip: tip, bend: tip.x > p.x ? -0.28 : 0.28)]
             b.speaker = speaker(near: tip)?.name ?? ""
         }
-        changePage("Add \(kind == .caption ? "Caption" : "Balloon")") { $0.elements.append(.balloon(b)) }
+        changePage("Add \(kind == .caption ? "Caption" : kind == .plain ? "Words" : "Balloon")") { $0.elements.append(.balloon(b)) }
         selection = .elements([b.id])
         tool = .select
         typing = b.id
@@ -683,13 +771,14 @@ final class Editor: ObservableObject {
             let words = script
             let pages = await Task.detached { [script = words] () -> [Int: Page] in
                 var out: [Int: Page] = [:]
-                for i in which where script.pages.indices.contains(i) && comic.pages.indices.contains(i) {
-                    out[i] = AutoLetterer(comic, store: store).letter(comic.pages[i], with: script.pages[i])
+                for i in which {
+                    guard let words = comic.written(i, in: script) else { continue }
+                    out[i] = AutoLetterer(comic, store: store).letter(comic.pages[i], with: words)
                 }
                 return out
             }.value
             self.change(name) { c in for (i, p) in pages where c.pages.indices.contains(i) && c.pages[i].id == p.id { c.pages[i] = p } }
-            let missing = script.pages.count - self.comic.pages.count
+            let missing = script.pages.count - self.comic.story.count
             if missing > 0 {
                 self.say(
                     missing == 1 ? "The script has one more page than the comic." : "The script has \(missing) more pages than the comic.")
@@ -707,12 +796,13 @@ final class Editor: ObservableObject {
         }
         change("Build Pages") { c in
             // An untouched blank page doesn’t count.
-            if c.pages.count == 1, c.pages[0].elements.isEmpty,
-                c.pages[0].root.panels.allSatisfy({ $0.picture == nil && $0.backdrop == .blank })
+            if c.story.count == 1, let i = c.story.first, c.pages[i].elements.isEmpty,
+                c.pages[i].root.panels.allSatisfy({ $0.picture == nil && $0.backdrop == .blank })
             {
-                c.pages = []
+                c.pages.remove(at: i)
             }
-            for i in script.pages.indices where i >= c.pages.count { c.pages.append(PageBuilder.page(for: script.pages[i], comic: c)) }
+            let new = script.pages.dropFirst(c.story.count).map { PageBuilder.page(for: $0, comic: c) }
+            c.pages.insert(contentsOf: new, at: c.back ?? c.pages.count)
         }
         letter(script, pages: 0..<comic.pages.count, name: "Build Pages")
     }
@@ -768,7 +858,7 @@ final class Editor: ObservableObject {
     var canJoin: Bool {
         selectedElements.count > 1
             && selectedElements.allSatisfy {
-                if case .balloon(let b) = $0 { return b.kind != .caption }
+                if case .balloon(let b) = $0 { return b.kind.isSaid }
                 return false
             }
     }

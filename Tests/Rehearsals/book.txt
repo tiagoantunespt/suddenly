@@ -1,0 +1,83 @@
+# A story bound like a book: covers in front and at the back, and a storybook with the words under its pictures.
+# Positions are in points from the top left of the window, or from the bottom right when negative. Clicks are on the page.
+appearance light
+welcome
+awake
+story bedtime
+step look
+stage
+shot $OUT/q1.png
+tell storybook
+stage
+shot $OUT/q2.png
+undo
+expect storybook no
+redo
+expect storybook yes
+step script
+stage
+shot $OUT/q3.png
+step pictures
+stage
+shot $OUT/q4.png
+tap 722 165
+wait 0.2
+tap -60 -30
+wait 0.5
+idle
+size 1440 900
+# Eight pictures, a page for each, between two covers. It opens on the front one.
+expect pages 10
+expect place Cover
+expect figures 2
+shot $OUT/q5.png
+menu Page>Next Page
+expect place Page 1 of 8
+expect panels 1
+expect told Everybody in the house was sleeping. Almost everybody.
+shot $OUT/q6.png
+# As a comic the same words are in boxes. The covers stay what they are.
+tell comic
+idle
+expect storybook no
+expect told nothing
+shot $OUT/q7.png
+undo
+expect told Everybody in the house was sleeping. Almost everybody.
+# A new page has room for words, and typing there puts them under the picture.
+menu Page>Add Page
+expect place Page 2 of 9
+expect told nothing
+shot $OUT/q8.png
+click 240 670 twice
+expect typing yes
+type And that was only the beginning.
+key return
+expect typing no
+expect told And that was only the beginning.
+shot $OUT/q9.png
+undo
+undo
+undo
+expect place Page 1 of 8
+# Covers come and go. Nothing is ever put after the back one.
+menu Page>Previous Page
+menu Page>Delete Page
+expect place Page 1 of 8
+expect pages 9
+menu Page>Add Cover
+idle
+expect place Cover
+expect pages 10
+undo
+expect pages 9
+menu Page>Add Cover
+idle
+# The title in two lines, Mia and Pepper.
+expect elements 4
+save $OUT/Bound.suddenly
+export $OUT/Printed.paperback
+idle
+menu Page>Next Page
+expect told Everybody in the house was sleeping. Almost everybody.
+autosave

@@ -69,6 +69,8 @@ public final class PageRenderer {
     /// Marks panels that still need a picture. For editing, never for export.
     public var showsPlaceholders = false
     public var hidden: Set<UUID> = []
+    /// How far pictures that run off the page go on past its edge. For printing on larger paper that is then cut.
+    public var bleed: CGFloat = 0
 
     public init(_ comic: Comic, store: AssetStore, cache: ArtCache = ArtCache()) {
         self.comic = comic
@@ -78,11 +80,11 @@ public final class PageRenderer {
     }
 
     public func draw(_ page: Page, in ctx: CGContext, scale: CGFloat) {
-        let layout = comic.layout(page)
+        let layout = comic.layout(page, bleed: bleed)
         let style = comic.style
         ctx.saveGState()
         ctx.setFillColor((page.paper ?? style.paper).cgColor)
-        ctx.fill(comic.bounds)
+        ctx.fill(comic.bounds.insetBy(dx: -bleed, dy: -bleed))
         let figures = Dictionary(grouping: page.figures.filter { !hidden.contains($0.id) }) { $0.within! }
         for p in layout.panels { draw(p, figures[p.id] ?? [], in: ctx, scale: scale) }
         for p in layout.panels where p.panel.popsOut { drawPopOut(p, figures[p.id] ?? [], in: ctx, scale: scale) }
@@ -252,6 +254,16 @@ public final class PageRenderer {
         if lead.kind == .shout { w *= 1.7 }
         let fill = (lead.fill ?? lead.defaultFill).cgColor
         let line = Ink.black.cgColor
+        if lead.kind == .plain {
+            // Straight onto the paper, unless somebody put a color behind them.
+            if lead.fill != nil {
+                ctx.addPath(outline)
+                ctx.setFillColor(fill)
+                ctx.fillPath()
+            }
+            for a in arts { Self.draw(a.art.text, of: a.b, in: ctx) }
+            return
+        }
         ctx.saveGState()
         ctx.setLineJoin(lead.kind == .shout || lead.kind == .electric || lead.kind == .caption ? .miter : .round)
         ctx.setMiterLimit(6)

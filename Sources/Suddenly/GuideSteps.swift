@@ -141,22 +141,29 @@ struct LookStep: View {
                     }
                 }
             }
-            HStack(spacing: 10) {
-                Text("On what kind of page?").font(.headline)
+            Text("What kind of book?").font(.headline).padding(.top, 24).padding(.bottom, 10)
+            HStack(spacing: 8) {
+                Chip("Comic", on: !guide.isStorybook) { guide.tellStories(false) }.help(
+                    "Several pictures to a page, with the words in them")
+                Chip("Storybook", on: guide.isStorybook) { guide.tellStories(true) }.help("A picture to a page, with the words under it")
                 Picker(
                     "Page",
                     selection: Binding(
                         get: { editor.comic.size },
                         set: { s in
                             guide.change("Change Page") { c, p in
-                                c.size = s
+                                p.resize(s, &c)
                                 p.chosen.insert(.size)
                             }
                         })
                 ) { ForEach(PageSize.all, id: \.self) { Text($0.name).tag($0) } }
-                .labelsHidden().fixedSize()
+                .labelsHidden().fixedSize().padding(.leading, 8)
+                Toggle(
+                    "With a cover",
+                    isOn: Binding(get: { guide.getsCovers }, set: { on in guide.change("Change Cover") { $1.covers = on } })
+                )
+                .help("One in front, with the title, and one at the back").padding(.leading, 8)
             }
-            .padding(.top, 24)
         }
     }
 }
@@ -293,7 +300,7 @@ struct ScriptStep: View {
                                 p.pages = n
                                 p.chosen.insert(.pages)
                             }
-                        }), in: 1...12
+                        }), in: 1...Plan.most(editor.comic)
                 ) {
                     Text(guide.plan.pages == 1 ? "1 page" : "\(guide.plan.pages) pages").monospacedDigit().frame(
                         minWidth: 52, alignment: .trailing)
@@ -507,6 +514,7 @@ struct PicturesStep: View {
                     on: guide.best == .own, name: "I’ll add my own",
                     line: guide.mine.isEmpty
                         ? "Every panel gets a note of what goes in it. Drop pictures here, or on the pages later."
+                            + (guide.getsCovers ? " For a cover, choose Page > Add Cover once they are in." : "")
                         : "\(guide.mine.count) picture\(guide.mine.count == 1 ? "" : "s") to go in, in this order. The rest of the panels get a note."
                 ) {
                     guide.way = .own

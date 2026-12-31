@@ -132,7 +132,14 @@ final class FileTests: XCTestCase {
                 .sticker(Sticker(asset: "a", center: .zero, width: 9, within: $0.pages[0].root.panels[0].id, who: "MIA"))
             ]
         }
-        let next = try Self.saved(Comic()).replacingOccurrences(of: "\"formatVersion\" : 1", with: "\"formatVersion\" : 3")
+        try check(3, "a cover") { $0.pages[0].role = .cover }
+        try check(3, "somebody who made it") { $0.author = "Rosa" }
+        try check(3, "a storybook") { $0.style.storybook = Storybook() }
+        try check(3, "words under a picture") { $0.pages[0].words = 0.3 }
+        try check(3, "words with nothing around them") {
+            $0.pages[0].elements = [.balloon(Balloon(kind: .plain, text: "Once", center: .zero))]
+        }
+        let next = try Self.saved(Comic()).replacingOccurrences(of: "\"formatVersion\" : 1", with: "\"formatVersion\" : 4")
         XCTAssertThrowsError(try ComicPackage.decode(Data(next.utf8))) { XCTAssertTrue($0.localizedDescription.contains("newer version")) }
     }
 

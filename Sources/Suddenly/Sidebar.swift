@@ -51,6 +51,9 @@ struct PageList: View {
                 }
                 Spacer()
                 Menu {
+                    if editor.comic.front == nil { Button("Add Cover") { editor.putOn(.cover) } }
+                    if editor.comic.back == nil { Button("Add Back Cover") { editor.putOn(.back) } }
+                    if editor.comic.front == nil || editor.comic.back == nil { Divider() }
                     Button("Duplicate Page") { editor.duplicatePage() }
                     Button("Delete Page", role: .destructive) { editor.deletePage() }
                 } label: {
@@ -77,8 +80,8 @@ struct PageList: View {
                     .frame(maxWidth: ratio > 1.4 ? 170 : 118, maxHeight: 190)
                     .shadow(color: .black.opacity(0.22), radius: 2.5, y: 1)
                     .overlay { if on { Rectangle().inset(by: -3).stroke(Color(nsColor: .pencil), lineWidth: 2.5) } }
-                Text("\(i + 1)").font(.callout.monospacedDigit()).fontWeight(on ? .semibold : .regular).foregroundStyle(
-                    on ? .primary : .secondary)
+                Text(editor.comic.storyPage(i).map { "\($0 + 1)" } ?? editor.comic.name(of: i))
+                    .font(.callout.monospacedDigit()).fontWeight(on ? .semibold : .regular).foregroundStyle(on ? .primary : .secondary)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Rectangle())
         }
@@ -97,7 +100,7 @@ struct PageList: View {
             }
             Button("Delete Page") { editor.deletePage(i) }
         }
-        .accessibilityLabel("Page \(i + 1)").accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityLabel(editor.comic.name(of: i)).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func drop(_ items: [String], _ to: Int) -> Bool {
@@ -191,8 +194,8 @@ struct ScriptPane: View {
                         (script.lineCount, "line"),
                     ].map { "\($0) \($1)\($0 == 1 ? "" : "s")" }
                     Text(words.joined(separator: ", ")).font(.callout).foregroundStyle(.secondary)
-                    if script.pages.count > editor.comic.pages.count || editor.comic.pages.allSatisfy({ $0.elements.isEmpty && $0.isEmpty })
-                    {
+                    let story = editor.comic.story.map { editor.comic.pages[$0] }
+                    if script.pages.count > story.count || story.allSatisfy({ $0.elements.isEmpty && $0.isEmpty }) {
                         Button {
                             editor.buildPagesFromScript()
                         } label: {

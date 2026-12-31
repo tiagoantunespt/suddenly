@@ -19,6 +19,7 @@ enum Playbook {
         - One thing happens in a panel. Say what a camera would see: who, where, how close, how they feel. “Close on Mia. The kitchen at night. She is worried.” The cast is placed from these words.
         - One or two balloons in a panel, fifteen words at most in each. Leave a panel or two silent. A caption never says what the picture shows already.
         - Everybody wants something, and talks in a way of their own. For small children: short sentences, a line that comes back, a calm end.
+        - A story to be read aloud is better as a storybook (storybook true): one panel on each of eight to sixteen pages, and one to three sentences of CAPTION that go on from the page before. They are set under the picture. Keep balloons for the odd line.
 
         3. MAKE IT
         make_comic with the script, and everybody in characters: role (the dad, a girl, a dog), look (age, hair, clothes, colors) and photos. If the comic is there already, write_script.
@@ -33,7 +34,7 @@ enum Playbook {
         look_at every page, the way a reader would. Are there words over faces? Is anybody in the wrong panel, or cut off? Does the picture show what the script says? Is each line said by the right mouth? Fix it and look again, until you would show it to a friend.
 
         6. HAND IT OVER
-        It is open in Suddenly. Say what it is called and what happens in it, in a sentence or two, and what you decided yourself. Offer two or three things you could change. Export or publish only when they ask.
+        It is open in Suddenly. Say what it is called and what happens in it, in a sentence or two, and what you decided yourself. Offer two or three things you could change, or a cover if it is longer than a page: change_pages, cover and back_cover, once the panels are filled. Export or publish only when they ask.
 
         NEVER
         - open or write a .suddenly file yourself, or steer the app with the mouse. These tools are the way in, and whatever they do can be undone.

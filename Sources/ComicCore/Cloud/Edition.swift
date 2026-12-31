@@ -97,7 +97,8 @@ public final class Edition: @unchecked Sendable {
                 // Joined balloons are one shape, so they come in together.
                 let family = PageRenderer.family(of: b, in: page)
                 ids = Set(family.map(\.id))
-                kind = b.kind.rawValue
+                // Words under a picture are to a reader what a caption is, and readers from before there were any know that one.
+                kind = (b.kind == .plain ? .caption : b.kind).rawValue
                 text = family.map(\.text).joined(separator: " ").replacingOccurrences(of: "*", with: "")
             case .effect(let x):
                 kind = "effect"
@@ -112,7 +113,7 @@ public final class Edition: @unchecked Sendable {
             let place = CGRect(
                 x: ink.minX / sheet.scale.width, y: ink.minY / sheet.scale.height, width: ink.width / sheet.scale.width,
                 height: ink.height / sheet.scale.height)
-            let panel = layout.panel(near: e.center).flatMap { p in closeUps.firstIndex { $0.panel.id == p.id } }
+            let panel = layout.home(of: e).flatMap { p in closeUps.firstIndex { $0.panel.id == p.id } }
             out.letters.append(
                 Letter(image: try keep(Exporter.png(image)), box: box(place), panel: panel, kind: kind, text: String(text.prefix(1000))))
         }

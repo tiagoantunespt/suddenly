@@ -93,6 +93,12 @@ public struct Polygon: Equatable, Sendable {
         return Polygon(out)
     }
 
+    public func clipped(to r: CGRect) -> Polygon {
+        let far = CGPoint(x: r.maxX, y: r.maxY)
+        return clipped(at: r.origin, normal: CGVector(dx: -1, dy: 0)).clipped(at: r.origin, normal: CGVector(dx: 0, dy: -1))
+            .clipped(at: far, normal: CGVector(dx: 1, dy: 0)).clipped(at: far, normal: CGVector(dx: 0, dy: 1))
+    }
+
     public func inset(by d: CGFloat) -> Polygon {
         let c = centroid
         var result = self

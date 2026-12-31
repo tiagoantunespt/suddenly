@@ -53,6 +53,12 @@ public enum LetteringFonts {
         "Zapfino",
     ])
 
+    /// For the words of a storybook, in capitals and small letters.
+    public static let bookFamilies: [String] = installed([
+        "Baskerville", "Georgia", "Palatino", "Hoefler Text", "Iowan Old Style", "Gill Sans", "Avenir Next", "Futura", "Chalkboard SE",
+        "American Typewriter", defaultFamily,
+    ])
+
     private static func installed(_ names: [String]) -> [String] {
         register()
         return names.filter { NSFontManager.shared.availableMembers(ofFontFamily: $0) != nil || $0.hasPrefix("Suddenly") }

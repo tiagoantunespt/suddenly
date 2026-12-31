@@ -13,7 +13,7 @@ enum Tools {
         3. look_at every page. Look for words over faces, crowded panels, balloons far from their speakers, art that doesn't show what the script says. Fix it with letter, stage_cast, change_panels or add_pictures, and look again.
         4. Say what you made. It is open in Suddenly.
 
-        Pages and panels count from 1 in reading order. Positions are fractions of the page: 0,0 is its top left corner, 1,1 the bottom right. `comic` is a path or a title. Leave it out to go on with the last one you used, or the one in front in Suddenly.
+        Pages and panels count from 1 in reading order. A cover is page 0, a back cover page -1. Positions are fractions of the page: 0,0 is its top left corner, 1,1 the bottom right. `comic` is a path or a title. Leave it out to go on with the last one you used, or the one in front in Suddenly.
 
         Never write a .suddenly file yourself, steer the app with the mouse, or ask the person to do steps in it. Publish only when they ask for it.
         """
@@ -34,6 +34,10 @@ enum Tools {
     private static let comic = Field.text("comic", "Path or title. Leave out for the one you used last, or the one in front in Suddenly.")
     private static let looks = Look.allCases.map(\.rawValue), styles = Illustrator.Style.allCases.map(\.rawValue),
         sizes = PageSize.all.map(\.name)
+    private static let author = Field.text("author", "Who it is by, for the cover.")
+    private static let storybook = Field.yes(
+        "storybook",
+        "Told like a picture book: what the captions say goes under the pictures, in book letters. Made for one panel on each page.")
     private static let characters = Field.list(
         "characters", "Everybody in it. Whoever has photos already stays, listed or not.",
         [
@@ -164,7 +168,7 @@ enum Tools {
         "read_comic", "Read a comic",
         "What is in a comic: each panel's size and place, what it should show, whether it has a picture, and every balloon, caption and sound effect with its id and position.",
         [.looks],
-        [comic, .wholes("pages", "Only these pages."), .yes("script", "Also give the script as text.")]
+        [comic, .pages("pages", "Only these pages."), .yes("script", "Also give the script as text.")]
     ) { (bench, a: Read, _) in
         let url = try bench.find(a.comic)
         return [.text(try ComicFile.read(url).described(url, pages: a.pages, script: a.script ?? false))]
@@ -203,7 +207,7 @@ enum Tools {
         "Shows finished pages as images, the way a reader sees them. Up to four pages at a time, or one panel close up. Or the cast: photos of the people in the comic, so you can draw them the way they are.",
         [.looks],
         [
-            comic, .wholes("pages", "Which pages. The first ones when left out."),
+            comic, .pages("pages", "Which pages. The first ones when left out."),
             .whole("panel", "Only this panel, close up. Needs a single page."), .yes("numbers", "Mark each panel with its number."),
             .yes("cast", "Show the cast instead of pages."),
         ]
@@ -224,7 +228,7 @@ enum Tools {
                     + (likeness(m, now.store, tall: c.cast.count > 4 ? 440 : 640).map { [Content.picture($0)] } ?? [])
             } + drawn
         }
-        let wanted = Array((a.pages ?? Array(1...min(4, now.comic.pages.count))).prefix(4))
+        let wanted = (a.pages ?? now.comic.pages.indices.map(now.number)).prefix(4)
         let draw = Exporter(now.comic, store: now.store)
         let longest = CGFloat(wanted.count == 1 ? 1200 : 900)
         let page = max(now.comic.size.width, now.comic.size.height)
@@ -238,7 +242,7 @@ enum Tools {
                 guard let image = draw.bitmap(p, scale: scale)?.cropping(to: r.applying(.init(scaleX: scale, y: scale)).integral),
                     let jpeg = Exporter.jpeg(image)
                 else { throw Exporter.Failure.couldNotDraw }
-                return [.text("Page \(n), panel \(k)"), .picture(jpeg)]
+                return [.text("\(now.comic.name(of: i)), panel \(k)"), .picture(jpeg)]
             }
             if a.numbers == true {
                 for (k, panel) in now.comic.layout(p).panels.enumerated() {
@@ -252,22 +256,22 @@ enum Tools {
             guard let image = draw.bitmap(p, scale: longest / page), let jpeg = Exporter.jpeg(image) else {
                 throw Exporter.Failure.couldNotDraw
             }
-            return [.text("Page \(n)"), .picture(jpeg)]
+            return [.text(now.comic.name(of: i)), .picture(jpeg)]
         }
     }
 
     // MARK: Making
 
     private struct Make: Decodable {
-        var title: String, script: String?, size: String?, look: String?, characters: [Person]?, cast_from: String?, right_to_left: Bool?,
-            folder: String?, open: Bool?
+        var title: String, author: String?, script: String?, storybook: Bool?, size: String?, look: String?, characters: [Person]?,
+            cast_from: String?, right_to_left: Bool?, folder: String?, open: Bool?
     }
     private static let makeComic = Tool(
         "make_comic", "Make a comic",
         "Makes a new comic and opens it in Suddenly. With a script it comes laid out and lettered, ready for pictures. Read start_here before your first one.",
         [],
         [
-            Field.text("title").needed, .text("script", script), .pick("size", "Comic book when left out.", sizes),
+            Field.text("title").needed, author, .text("script", script), storybook, .pick("size", "Comic book when left out.", sizes),
             .pick("look", "How photos are inked. ink when left out.", looks), characters,
             .text("cast_from", "Path or title of another comic with the same people in it. They come along with their photos."),
             .yes("right_to_left", "Read like manga."), .text("folder", "Where to keep it. The Suddenly folder in Pictures when left out."),
@@ -278,6 +282,8 @@ enum Tools {
         if let s = a.size { now.comic.size = try size(s) }
         if let l = a.look { now.comic.style.look = try look(l) }
         now.comic.style.rightToLeft = a.right_to_left ?? false
+        now.comic.author = a.author
+        if a.storybook == true { now.comic.style.tellStories(on: now.comic.size) }
         let script = try a.script.map(parsed)
         if let from = a.cast_from {
             let other = try ComicFile.read(bench.find(from))
@@ -291,6 +297,8 @@ enum Tools {
         troupe?.join(&now)
         if let script {
             now.comic.follow(script, store: now.store)
+        } else if a.storybook == true {
+            now.comic.pages = [now.comic.blankPage]
         } else {
             let c = now.comic
             let all = LayoutTemplate.suited(to: c.size)
@@ -329,29 +337,39 @@ enum Tools {
     }
 
     private struct Change: Decodable {
-        var comic: String?, title: String?, size: String?, look: String?, characters: [Person]?, right_to_left: Bool?, all_caps: Bool?,
-            lettering_size: Double?, gutter: Double?, margin: Double?, border: Double?, paper: String?
+        var comic: String?, title: String?, author: String?, storybook: Bool?, size: String?, look: String?, characters: [Person]?,
+            right_to_left: Bool?, all_caps: Bool?, lettering_size: Double?, storybook_size: Double?, gutter: Double?, margin: Double?,
+            border: Double?, paper: String?
     }
     private static let changeComic = Tool(
         "change_comic", "Change the whole comic",
-        "Changes what holds for every page: title, page size, look, characters, lettering, spacing, paper.", [],
+        "Changes what holds for every page: title, author, page size, look, characters, lettering, spacing, paper, and whether it is told as a comic or as a storybook.",
+        [],
         [
-            comic, .text("title"), .pick("size", "", sizes), .pick("look", "How photos are inked, unless a panel says otherwise.", looks),
-            characters, .yes("right_to_left"), .yes("all_caps"), .number("lettering_size", "In points. 10.5 is usual.", 6...22),
+            comic, .text("title"), author, storybook, .pick("size", "", sizes),
+            .pick("look", "How photos are inked, unless a panel says otherwise.", looks), characters, .yes("right_to_left"),
+            .yes("all_caps"), .number("lettering_size", "In points. 10.5 is usual.", 6...22),
+            .number("storybook_size", "The words under the pictures of a storybook, in points. 18 is usual.", 9...40),
             .number("gutter", "Space between panels in points. 9 is usual.", 0...40), .number("margin", "In points. 24 is usual.", 0...80),
             .number("border", "Width of the panel borders in points. 2.2 is usual.", 0...12), .text("paper", "A color."),
         ]
     ) { (bench, a: Change, report) in
         let troupe = try Troupe(a.characters, report)
         let others: [Any?] = [
-            a.title, a.size, a.look, a.right_to_left, a.all_caps, a.lettering_size, a.gutter, a.margin, a.border, a.paper,
+            a.title, a.author, a.storybook, a.size, a.look, a.right_to_left, a.all_caps, a.lettering_size, a.storybook_size, a.gutter,
+            a.margin, a.border, a.paper,
         ]
         return try bench.edit(a.comic, troupe != nil && others.allSatisfy { $0 == nil } ? "Change Cast" : "Change Style") { c, url in
             let paper = try a.paper.map(Ink.init(word:))
             let size = try a.size.map(size)
             let look = try a.look.map(look)
+            if let on = a.storybook, on != (c.comic.style.storybook != nil) {
+                c.comic.tell(like: on ? Storybook(for: size ?? c.comic.size) : nil, store: c.store)
+            }
             c.comic.reshape(store: c.store) { k in
                 if let t = a.title { k.title = t }
+                if let n = a.author { k.author = n.isEmpty ? nil : n }
+                if let v = a.storybook_size { k.style.storybook?.size = min(40, max(9, v)) }
                 if let size { k.size = size }
                 if let look { k.style.look = look }
                 if let v = a.right_to_left { k.style.rightToLeft = v }
@@ -376,10 +394,11 @@ enum Tools {
     }
     private static let changePages = Tool(
         "change_pages", "Change pages",
-        "Lays a page out differently, or adds, removes or moves one. Pictures and words go along with their panels.", [.removes],
+        "Lays a page out differently, or adds, removes or moves one. Pictures and words go along with their panels. cover and back_cover put one on, or make it anew, from the title, the author, and the people or the best picture there are by then. Look at it afterwards: it can be changed like any page.",
+        [.removes],
         [
-            comic, Field.pick("action", "", ["layout", "add", "remove", "move", "paper"]).needed,
-            .whole("page", "Which page. For add, the page it comes after; the end when left out."),
+            comic, Field.pick("action", "", ["layout", "add", "remove", "move", "paper", "cover", "back_cover"]).needed,
+            .page("page", "Which page. For add, the page it comes after; the end when left out."),
             .pick(
                 "layout", "A ready-made layout.",
                 Array(Set((LayoutTemplate.suited(to: .comicBook) + LayoutTemplate.suited(to: .strip)).map(\.name))).sorted()),
@@ -391,12 +410,14 @@ enum Tools {
     ) { (bench, a: Pages, _) in
         try bench.edit(
             a.comic,
-            a.action == "add"
-                ? "Add Page"
-                : a.action == "remove" ? "Delete Page" : a.action == "move" ? "Move Page" : a.action == "paper" ? "Paper" : "Change Layout"
+            [
+                "add": "Add Page", "remove": "Delete Page", "move": "Move Page", "paper": "Paper", "cover": "Add Cover",
+                "back_cover": "Add Back Cover",
+            ][a.action] ?? "Change Layout"
         ) { c, url in
-            func root() throws -> PanelNode? {
-                let b = LayoutTemplate.Builder(size: c.comic.frame.size, gutter: c.comic.style.gutter)
+            func root(_ page: Page) throws -> PanelNode? {
+                let size = c.comic.frame(of: page).size
+                let b = LayoutTemplate.Builder(size: size, gutter: c.comic.style.gutter)
                 let one: (LayoutTemplate.Builder) -> PanelNode = { _ in .panel(Panel()) }
                 if let rows = a.rows, !rows.isEmpty {
                     guard rows.count <= 8, rows.allSatisfy({ (1...8).contains($0.count) && $0.allSatisfy { $0 > 0.05 && $0 < 100 } }) else {
@@ -418,27 +439,39 @@ enum Tools {
                         "There is no layout “\(name)” for this page size. Use one of \(LayoutTemplate.suited(to: c.comic.size).map { "\($0.name) (\($0.count))" }.joined(separator: ", "))."
                     )
                 }
-                return t.make(size: c.comic.frame.size, gutter: c.comic.style.gutter)
+                return t.make(size: size, gutter: c.comic.style.gutter)
             }
-            let count = c.comic.pages.count
             switch a.action {
+            case "cover", "back_cover":
+                let role = a.action == "cover" ? Page.Role.cover : .back
+                c.comic.putOn(role, store: c.store)
+                return [.text(c.described(url, pages: [role == .cover ? 0 : -1]))]
             case "add":
-                let at = try a.page.map { try c.page($0) + 1 } ?? count
-                let all = LayoutTemplate.suited(to: c.comic.size)
-                c.comic.pages.insert(
-                    Page(
-                        root: try root()
-                            ?? (all.first { ["Classic", "Gag strip"].contains($0.name) } ?? all[0]).make(
-                                size: c.comic.frame.size, gutter: c.comic.style.gutter)), at: at)
-                return [.text(c.described(url, pages: [at + 1]))]
+                var page = c.comic.blankPage
+                if let new = try root(page) {
+                    page.root = new
+                } else if c.comic.style.storybook == nil {
+                    let all = LayoutTemplate.suited(to: c.comic.size)
+                    page.root = (all.first { ["Classic", "Gag strip"].contains($0.name) } ?? all[0]).make(
+                        size: c.comic.frame.size, gutter: c.comic.style.gutter)
+                }
+                c.comic.pages.insert(page, at: try a.page.map { try c.page($0) + 1 } ?? c.comic.pages.count)
+                // Nothing comes after the back cover.
+                c.comic.bind()
+                return [.text(c.described(url, pages: c.comic.pages.indices.filter { c.comic.pages[$0].id == page.id }.map(c.number)))]
             case "remove":
                 guard let n = a.page else { throw Bench.Trouble("Which page?") }
                 let i = try c.page(n)
-                guard count > 1 else { throw Bench.Trouble("It is the only page. A comic needs one.") }
+                guard c.comic.pages[i].role != nil || c.comic.story.count > 1 else {
+                    throw Bench.Trouble("It is the only page. A comic needs one.")
+                }
+                let place = c.comic.place(of: i)
                 c.comic.pages.remove(at: i)
-                return [.text("Removed page \(n). There \(count == 2 ? "is 1 page" : "are \(count - 1) pages") left.")]
+                let left = c.comic.story.count
+                return [.text("Removed \(place). There \(left == 1 ? "is 1 page" : "are \(left) pages") left.")]
             case "move":
                 guard let n = a.page, let to = a.to else { throw Bench.Trouble("Which page, and where to? Give page and to.") }
+                guard n > 0, to > 0 else { throw Bench.Trouble("Covers stay where they are. Only the pages between them can be moved.") }
                 let i = try c.page(n)
                 let j = try c.page(to)
                 let moved = c.comic.pages.remove(at: i)
@@ -451,13 +484,13 @@ enum Tools {
             default:
                 let i = try c.page(a.page ?? 1)
                 let page = c.comic.pages[i]
-                guard let new = try root() else { throw Bench.Trouble("Which layout? Give layout or rows.") }
+                guard let new = try root(page) else { throw Bench.Trouble("Which layout? Give layout or rows.") }
                 let room = new.panels.count
                 let old = c.comic.layout(page).panels.map(\.panel)
                 var keep = old.filter { $0.picture != nil }
                 guard keep.count <= room else {
                     throw Bench.Trouble(
-                        "That layout has \(room) panels, and page \(i + 1) has \(keep.count) pictures. Choose a bigger one, or take pictures out with change_panels first."
+                        "That layout has \(room) panels, and \(c.comic.place(of: i)) has \(keep.count) pictures. Choose a bigger one, or take pictures out with change_panels first."
                     )
                 }
                 // Empty panels give way first, the last ones before the others.
@@ -474,7 +507,7 @@ enum Tools {
                     }
                 }
                 c.comic.reletter(i, words, store: c.store)
-                return [.text(c.described(url, pages: [i + 1]))]
+                return [.text(c.described(url, pages: [c.number(i)]))]
             }
         }
     }
@@ -490,7 +523,7 @@ enum Tools {
         "Puts the characters into panels, cut out of their photos or played by drawn actors, in front of a drawn place, and places the words again to suit. Free, and done on this Mac. Who is there, how close we are and where it is comes from the script, unless you say. It leaves panels alone that have a picture, unless you name them: then the picture stays, and they stand in front of it. So you can draw a place with add_pictures and have them in it.",
         [],
         [
-            comic, .whole("page", "Only this page. Every page when left out."),
+            comic, .page("page", "Only this page. Every page but the covers when left out."),
             .wholes("panels", "These panels of the page, whether there is anything in them or not."),
             .texts(
                 "who",
@@ -532,7 +565,7 @@ enum Tools {
                         }()
                 }
             }
-            let pages = c.comic.pages.indices.filter { i == nil || i == $0 }
+            let pages = i.map { [$0] } ?? c.comic.story
             let ids = named ?? Set(pages.flatMap { k in c.comic.pages[k].root.panels.filter(c.comic.pages[k].isEmpty).map(\.id) })
             guard !ids.isEmpty else {
                 throw Bench.Trouble("Every panel has a picture already. Name the ones you mean with page and panels.")
@@ -557,7 +590,7 @@ enum Tools {
             return [
                 .text(
                     c.described(
-                        url, pages: pages.filter { k in c.comic.pages[k].root.panels.contains { ids.contains($0.id) } }.map { $0 + 1 }))
+                        url, pages: pages.filter { k in c.comic.pages[k].root.panels.contains { ids.contains($0.id) } }.map(c.number)))
             ]
         }
     }
@@ -588,7 +621,7 @@ enum Tools {
             Field.list(
                 "pictures", "",
                 [
-                    .whole("page"), .whole("panel"), .text("file", "Path of an image, or of a folder of them."),
+                    .page("page"), .whole("panel"), .text("file", "Path of an image, or of a folder of them."),
                     .text(
                         "svg",
                         "Or a drawing: a whole <svg> whose viewBox is the panel's size in points, from read_comic (say 0 0 429 288). Draw the scene to its edges: background, then people, then what stands in front. Thick dark outlines, a few flat colors, one light source. Keep each character as a <g> and place it with transform, so it looks the same every time. Leave quiet space near the top for balloons, and put no words in the picture. Shapes, paths, gradients, patterns, clips, masks, blurs, <use> and transforms work. Scripts, animation and links to other files don't."
@@ -688,7 +721,7 @@ enum Tools {
                     c.comic.pages.count == 1 && c.comic.pages[0].elements.isEmpty
                     && c.comic.pages[0].root.panels.allSatisfy { $0.picture == nil && $0.note.isEmpty && $0.backdrop == .blank }
                 if !fresh || loose.count == 1 {
-                    for i in c.comic.pages.indices {
+                    for i in c.comic.story {
                         for slot in c.comic.layout(c.comic.pages[i]).panels where c.comic.pages[i].isEmpty(slot.panel) && !loose.isEmpty {
                             let (p, id) = loose.removeFirst()
                             try put(p, id, slot, i)
@@ -698,13 +731,14 @@ enum Tools {
                 if !loose.isEmpty {
                     let pages = SmartLayout.pages(from: loose.map(\.1), comic: c.comic, store: c.store)
                     if fresh, loose.count == ready.count { c.comic.pages = pages } else { c.comic.pages += pages }
+                    c.comic.bind()
                 }
             }
             for (i, ids) in touched { c.comic.reletter(i, c.comic.scripted(i).filter { ids.contains($0.key) }, store: c.store) }
             return [
                 .text(
                     "Added \(ready.count) picture\(ready.count == 1 ? "" : "s").\n\n"
-                        + c.described(url, pages: ready.count == 1 ? touched.keys.map { $0 + 1 } : nil))
+                        + c.described(url, pages: ready.count == 1 ? touched.keys.map(c.number) : nil))
             ]
         }
     }
@@ -732,7 +766,7 @@ enum Tools {
         "Has an image model paint panels from their descriptions and the characters. Each panel uses one picture of the person's plan, or their own OpenRouter credit: do it only when they want painted art. When characters have photos, those are sent along, and the cast is painted on its own first so everybody stays the same, which is one picture more. Works for up to a minute, then says what is left; call it again to go on.",
         [.leaves],
         [
-            comic, .whole("page", "Only this page. Every page when left out."), .wholes("panels", "Only these panels of the page."),
+            comic, .page("page", "Only this page. Every page when left out."), .wholes("panels", "Only these panels of the page."),
             .pick(
                 "style", "Stays the same through a comic. clear is European clear line, heroic American inks, retro a sixties print.",
                 styles), .yes("redraw", "Also paint panels that have a picture already."),
@@ -833,7 +867,7 @@ enum Tools {
         "change_panels", "Change panels",
         "Changes how panels look: ink look, border, crop, background, bleeding off the page, the subject breaking out over the border.", [],
         [
-            comic, Field.whole("page").needed, .wholes("panels", "Which panels. All of them when left out."),
+            comic, Field.page().needed, .wholes("panels", "Which panels. All of them when left out."),
             .text("shows", "What the panel should show, for painting it."), .pick("look", "", looks),
             .number("strength", "Of the look.", 0...1),
             .pick("border", "", Panel.Border.allCases.map(\.rawValue)), .yes("bleed", "Run it off the edge of the paper."),
@@ -883,7 +917,7 @@ enum Tools {
                     }
                 }
             }
-            return [.text(c.described(url, pages: [i + 1]))]
+            return [.text(c.described(url, pages: [a.page]))]
         }
     }
 
@@ -902,10 +936,10 @@ enum Tools {
     private static let kinds = Balloon.Kind.allCases.map(\.word)
     private static let letter = Tool(
         "letter", "Letter a page",
-        "Adds, changes, moves and removes balloons, captions and sound effects on a page, and moves people who stand in its panels. Suddenly finds a good place for anything you give no position.",
+        "Adds, changes, moves and removes balloons, captions and sound effects on a page, and moves people who stand in its panels. Suddenly finds a good place for anything you give no position. plain words have nothing around them; in a storybook they go under the pictures, which make room.",
         [.removes],
         [
-            comic, Field.whole("page").needed,
+            comic, Field.page().needed,
             .yes("from_script", "First throw away the lettering on this page and place it again from the script."),
             .texts("remove", "Ids from read_comic."),
             .list(
@@ -935,6 +969,7 @@ enum Tools {
     ) { (bench, a: Letter, _) in
         try bench.edit(a.comic, "Lettering") { c, url in
             let i = try c.page(a.page)
+            let before = c.comic
             let letterer = AutoLetterer(c.comic, store: c.store)
             let style = c.comic.style
             func index(_ id: String) throws -> Int {
@@ -942,7 +977,7 @@ enum Tools {
                     c.comic.pages[i].elements[$0].id.uuidString.lowercased().hasPrefix(id.lowercased())
                 }
                 guard id.count >= 4, hits.count == 1 else {
-                    throw Bench.Trouble("There is nothing with the id “\(id)” on page \(a.page). See read_comic.")
+                    throw Bench.Trouble("There is nothing with the id “\(id)” on \(c.comic.place(of: i)). See read_comic.")
                 }
                 return hits[0]
             }
@@ -953,9 +988,10 @@ enum Tools {
                 return k
             }
             if a.from_script == true {
-                let s = Script(parsing: c.comic.script)
-                guard s.pages.indices.contains(i) else { throw Bench.Trouble("The script has no page \(a.page).") }
-                c.comic.pages[i] = letterer.letter(c.comic.pages[i], with: s.pages[i])
+                guard let words = c.comic.written(i, in: Script(parsing: c.comic.script)) else {
+                    throw Bench.Trouble("The script has nothing for \(c.comic.place(of: i)).")
+                }
+                c.comic.pages[i] = letterer.letter(c.comic.pages[i], with: words)
             }
             for id in a.remove ?? [] { c.comic.pages[i].elements.remove(at: try index(id)) }
             for e in a.change ?? [] {
@@ -968,7 +1004,7 @@ enum Tools {
                     if let t = e.text { b.text = t }
                     if let w = e.kind {
                         b.kind = try kind(w)
-                        if b.kind == .caption {
+                        if !b.kind.isSaid {
                             b.tails = []
                             b.joinedTo = nil
                         }
@@ -1005,7 +1041,14 @@ enum Tools {
                         .balloon(try kind(n.kind)), speaker: n.kind == "caption" ? "" : (n.speaker ?? "").uppercased(), text: n.text,
                         isExplicit: true)
                 guard let x = n.x, let y = n.y else {
-                    let mine = c.comic.pages[i].elements.filter { !$0.isSticker && layout.panel(near: $0.center)?.id == p.id }
+                    if line.kind == .balloon(.plain), layout.words != nil || c.comic.style.storybook != nil, c.comic.pages[i].role == nil {
+                        var page = c.comic.pages[i]
+                        let told = [c.comic.told(on: page)?.text, n.text].compactMap { $0 }.joined(separator: "\n")
+                        c.comic.tell(told, on: &page, store: c.store)
+                        c.comic.pages[i] = page
+                        continue
+                    }
+                    let mine = c.comic.pages[i].elements.filter { !$0.isSticker && layout.home(of: $0)?.id == p.id }
                     let old = Set(mine.map(\.id))
                     c.comic.pages[i].elements.removeAll { old.contains($0.id) }
                     c.comic.pages[i].elements += letterer.letter(
@@ -1020,7 +1063,7 @@ enum Tools {
                     continue
                 }
                 var b = Balloon(kind: k, text: n.text, center: at, speaker: line.speaker, scale: min(4, max(0.4, n.size ?? 1)))
-                if k != .caption {
+                if k.isSaid {
                     let body = BalloonText(b, style: style).body
                     let r = CGRect(x: at.x - body.width / 2, y: at.y - body.height / 2, width: body.width, height: body.height)
                     if let t = n.tail {
@@ -1036,6 +1079,7 @@ enum Tools {
                 }
                 c.comic.pages[i].elements.append(.balloon(b))
             }
+            c.comic.settle(since: before, store: c.store)
             return [.text(c.described(url, pages: [a.page]))]
         }
     }
@@ -1045,20 +1089,31 @@ enum Tools {
     private struct Export: Decodable { var comic: String?, format: String, to: String?, page: Int? }
     private static let exportComic = Tool(
         "export_comic", "Export a comic",
-        "Writes a finished comic as a PDF, a CBZ comic archive, or a PNG of one page. Never replaces a file that is already there.", [],
+        "Writes a finished comic as a PDF, a CBZ comic archive, or a PNG of one page. paperback makes a folder with the two PDFs Amazon prints a book from: the pages, and one wide cover with the spine. Never replaces a file that is already there.",
+        [],
         [
             comic, Field.pick("format", "", Exporter.Format.allCases.map(\.rawValue)).needed,
-            .text("to", "A file or folder. Next to the comic when left out."), .whole("page", "For png: which page."),
+            .text("to", "A file or folder. Next to the comic when left out."), .page("page", "For png: which page."),
         ]
     ) { (bench, a: Export, report) in
         let url = try bench.find(a.comic)
         let now = try ComicFile.read(url)
         let draw = Exporter(now.comic, store: now.store)
-        guard let format = Exporter.Format(rawValue: a.format.lowercased()) else { throw Bench.Trouble("Use pdf, cbz or png.") }
+        guard let format = Exporter.Format(rawValue: a.format.lowercased()) else { throw Bench.Trouble("Use pdf, cbz, png or paperback.") }
+        let page = format == .png ? try now.page(a.page ?? 1) : 0
         var to = a.to.map(file) ?? url.deletingLastPathComponent()
         var folder: ObjCBool = false
         if FileManager.default.fileExists(atPath: to.path, isDirectory: &folder), folder.boolValue {
-            to.appendPathComponent(url.deletingPathExtension().lastPathComponent + (format == .png ? " page \(a.page ?? 1)" : ""))
+            to.appendPathComponent(
+                url.deletingPathExtension().lastPathComponent + (format == .png ? " " + now.comic.name(of: page).lowercased() : ""))
+        }
+        if format == .paperback {
+            to = ComicFile.free(to.lastPathComponent + " to print", "", in: to.deletingLastPathComponent())
+            try Paperback(now.comic, store: now.store).write(to: to) { report($0, "Drawing pages") }
+            let next =
+                Paperback.obstacle(now.comic).map { "\($0) Another printer may take it as it is." }
+                ?? "When setting up the book there, the size is \(now.comic.size.inches) and it has bleed."
+            return [.text("Wrote Cover.pdf and Pages.pdf in \(to.path)\n\(next)")]
         }
         if to.pathExtension.lowercased() == format.rawValue { to.deletePathExtension() }
         to = ComicFile.free(to.lastPathComponent, format.rawValue, in: to.deletingLastPathComponent())
@@ -1067,10 +1122,11 @@ enum Tools {
         case .pdf: data = try draw.pdf { report($0, "Drawing pages") }
         case .cbz: data = try draw.cbz { report($0, "Drawing pages") }
         case .png:
-            guard let image = draw.bitmap(now.comic.pages[try now.page(a.page ?? 1)], scale: 300 / 72), let png = Exporter.png(image) else {
+            guard let image = draw.bitmap(now.comic.pages[page], scale: 300 / 72), let png = Exporter.png(image) else {
                 throw Exporter.Failure.couldNotDraw
             }
             data = png
+        case .paperback: return []
         }
         try data.write(to: to, options: .withoutOverwriting)
         return [.text("Wrote \(to.path)")]

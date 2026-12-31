@@ -18,7 +18,7 @@ let usage = """
       suddenly mcp                            For agents: speaks the Model Context Protocol
       suddenly agent [<tool> <JSON>]          The same tools as commands. Without a tool it says how
 
-    The output's extension picks the format: .suddenly, .pdf, .cbz or .png
+    The output's extension picks the format: .suddenly, .pdf, .cbz or .png. With --paperback it is a folder.
 
     Options
       --look \(Look.allCases.dropFirst().map(\.rawValue).joined(separator: "|"))|original
@@ -26,7 +26,11 @@ let usage = """
       --script <file.txt>   Letter the pages from a script
       --layout <name>       Use one layout instead of fitting the photos
       --dynamic             Slanted gutters
-      --page <n>            Which page to write as PNG (default 1)
+      --storybook           The captions of the script under the pictures instead of inside them
+      --covers              With a cover and a back cover
+      --author <name>       Whose name goes on the cover
+      --paperback           The two PDFs Amazon prints a book from: the pages, and one wide cover
+      --page <n>|cover|back Which page to write as PNG (default 1)
       --scale <n>           Pixels per point for PNG and CBZ (default 2)
       --visibility public|link|private    Who can read a new book (default public)
       --server <address>    Connect to a server of your own
@@ -43,7 +47,7 @@ func fail(_ message: String) -> Never {
 var args = Array(CommandLine.arguments.dropFirst())
 var options: [String: String] = [:]
 var files: [String] = []
-let flags: Set<String> = ["--dynamic"]
+let flags: Set<String> = ["--dynamic", "--storybook", "--covers", "--paperback"]
 guard let command = args.first else {
     print(usage)
     exit(0)
@@ -82,14 +86,28 @@ guard let out = options["-o"].map({ URL(fileURLWithPath: $0) }) else {
 let scale = options["--scale"].flatMap(Double.init).map { CGFloat($0) } ?? 2
 
 func write(_ comic: Comic, _ store: AssetStore) throws {
+    var comic = comic
+    if let author = options["--author"] { comic.author = author }
+    if options["--covers"] != nil {
+        if comic.front == nil { comic.putOn(.cover, store: store) }
+        if comic.back == nil { comic.putOn(.back, store: store) }
+    }
+    if options["--paperback"] != nil {
+        try Paperback(comic, store: store).write(to: out)
+        return print("Wrote Cover.pdf and Pages.pdf in \(out.path)\(Paperback.obstacle(comic).map { "\n\($0)" } ?? "")")
+    }
     let e = Exporter(comic, store: store)
     switch out.pathExtension.lowercased() {
     case "pdf": try e.pdf().write(to: out)
     case "cbz": try e.cbz(scale: scale).write(to: out)
     case "suddenly": try ComicPackage.write(comic, store: store, to: out)
     default:
-        let n = (options["--page"].flatMap(Int.init) ?? 1) - 1
-        guard comic.pages.indices.contains(n) else { fail("There is no page \(n + 1); the comic has \(comic.pages.count).") }
+        let page = options["--page"] ?? "1"
+        let story = comic.story
+        guard
+            let n = page == "cover"
+                ? comic.front : page == "back" ? comic.back : Int(page).flatMap({ story.indices.contains($0 - 1) ? story[$0 - 1] : nil })
+        else { fail("There is no page \(page); the comic has \(story.count).") }
         guard let image = e.bitmap(comic.pages[n], scale: scale), let png = Exporter.png(image) else {
             fail("The page could not be drawn.")
         }
@@ -110,6 +128,7 @@ do {
             guard let l = Look(rawValue: name) else { fail("Unknown look \(name)") }
             comic.style.look = l
         }
+        if options["--storybook"] != nil { comic.style.tellStories(on: comic.size) }
         let store = AssetStore()
         let ids = files.compactMap { path -> String? in
             let id = store.add(contentsOf: URL(fileURLWithPath: path))

@@ -197,7 +197,7 @@ public struct Script: Equatable, Sendable {
                 for l in panel.lines {
                     switch l.kind {
                     case .effect: out += "SFX: \(l.text)\n"
-                    case .balloon(.caption): out += "CAPTION: \(l.text)\n"
+                    case .balloon(.caption), .balloon(.plain): out += "CAPTION: \(l.text)\n"
                     case .balloon(let k):
                         let mode =
                             switch k {

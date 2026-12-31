@@ -25,8 +25,10 @@ public struct BalloonText {
     }
 
     public init(_ balloon: Balloon, style: ComicStyle) {
-        let family = balloon.font ?? style.letteringFont
-        var size = style.letteringSize * balloon.scale
+        // What a storybook tells is set like a book. Everything else in it is lettered like a comic.
+        let book = balloon.kind == .plain ? style.storybook : nil
+        let family = balloon.font ?? book?.font ?? style.letteringFont
+        var size = (book?.size ?? style.letteringSize) * balloon.scale
         var bold = false
         var italic = false
         switch balloon.kind {
@@ -36,34 +38,39 @@ public struct BalloonText {
         case .whisper: size *= 0.86
         case .thought: italic = false
         case .electric: italic = true
-        case .caption, .speech: break
+        case .caption, .speech, .plain: break
         }
         fontSize = size
         let plain = LetteringFonts.font(family, size: size, bold: bold, italic: italic)
         let strong = LetteringFonts.font(family, size: size, bold: true, italic: true)
         capHeight = CTFontGetCapHeight(plain)
         let color = (balloon.textColor ?? (balloon.kind == .whisper ? Ink(hex: 0x5A5A66) : .black)).cgColor
+        let caps = book == nil && style.allCaps || LetteringFonts.hasAlternates(family)
         let words = Self.words(
-            balloon.text, plain: plain, strong: strong, color: color, caps: style.allCaps || LetteringFonts.hasAlternates(family),
-            alternates: LetteringFonts.hasAlternates(family))
+            balloon.text, plain: plain, strong: strong, color: color, caps: caps, alternates: LetteringFonts.hasAlternates(family))
         let space = CGFloat(
             CTLineGetTypographicBounds(
                 CTLineCreateWithAttributedString(NSAttributedString(string: " ", attributes: [.font: plain])), nil, nil, nil))
-        let leading = size * 1.1
+        // Small letters have parts that hang down, so their lines need more air.
+        let leading = size * (balloon.kind == .plain && !caps ? 1.36 : 1.1)
         guard !words.isEmpty else {
             body = CGSize(width: size * 3.4, height: size * 2.2)
             return
         }
 
-        if balloon.kind == .caption {
+        if !balloon.kind.isSaid {
             let longest = words.map(\.width).max()!
             let total = words.reduce(0) { $0 + $1.width + space }
             let wrap = max(
                 longest, balloon.width.map { CGFloat($0) - size * 1.5 } ?? min(total, max(size * 14, sqrt(total * leading * 3.6))))
-            let breaks = Self.greedy(words, space: space, width: wrap)
-            place(breaks, words, space, leading)
+            if balloon.kind == .plain {
+                place(Self.even(words, space: space, width: wrap), words, space, leading, paragraph: leading * 0.5)
+            } else {
+                place(Self.greedy(words, space: space, width: wrap), words, space, leading)
+            }
             let widest = lines.map(\.width).max() ?? 0
-            body = CGSize(width: widest + size * 1.5, height: CGFloat(lines.count - 1) * leading + capHeight + size * 1.25)
+            let down = (lines.last?.center ?? 0) - (lines.first?.center ?? 0)
+            body = CGSize(width: widest + size * 1.5, height: down + capHeight + size * 1.25)
             return
         }
 
@@ -110,8 +117,13 @@ public struct BalloonText {
 
     private func left(_ l: Line, _ leftAligned: Bool) -> CGFloat { leftAligned ? fontSize * 0.75 - body.width / 2 : -l.width / 2 }
 
-    private mutating func place(_ breaks: [Range<Int>], _ words: [Word], _ space: CGFloat, _ leading: CGFloat) {
-        let top = -CGFloat(breaks.count - 1) * leading / 2
+    /// `paragraph` is what comes on top of `leading` where the text itself starts a new line.
+    private mutating func place(
+        _ breaks: [Range<Int>], _ words: [Word], _ space: CGFloat, _ leading: CGFloat, paragraph: CGFloat = 0
+    ) {
+        var down: [CGFloat] = [0]
+        for r in breaks.dropLast() { down.append(down.last! + leading + (r.last.map { words[$0].endsLine } == true ? paragraph : 0)) }
+        let top = -down.last! / 2
         for (i, r) in breaks.enumerated() where !r.isEmpty {
             let s = NSMutableAttributedString()
             var source: [Int] = []
@@ -127,7 +139,7 @@ public struct BalloonText {
             let line = CTLineCreateWithAttributedString(s)
             lines.append(
                 Line(
-                    line: line, width: CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)), center: top + CGFloat(i) * leading,
+                    line: line, width: CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)), center: top + down[i],
                     source: source))
         }
     }
@@ -200,6 +212,21 @@ public struct BalloonText {
         }
         if start < words.count { out.append(start..<words.count) }
         return out
+    }
+
+    /// As few lines as fit, every paragraph as even as it goes, so that no word is left on a line of its own.
+    private static func even(_ words: [Word], space: CGFloat, width: CGFloat) -> [Range<Int>] {
+        forcedBreaks(words).flatMap { r -> [Range<Int>] in
+            let part = Array(words[r])
+            let n = greedy(part, space: space, width: width).count
+            var low = part.map(\.width).max() ?? 0
+            var high = max(width, low)
+            for _ in 0..<12 where n > 1 {
+                let middle = (low + high) / 2
+                if greedy(part, space: space, width: middle).count > n { low = middle } else { high = middle }
+            }
+            return greedy(part, space: space, width: high).map { $0.lowerBound + r.lowerBound..<$0.upperBound + r.lowerBound }
+        }
     }
 
     private static func forcedBreaks(_ words: [Word]) -> [Range<Int>] {

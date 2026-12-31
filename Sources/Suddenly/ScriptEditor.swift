@@ -61,7 +61,8 @@ struct ScriptEditor: NSViewRepresentable {
                 if page >= 0, page != Guide.shared.page { Guide.shared.page = page }
                 return
             }
-            if page >= 0, page != editor.pageIndex, editor.comic.pages.indices.contains(page) { editor.pageIndex = page }
+            let story = editor.comic.story
+            if story.indices.contains(page), story[page] != editor.pageIndex { editor.pageIndex = story[page] }
         }
 
         func style(_ text: NSTextView) {

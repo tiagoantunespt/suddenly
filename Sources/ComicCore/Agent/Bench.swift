@@ -78,13 +78,28 @@ final class Bench: @unchecked Sendable {
 }
 
 extension ComicFile.Contents {
+    /// Where a page is that an agent calls by its number: counted from 1 through the story, 0 for the cover and -1 for the back cover.
     func page(_ n: Int) throws -> Int {
-        guard comic.pages.indices.contains(n - 1) else { throw Bench.Trouble("There is no page \(n); the comic has \(comic.pages.count).") }
-        return n - 1
+        if n == 0 || n == -1 {
+            guard let i = n == 0 ? comic.front : comic.back else {
+                throw Bench.Trouble(
+                    "The comic has no \(n == 0 ? "cover" : "back cover"). Make one with change_pages, action \(n == 0 ? "cover" : "back_cover")."
+                )
+            }
+            return i
+        }
+        let story = comic.story
+        guard story.indices.contains(n - 1) else { throw Bench.Trouble("There is no page \(n); the comic has \(story.count).") }
+        return story[n - 1]
     }
+    /// And the other way around.
+    func number(_ i: Int) -> Int { comic.storyPage(i).map { $0 + 1 } ?? (comic.front == i ? 0 : -1) }
+
     func panel(_ n: Int, on i: Int) throws -> PageLayout.PlacedPanel {
         let all = comic.layout(comic.pages[i]).panels
-        guard all.indices.contains(n - 1) else { throw Bench.Trouble("There is no panel \(n) on page \(i + 1); it has \(all.count).") }
+        guard all.indices.contains(n - 1) else {
+            throw Bench.Trouble("There is no panel \(n) on \(comic.place(of: i)); it has \(all.count).")
+        }
         return all[n - 1]
     }
 
@@ -92,28 +107,21 @@ extension ComicFile.Contents {
     func described(_ url: URL, pages which: [Int]? = nil, script: Bool = false) -> String {
         func n(_ v: CGFloat) -> String { String(format: "%.2f", v) }
         func at(_ p: CGPoint) -> String { "\(n(p.x / comic.size.width)),\(n(p.y / comic.size.height))" }
+        let count = comic.story.count
+        let covers = comic.pages.indices.filter { comic.pages[$0].role != nil }.map { ", a " + comic.name(of: $0).lowercased() }.joined()
         var out =
-            "“\(comic.title)”, \(comic.pages.count) page\(comic.pages.count == 1 ? "" : "s"), \(comic.size.name) (\(Int(comic.size.width)) × \(Int(comic.size.height)) points), look \(comic.style.look.rawValue)\(comic.style.rightToLeft ? ", reads right to left" : "")\n\(url.path)\n"
+            "“\(comic.title)”\(comic.author.map { " by \($0)" } ?? ""), \(count) page\(count == 1 ? "" : "s")\(covers), \(comic.size.name) (\(Int(comic.size.width)) × \(Int(comic.size.height)) points), look \(comic.style.look.rawValue)\(comic.style.storybook == nil ? "" : ", told as a storybook")\(comic.style.rightToLeft ? ", reads right to left" : "")\n\(url.path)\n"
         if let publication { out += "Published at \(publication.url)\n" }
         if !comic.cast.isEmpty { out += "Characters\n" + comic.cast.map { "  \($0.described)\n" }.joined() }
         let strangers = comic.strangers
         if !comic.cast.isEmpty, !strangers.isEmpty {
             out += "Not in the cast, though they talk: \(strangers.joined(separator: ", ")). Add them with change_comic, characters.\n"
         }
-        for i in comic.pages.indices where which?.contains(i + 1) ?? true {
+        for i in comic.pages.indices where which?.contains(number(i)) ?? true {
             let page = comic.pages[i]
             let layout = comic.layout(page)
-            out += "\nPage \(i + 1)\n"
-            for (j, p) in layout.panels.enumerated() {
-                let b = p.bounds
-                out +=
-                    "  Panel \(j + 1): \(Int(b.width)) × \(Int(b.height)) points, from \(at(b.origin)) to \(at(CGPoint(x: b.maxX, y: b.maxY))). "
-                out +=
-                    p.panel.picture == nil
-                    ? (p.panel.backdrop == .blank ? "Empty." : "No picture, background \(p.panel.backdrop.kind.rawValue).")
-                    : "Has a picture\(p.panel.look.map { ", look \($0.rawValue)" } ?? "")."
-                out += (p.panel.note.isEmpty ? "" : " Shows: \(p.panel.note)") + "\n"
-                for e in page.elements where layout.home(of: e)?.id == p.id {
+            func list(_ all: [Element]) {
+                for e in all {
                     out += "    [\(e.id.uuidString.prefix(6).lowercased())] "
                     switch e {
                     case .balloon(let b):
@@ -127,6 +135,24 @@ extension ComicFile.Contents {
                             : "\(s.who ?? "Somebody") standing at \(at(s.center)), \(n(s.width / comic.size.width)) wide\n"
                     }
                 }
+            }
+            out += "\n\(comic.name(of: i))\(page.role == nil ? "" : ", page \(number(i))")\n"
+            for (j, p) in layout.panels.enumerated() {
+                let b = p.bounds
+                out +=
+                    "  Panel \(j + 1): \(Int(b.width)) × \(Int(b.height)) points, from \(at(b.origin)) to \(at(CGPoint(x: b.maxX, y: b.maxY))). "
+                out +=
+                    p.panel.picture == nil
+                    ? (p.panel.backdrop == .blank ? "Empty." : "No picture, background \(p.panel.backdrop.kind.rawValue).")
+                    : "Has a picture\(p.panel.look.map { ", look \($0.rawValue)" } ?? "")."
+                out += (p.panel.note.isEmpty ? "" : " Shows: \(p.panel.note)") + "\n"
+                list(page.elements.filter { layout.home(of: $0)?.id == p.id })
+            }
+            if let room = layout.words {
+                let told = page.elements.filter { layout.home(of: $0) == nil }
+                out +=
+                    "  Under the pictures, from \(at(room.origin)) to \(at(CGPoint(x: room.maxX, y: room.maxY)))\(told.isEmpty ? ": nothing yet." : "")\n"
+                list(told)
             }
         }
         if script, !comic.script.isEmpty { out += "\nScript\n\n\(comic.script)" }

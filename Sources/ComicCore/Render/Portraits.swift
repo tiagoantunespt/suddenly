@@ -6,7 +6,7 @@ import Foundation
 
 extension Comic {
     /// What stands behind somebody on a card, one after the other.
-    private static let cards: [(UInt32, UInt32)] = [
+    static let cards: [(UInt32, UInt32)] = [
         (0xFFC93C, 0xFFE589), (0x6FCBF0, 0xC9ECFA), (0xF7A3B7, 0xFDDCE3), (0x93D6A4, 0xDCF3E0), (0xC3A8EA, 0xEADFFA), (0xFFB07A, 0xFFE0C7),
         (0x62D2C6, 0xCDF3EE),
     ]
@@ -37,10 +37,10 @@ extension Comic {
             self.title == "Untitled" ? "" : self.title,
             in: CGRect(x: size.width * 0.07, y: size.height * 0.055, width: size.width * 0.86, height: size.height * 0.24))
         if !c.cast.isEmpty {
+            c.pages[0].role = .cover
             var staging = Staging(store, usual: usual, tone: tone)
             staging.stage(
-                &c, page: 0, panels: Set(c.pages[0].root.panels.map(\.id)),
-                .init(who: c.cast.map(\.name), shot: c.cast.count == 1 ? .medium : .full, setting: staging.now, air: 0.34))
+                &c, page: 0, panels: Set(c.pages[0].root.panels.map(\.id)), .init(who: c.cast.map(\.name), setting: staging.now))
             // Of some people there is only a head. The name goes under the chin, not over the mouth.
             for var s in c.pages[0].figures {
                 let low = (store.faces(of: s).map(\.box.maxY).max() ?? 0) - size.height * 0.915
@@ -91,12 +91,20 @@ extension Comic {
         return c
     }
 
-    /// A title in big letters, on as many lines as make it biggest.
-    public static func lettered(_ title: String, in r: CGRect, top: Ink = .yellow, bottom: Ink = .orange) -> [SoundEffect] {
+    /// From one line of a title to the next, for letters one point high.
+    static let leading: CGFloat = 1.36
+
+    /// A title in big letters, on as many lines as make it biggest. `like` has letters that the new ones should be like, whatever they say.
+    static func lettered(_ title: String, in r: CGRect, most: CGFloat = 74, like: SoundEffect? = nil) -> [SoundEffect] {
         let words = title.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return [] }
+        let like = like ?? SoundEffect(text: "", center: .zero, size: 100, rotation: -0.035, shape: .straight, outlineWidth: 5.5, depth: 9)
         func wide(_ s: String) -> CGFloat {
-            EffectArt(SoundEffect(text: s, center: .zero, size: 100, rotation: 0, shape: .straight)).bounds.width / 100
+            var e = like
+            e.text = s
+            e.size = 100
+            e.rotation = 0
+            return EffectArt(e).bounds.width / 100
         }
         // As evenly as the words allow.
         func broken(_ n: Int) -> [String] {
@@ -111,15 +119,19 @@ extension Comic {
             }
             return lines.filter { !$0.isEmpty }.map { $0.joined(separator: " ") }
         }
-        let leading = 1.36
         let tries = (1...min(4, words.count)).map(broken).map { lines in
-            (lines, min(r.width / max(lines.map(wide).max() ?? 1, 0.1), r.height / (CGFloat(lines.count) * leading), 74))
+            (lines, min(r.width / max(lines.map(wide).max() ?? 1, 0.1), r.height / (CGFloat(lines.count) * leading), most))
         }
         let (lines, size) = tries.max { $0.1 < $1.1 }!
         return lines.enumerated().map { i, line in
-            SoundEffect(
-                text: line, center: CGPoint(x: r.midX, y: r.minY + size * leading * (CGFloat(i) + 0.5)), size: size, rotation: -0.035,
-                shape: .straight, top: top, bottom: bottom, outlineWidth: max(2.4, size * 0.055), depth: max(2.5, size * 0.09))
+            var e = like
+            e.id = UUID()
+            e.text = line
+            e.center = CGPoint(x: r.midX, y: r.minY + size * leading * (CGFloat(i) + 0.5))
+            e.size = size
+            e.outlineWidth = max(2.4, like.outlineWidth / max(like.size, 1) * size)
+            e.depth = like.depth == 0 ? 0 : max(2.5, like.depth / max(like.size, 1) * size)
+            return e
         }
     }
 }

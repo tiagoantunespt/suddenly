@@ -17,7 +17,13 @@ enum ExportPanel {
 
     private struct Choices: View {
         @ObservedObject var o: Options
-        var pages: Int
+        var comic: Comic
+        private static let wide: CGFloat = 244
+        private var pages: Int { comic.pages.count }
+        private var note: String {
+            Paperback.obstacle(comic)
+                ?? "Two PDFs: the pages, and one wide cover with the spine. When Amazon asks, the size is \(comic.size.inches), with bleed."
+        }
         var body: some View {
             Form {
                 Picker("Format:", selection: $o.format) { ForEach(Exporter.Format.allCases, id: \.self) { Text($0.name).tag($0) } }
@@ -26,14 +32,20 @@ enum ExportPanel {
                     Text("For print (300 dpi)").tag(1)
                     Text("Very large (600 dpi)").tag(2)
                 }
-                if pages > 1 {
+                if o.format == .paperback {
+                    Text(note).font(.callout).foregroundStyle(.secondary).frame(width: Self.wide, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if pages > 1 {
                     Picker("Pages:", selection: $o.thisPageOnly) {
                         Text("All \(pages) pages").tag(false)
                         Text("This page only").tag(true)
                     }
                 }
+                // As wide as a note, so that nothing moves sideways when somebody picks another format.
+                Color.clear.frame(width: Self.wide, height: 1)
             }
-            .frame(width: 330).padding(.vertical, 14)
+            // The dialog doesn't grow with what is in it either, so there is always room for the longest note.
+            .frame(width: 330, height: 116, alignment: .top).padding(.vertical, 14)
         }
     }
 
@@ -46,10 +58,10 @@ enum ExportPanel {
         panel.nameFieldStringValue = name
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        panel.accessoryView = NSHostingView(rootView: Choices(o: o, pages: editor.comic.pages.count))
+        panel.accessoryView = NSHostingView(rootView: Choices(o: o, comic: editor.comic))
         func types() {
-            // Several PNGs go into a folder.
-            let folder = o.format == .png && !o.thisPageOnly && editor.comic.pages.count > 1
+            // Several PNGs go into a folder, and so do the two halves of a book.
+            let folder = o.format == .paperback || o.format == .png && !o.thisPageOnly && editor.comic.pages.count > 1
             panel.allowedContentTypes =
                 o.format == .pdf ? [.pdf] : o.format == .cbz ? [UTType(filenameExtension: "cbz") ?? .zip] : folder ? [.folder] : [.png]
         }
@@ -64,7 +76,7 @@ enum ExportPanel {
 
     static func export(_ editor: Editor, _ o: Options, to url: URL) {
         var comic = editor.comic
-        if o.thisPageOnly { comic.pages = [editor.page] }
+        if o.thisPageOnly, o.format != .paperback { comic.pages = [editor.page] }
         let exporter = Exporter(comic, store: editor.store)
         let format = o.format
         let scale = o.scale
@@ -74,6 +86,7 @@ enum ExportPanel {
                 switch format {
                 case .pdf: try exporter.pdf(dpi: scale * 72, progress: step).write(to: url, options: .atomic)
                 case .cbz: try exporter.cbz(scale: scale, progress: step).write(to: url, options: .atomic)
+                case .paperback: try Paperback(exporter.comic, store: exporter.store, dpi: scale * 72).write(to: url, progress: step)
                 case .png:
                     let many = exporter.comic.pages.count > 1
                     if many { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
@@ -83,7 +96,7 @@ enum ExportPanel {
                             throw Exporter.Failure.couldNotDraw
                         }
                         try data.write(
-                            to: many ? url.appendingPathComponent(String(format: "%@ %03d.png", url.lastPathComponent, i + 1)) : url,
+                            to: many ? url.appendingPathComponent("\(url.lastPathComponent) \(exporter.number(i)).png") : url,
                             options: .atomic)
                         step(Double(i + 1) / Double(exporter.comic.pages.count))
                     }

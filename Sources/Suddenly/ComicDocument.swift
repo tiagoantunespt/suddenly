@@ -340,6 +340,9 @@ final class ComicWindowController: NSWindowController, NSToolbarDelegate, NSMenu
     @objc func addPage(_ s: Any?) { editor.addPage() }
     @objc func duplicatePage(_ s: Any?) { editor.duplicatePage() }
     @objc func deletePage(_ s: Any?) { editor.deletePage() }
+    @objc func addCover(_ s: Any?) { editor.putOn(.cover) }
+    @objc func addBackCover(_ s: Any?) { editor.putOn(.back) }
+    @objc func tellStories(_ s: Any?) { editor.tellStories(editor.comic.style.storybook == nil) }
     @objc func nextPage(_ s: Any?) { editor.pageIndex = min(editor.comic.pages.count - 1, editor.pageIndex + 1) }
     @objc func previousPage(_ s: Any?) { editor.pageIndex = max(0, editor.pageIndex - 1) }
     @objc func fitLayout(_ s: Any?) { editor.fitLayoutToPictures() }
@@ -386,6 +389,11 @@ final class ComicWindowController: NSWindowController, NSToolbarDelegate, NSMenu
         case #selector(useTool(_:)):
             m.state = Tool.allCases[m.tag] == editor.tool ? .on : .off
             return true
+        case #selector(addCover(_:)): return editor.comic.front == nil
+        case #selector(addBackCover(_:)): return editor.comic.back == nil
+        case #selector(tellStories(_:)):
+            m.state = editor.comic.style.storybook == nil ? .off : .on
+            return true
         case #selector(nextPage(_:)): return editor.pageIndex < editor.comic.pages.count - 1
         case #selector(previousPage(_:)): return editor.pageIndex > 0
         case #selector(splitAcross(_:)), #selector(splitDown(_:)): return editor.selectedPanels.count == 1
@@ -393,8 +401,9 @@ final class ComicWindowController: NSWindowController, NSToolbarDelegate, NSMenu
         case #selector(duplicateItems(_:)), #selector(bringToFront(_:)), #selector(sendToBack(_:)): return !editor.selectedElements.isEmpty
         case #selector(joinBalloons(_:)): return editor.canJoin
         case #selector(separateBalloons(_:)): return editor.isJoined
-        case #selector(letterPage(_:)), #selector(letterPages(_:)), #selector(buildPages(_:)), #selector(matchPictures(_:)):
-            return !editor.comic.script.isEmpty
+        // The script has nothing to say about the covers.
+        case #selector(letterPage(_:)), #selector(matchPictures(_:)): return !editor.comic.script.isEmpty && editor.page.role == nil
+        case #selector(letterPages(_:)), #selector(buildPages(_:)): return !editor.comic.script.isEmpty
         default: return true
         }
     }
@@ -442,7 +451,7 @@ struct StatusBar: View {
                 } label: {
                     Image(systemName: "chevron.left").frame(width: 18, height: 18).contentShape(Rectangle())
                 }.disabled(editor.pageIndex == 0).accessibilityLabel("Previous page")
-                Text("Page \(editor.pageIndex + 1) of \(editor.comic.pages.count)").monospacedDigit()
+                Text(editor.pageLabel).monospacedDigit()
                 Button {
                     editor.pageIndex += 1
                 } label: {

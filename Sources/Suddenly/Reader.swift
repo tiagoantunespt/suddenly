@@ -66,7 +66,7 @@ final class ReaderView: NSView {
         stage.addSublayer(sheet)
         sheet.addSublayer(shade)
         for i in comic.pages.indices {
-            stops.append(Stop(page: i, rect: nil, words: "Page \(i + 1)"))
+            stops.append(Stop(page: i, rect: nil, words: comic.name(of: i)))
             let closeUps = comic.closeUps(of: comic.pages[i])
             if closeUps.count > 1 { stops += closeUps.map { Stop(page: i, rect: $0.rect, words: $0.words) } }
         }

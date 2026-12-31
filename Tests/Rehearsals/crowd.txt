@@ -9,6 +9,8 @@ wait 0.2
 tap -60 -30
 wait 0.5
 idle
+# Past the cover, to where they all are.
+menu Page>Next Page
 expect figures 7
 monkey 7 110
 idle

@@ -66,12 +66,12 @@ export function Fonts({ value, onChange, sample }: { value: string; onChange: (i
   )
 }
 
-/** One panel, out of its page. */
-function Bit({ page, panel }: { page: Page; panel: number }) {
-  const [x, y, w, h] = page.panels[panel].box
+/** One panel, out of its page, or all of a page that is read as a whole. */
+function Bit({ page, panel }: { page: Page; panel: number | null }) {
+  const [x, y, w, h] = panel === null ? [0, 0, 1, 1] : page.panels[panel].box
   return (
     <svg viewBox={`${x * page.w} ${y * page.h} ${w * page.w} ${h * page.h}`} preserveAspectRatio="xMidYMid slice">
-      <image href={file(page.art ?? page.image, 's')} width={page.w} height={page.h} />
+      <image href={file(panel === null ? page.image : (page.art ?? page.image), 's')} width={page.w} height={page.h} />
     </svg>
   )
 }
@@ -381,6 +381,17 @@ function Editor({ book }: { book: OwnBook }) {
                         <Bit page={pages[which]} panel={i} />
                       </button>
                     ))}
+                    {!pages[which].panels.length && (
+                      <button
+                        type="button"
+                        aria-pressed={look.layout === 'page' && book.cover.page === which}
+                        aria-label="The whole page"
+                        style={{ aspectRatio: pages[which].w / pages[which].h }}
+                        onClick={() => choose(which, null)}
+                      >
+                        <Bit page={pages[which]} panel={null} />
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <Loading />

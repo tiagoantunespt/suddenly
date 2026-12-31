@@ -44,6 +44,9 @@ public struct Staging {
     let tone: String
     private var before: (shot: Shot, who: [String], assets: Set<String>)?
     private var turns: [String: Int] = [:]
+    /// How far below its panel a photo ends that ends before the person in it does. Where the panel runs off the paper, more of it may be printed.
+    private var under: CGFloat = 4
+    private static func under(_ p: Panel) -> CGFloat { p.bleeds ? 14 : 4 }
 
     public init(_ store: AssetStore, usual: Setting = Setting(.home), tone: String = "") {
         self.store = store
@@ -61,15 +64,19 @@ public struct Staging {
         let script = Script(parsing: comic.script)
         guard comic.pages.indices.contains(i) else { return }
         let layout = comic.layout(comic.pages[i])
-        let written = script.pages.indices.contains(i) ? script.pages[i].panels : []
+        var written = comic.written(i, in: script)?.panels ?? []
+        for k in written.indices { written[k].lines = comic.inside(written[k]) }
+        // A cover doesn't change how the pages after it come out.
+        let story = comic.story
+        let at = comic.storyPage(i) ?? 0
         for (k, p) in layout.panels.enumerated() {
             var words = written.indices.contains(k) ? written[k] : Script.Panel()
             if words.description.isEmpty { words.description = p.panel.note }
             move(comic.cast.reduce(words.description) { $0.without($1.name) })
             guard only?.contains(p.id) ?? written.indices.contains(k) else { continue }
-            var dice = Dice(UInt64(i * 31 + k + 1))
-            let last = i == comic.pages.count - 1 && k == layout.panels.count - 1
-            stage(p, words, k == 0 && i == 0, last, direction, &dice, &comic, i)
+            var dice = Dice(UInt64(at * 31 + k + 1))
+            let last = i == story.last && k == layout.panels.count - 1
+            stage(p, words, k == 0 && i == story.first, last, direction, &dice, &comic, i)
         }
         // With the people in, their words can go where they belong.
         let mine = zip(layout.panels, written).filter { only?.contains($0.0.id) ?? true }
@@ -78,11 +85,23 @@ public struct Staging {
             guard let now = comic.layout(comic.pages[i]).placed(p.id) else { continue }
             if let old = spoken[p.id] {
                 comic.pages[i].elements.removeAll { old.elements.contains($0.id) }
-            } else if comic.pages[i].elements.contains(where: { !$0.isSticker && layout.panel(near: $0.center)?.id == p.id }) {
+            } else if comic.pages[i].elements.contains(where: { !$0.isSticker && layout.home(of: $0)?.id == p.id }) {
                 continue
             }
             comic.pages[i].elements += AutoLetterer(comic, store: store).letter(now, words.lines, with: comic.pages[i].figures(in: p.id))
         }
+    }
+
+    /// The part of a cover that is kept for the title.
+    static let titled = 0.34
+
+    /// Where a story starts, as far as its script says.
+    static func opening(of comic: Comic, usual: Setting) -> Setting {
+        for p in Script(parsing: comic.script).pages.flatMap(\.panels) {
+            let words = comic.cast.reduce(p.description) { $0.without($1.name) }
+            if let there = Place.named(in: words) { return Setting(there.place, night: there.night || says(words, evening)) }
+        }
+        return usual
     }
 
     /// The story moves on: another place, or another time of day. The words come without names, since a Ms Park is no park.
@@ -103,11 +122,25 @@ public struct Staging {
         let shouting = words.lines.contains { $0.kind == .balloon(.shout) && who.contains($0.speaker) }
         let people = who.compactMap { name in comic.member(name).map { ($0, Self.mood(of: name, words)) } }
         var bodies = people.compactMap { body($0.0, $0.1, words) }
-        var shot = direction.shot ?? shot(words, bodies.count, shouting, first, last, &dice)
+        // On the covers everybody leaves room for the words above them.
+        let role = comic.pages[i].role
+        var shot =
+            direction.shot
+            ?? (role == nil
+                ? shot(words, bodies.count, shouting, first, last, &dice) : role == .cover && bodies.count == 1 ? .medium : .full)
         // Whoever was photographed from the waist up can't be seen from head to toe.
         if shot == .full || shot == .wide, bodies.contains(where: \.cut.cutBelow) { shot = .medium }
 
-        let figures = bodies.isEmpty ? [] : place(&bodies, shot, r, words, comic.style, p.id, direction.air.map { CGFloat($0) }, &dice)
+        under = Self.under(p.panel)
+        // Whoever stands on the cover does so a little higher, above the name of whoever made it.
+        let step = role == .cover && shot == .full ? 0.045 : 0
+        let air = direction.air ?? (role == .cover ? Self.titled + step : role == .back ? 0.6 : nil)
+        var figures = bodies.isEmpty ? [] : place(&bodies, shot, r, words, comic.style, p.id, air.map { CGFloat($0) }, &dice)
+        for k in figures.indices {
+            figures[k].center.y -= r.height * step
+            // At the back, out of the corner where a shop's barcode goes.
+            if role == .back { figures[k].center.x -= r.width * 0.2 }
+        }
         comic.pages[i].clearFigures(in: [p.id])
         // Under the lettering, over whatever was there.
         comic.pages[i].elements.insert(contentsOf: figures.map(Element.sticker), at: 0)
@@ -206,7 +239,7 @@ public struct Staging {
         "run", "runs", "running", "jump", "jumps", "jumping", "walk", "walks", "walking", "dance", "dances", "dancing", "stand", "stands",
         "standing", "fly", "flies", "flying", "chase", "chases", "enters", "arrives", "climbs", "leaps",
     ]
-    private static let everybody: Set<String> = ["everyone", "everybody", "family", "gang", "group", "crowd"]
+    static let everybody: Set<String> = ["everyone", "everybody", "family", "gang", "group", "crowd"]
     private static let asleep: Set<String> = [
         "asleep", "sleep", "sleeps", "sleeping", "sleepy", "snores", "snoring", "yawns", "yawning", "tired", "dozes", "nap",
     ]
@@ -390,13 +423,13 @@ public struct Staging {
                 b.top = H * 0.94 - b.tall
             } else {
                 b.top = air + (n > 1 ? head * (b.build == .grown ? 0 : b.build == .child ? 0.55 : 1.1) : 0)
-                let short = H + 4 - b.top - b.tall
+                let short = H + under - b.top - b.tall
                 if short > 0 {
                     if b.cut.cutBelow {
                         // The photo ends before they do, so it has to end under the border.
-                        let k = min(max(1, 1.3 - back * 0.15), (H + 4 - b.top) / max(b.tall, 1))
+                        let k = min(max(1, 1.3 - back * 0.15), (H + under - b.top) / max(b.tall, 1))
                         b.tall *= k
-                        b.top = H + 4 - b.tall
+                        b.top = H + under - b.tall
                     } else {
                         b.top = max(b.top, H * 0.95 - b.tall)
                     }
@@ -484,7 +517,7 @@ public struct Staging {
         let h = b.size.height * k
         if abs(b.gaze) > 0.04 { b.flipped = b.gaze * (at.x < r.midX ? 1 : -1) < 0 }
         var top = min(max(at.y - (b.head(b.tall) ?? b.tall * 0.3), r.minY + r.height * 0.04), r.maxY - b.tall * 0.3)
-        if b.cut.cutBelow, top + b.tall < r.maxY + 4 { top = r.maxY + 4 - b.tall }
+        if b.cut.cutBelow, top + b.tall < r.maxY + Self.under(p.panel) { top = r.maxY + Self.under(p.panel) - b.tall }
         let mid = b.flipped ? 1 - b.box.midX : b.box.midX
         return Sticker(
             asset: b.asset, center: CGPoint(x: at.x + (0.5 - mid) * w, y: top - b.box.minY * h + h / 2), width: w, flipped: b.flipped,
@@ -630,7 +663,8 @@ extension Comic {
     public mutating func stage(usual: Staging.Setting, tone: String = "", store: AssetStore) {
         fillParts()
         var staging = Staging(store, usual: usual, tone: tone)
-        for i in Script(parsing: script).pages.indices where pages.indices.contains(i) { staging.stage(&self, page: i) }
+        let script = Script(parsing: script)
+        for i in pages.indices where written(i, in: script) != nil { staging.stage(&self, page: i) }
     }
 
     /// Puts the cast into some of the panels, on whatever pages they are. What `direction` leaves open comes from the script,
@@ -646,7 +680,7 @@ extension Comic {
         everybody.who = cast.map(\.name)
         // Every page goes by, so the story is where it should be when a panel comes up.
         for i in pages.indices {
-            let written = script.pages.indices.contains(i) ? script.pages[i].panels.count : 0
+            let written = written(i, in: script)?.panels.count ?? 0
             let silent =
                 direction.who != nil
                 ? []

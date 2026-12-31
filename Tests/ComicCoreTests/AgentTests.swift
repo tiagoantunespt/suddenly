@@ -241,6 +241,114 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(try ComicFile.read(url).comic.pages.count, 2)
     }
 
+    /// The pages of the story keep the numbers the script gives them, whatever goes around them.
+    func testCoversHaveNumbersOfTheirOwn() async throws {
+        let a = Agent()
+        let url = try await family(a)
+        func roles() throws -> [Page.Role?] { try ComicFile.read(url).comic.pages.map(\.role) }
+        try await a.use("stage_cast")
+        await fails("has no cover") { try await a.use("look_at", ["pages": [0]]) }
+        await fails("action back_cover") {
+            try await a.use("read_comic", ["pages": [-1]]); try await a.use("change_panels", ["page": -1])
+        }
+        let cover = try await a.use("change_pages", ["action": "cover"])
+        XCTAssertTrue(cover.contains("\nCover, page 0\n") && cover.contains(": Breakfast\n") && !cover.contains("Is it done?"), cover)
+        XCTAssertEqual(ComicFile.mark(on: url)?.what, "Add Cover")
+        try await a.use("change_comic", ["author": "Rosa Leal"])
+        let back = try await a.use("change_pages", ["action": "back_cover"])
+        XCTAssertTrue(back.contains("\nBack cover, page -1\n"), back)
+        XCTAssertEqual(try roles(), [.cover, nil, .back])
+
+        let all = try await a.use("read_comic")
+        XCTAssertTrue(all.hasPrefix("“Breakfast” by Rosa Leal, 1 page, a cover, a back cover, Comic book ("), all)
+        XCTAssertTrue(all.contains(": Rosa Leal\n"), "the name is on the cover")
+        let first = try await a.use("read_comic", ["pages": [1]])
+        XCTAssertTrue(first.contains("Is it done?") && !first.contains("Cover, page 0"), first)
+        let seen = try await a.content("look_at").compactMap { $0["text"] as? String }
+        XCTAssertEqual(seen, ["Cover", "Page 1", "Back cover"])
+
+        // What comes from the script lands where it did before.
+        let words = try ComicFile.read(url).comic.pages[1].elements.compactMap(\.words)
+        try await a.use("letter", ["page": 1, "from_script": true])
+        XCTAssertEqual(try ComicFile.read(url).comic.pages[1].elements.compactMap(\.words), words)
+        await fails("The script has nothing for the cover") { try await a.use("letter", ["page": 0, "from_script": true]) }
+
+        // Everything new goes between the covers.
+        let added = try await a.use("change_pages", ["action": "add", "rows": [[1, 1]]])
+        XCTAssertTrue(added.contains("\nPage 2\n"), added)
+        try await a.use("change_pages", ["action": "add", "page": -1, "rows": [[1]]])
+        XCTAssertEqual(try roles(), [.cover, nil, nil, nil, .back])
+        await fails("Covers stay where they are") { try await a.use("change_pages", ["action": "move", "page": 0, "to": 2]) }
+        try await a.use("change_pages", ["action": "move", "page": 3, "to": 1])
+        XCTAssertEqual(try ComicFile.read(url).comic.pages.map(\.root.panels.count), [1, 1, 4, 2, 1])
+        let room = room("#2255aa")
+        try await a.use("add_pictures", ["pictures": (1...4).map { _ in ["svg": room] }])
+        let now = try ComicFile.read(url).comic
+        XCTAssertEqual(now.pages.map(\.role), [.cover, nil, nil, nil, nil, .back])
+        XCTAssertEqual(
+            now.pages.map { $0.root.panels.filter { $0.picture != nil }.count }, [1, 1, 4, 2, 1, 0], "the empty panels, then a page")
+
+        // A cover can be changed like any page, and made anew.
+        try await a.use("stage_cast", ["page": 0, "panels": [1], "who": ["Mia"], "place": "beach"])
+        XCTAssertEqual(try ComicFile.read(url).comic.pages[0].figures.compactMap(\.who), ["MIA"])
+        try await a.use("change_pages", ["action": "cover"])
+        XCTAssertEqual(Set(try ComicFile.read(url).comic.pages[0].figures.compactMap(\.who)), ["DAD", "MIA", "BISCUIT"])
+        let file = try await a.use("export_comic", ["format": "png", "page": -1])
+        XCTAssertTrue(file.hasSuffix("Breakfast back cover.png"), file)
+
+        let off = try await a.use("change_pages", ["action": "remove", "page": 0])
+        XCTAssertEqual(off, "Removed the cover. There are 4 pages left.")
+        for _ in 1...3 { try await a.use("change_pages", ["action": "remove", "page": 1]) }
+        await fails("It is the only page") { try await a.use("change_pages", ["action": "remove", "page": 1]) }
+        XCTAssertEqual(try roles(), [nil, .back])
+    }
+
+    func testAStorybookFromAScript() async throws {
+        let a = Agent()
+        let script =
+            "PAGE 1\nPANEL 1: The bedroom at night. Mia is awake.\nCAPTION: Everybody in the house was sleeping.\nMIA: Not me.\nPAGE 2\nPANEL 1: The beach at night.\nCAPTION: So off she went."
+        let made = try await a.use("make_comic", ["title": "Awake", "script": script, "storybook": true, "open": false])
+        XCTAssertTrue(made.contains(", told as a storybook\n") && made.contains("  Under the pictures, from "), made)
+        let url = folder.appendingPathComponent("Comics/Awake.suddenly")
+        func told() throws -> [String?] {
+            let c = try ComicFile.read(url).comic
+            return c.pages.map { c.told(on: $0)?.text }
+        }
+        XCTAssertEqual(try told(), ["Everybody in the house was sleeping.", "So off she went."])
+
+        // More to tell on a page takes more of it.
+        let before = try XCTUnwrap(ComicFile.read(url).comic.pages[1].words)
+        try await a.use("letter", ["page": 2, "add": [["panel": 1, "kind": "plain", "text": "It was further than it looked."]]])
+        XCTAssertEqual(try told()[1], "So off she went.\nIt was further than it looked.")
+        let c = try ComicFile.read(url).comic
+        let id = String(try XCTUnwrap(c.told(on: c.pages[1])).id.uuidString.prefix(6))
+        let long = Array(repeating: "It was further than it looked.", count: 12).joined(separator: " ")
+        try await a.use("letter", ["page": 2, "change": [["id": id, "text": long]]])
+        XCTAssertGreaterThan(try XCTUnwrap(ComicFile.read(url).comic.pages[1].words), before + 0.1)
+        XCTAssertEqual(try told()[1], long)
+
+        // A page of its own, with room for words that nobody has written yet.
+        let new = try await a.use("change_pages", ["action": "add"])
+        XCTAssertTrue(new.contains(": nothing yet.\n"), new)
+        try await a.use("letter", ["page": 3, "add": [["panel": 1, "kind": "plain", "text": "The end."]]])
+        XCTAssertEqual(try told().last, "The end.")
+        try await a.use("change_comic", ["storybook_size": 30])
+        XCTAssertEqual(try ComicFile.read(url).comic.style.storybook?.size, 30)
+
+        // And a comic again, with everything that was told in boxes.
+        try await a.use("change_comic", ["storybook": false])
+        let comic = try ComicFile.read(url).comic
+        XCTAssertNil(comic.style.storybook)
+        XCTAssertEqual(comic.pages.map(\.words), [nil, nil, nil])
+        let boxes = comic.pages.map { p in
+            p.elements.compactMap { if case .balloon(let b) = $0, b.kind == .caption { b.text } else { nil } }
+        }
+        XCTAssertEqual(boxes, [["Everybody in the house was sleeping."], [long], ["The end."]])
+
+        try await a.use("make_comic", ["title": "Blank", "storybook": true, "open": false])
+        XCTAssertNotNil(try ComicFile.read(folder.appendingPathComponent("Comics/Blank.suddenly")).comic.pages[0].words)
+    }
+
     // MARK: People
 
     private let kitchen =

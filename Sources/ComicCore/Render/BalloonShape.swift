@@ -69,7 +69,7 @@ public enum BalloonShape {
             path.addLines(between: points)
             path.closeSubpath()
             return path
-        case .caption:
+        case .caption, .plain:
             return CGPath(rect: CGRect(center: c, size: size), transform: nil)
         }
     }
@@ -80,7 +80,7 @@ public enum BalloonShape {
     ) {
         let tip = tail.tip
         let length = c.distance(to: tip)
-        guard length > 1, kind != .caption || tail.width > 0 else { return (nil, []) }
+        guard length > 1, kind != .plain, kind != .caption || tail.width > 0 else { return (nil, []) }
         let angle = atan2(tip.y - c.y, tip.x - c.x)
         let rim = edge(angleParameter(angle, size), size.width / 2, size.height / 2, c)
         let reach = c.distance(to: rim)

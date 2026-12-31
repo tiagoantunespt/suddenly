@@ -74,9 +74,10 @@ extension AssetStore {
 }
 
 extension PageLayout {
-    /// The panel something belongs to: the one somebody stands in, or the one under it.
+    /// The panel something belongs to: the one somebody stands in, or the one under it. None, for the words below them.
     public func home(of e: Element) -> PlacedPanel? {
         if case .sticker(let s) = e, let p = s.within.flatMap(placed) { return p }
+        if let words, words.contains(e.center) { return nil }
         return panel(near: e.center)
     }
 }
@@ -111,10 +112,11 @@ extension Page {
         }
     }
 
-    /// The same page with new identities.
+    /// The same page with new identities. A copy of a cover is a page like any other, since there is only one of each.
     public func copied() -> Page {
         var copy = self
         copy.id = UUID()
+        copy.role = nil
         copy.root = root.copied()
         copy.rehouse(Dictionary(uniqueKeysWithValues: zip(root.panels.map(\.id), copy.root.panels.map(\.id))))
         // Joined balloons have to point at their copies.

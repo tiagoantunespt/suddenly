@@ -61,6 +61,8 @@ public enum Element: Codable, Equatable, Identifiable, Sendable {
 public struct Balloon: Codable, Equatable, Identifiable, Sendable {
     public enum Kind: String, Codable, CaseIterable, Sendable {
         case speech, thought, shout, whisper, electric, caption
+        /// Words with nothing around them, the way a storybook has them.
+        case plain
 
         public var name: String {
             switch self {
@@ -70,8 +72,11 @@ public struct Balloon: Codable, Equatable, Identifiable, Sendable {
             case .whisper: "Whisper"
             case .electric: "Radio"
             case .caption: "Caption"
+            case .plain: "Plain"
             }
         }
+        /// Whether somebody says it, so there is a tail to point at them.
+        public var isSaid: Bool { self != .caption && self != .plain }
     }
 
     public var id: UUID

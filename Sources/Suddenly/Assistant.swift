@@ -69,12 +69,15 @@ extension Editor {
                 c.recast(cast)
                 c.fillParts()
                 if !script.title.isEmpty, c.title == "Untitled" || c.title.isEmpty { c.title = script.title }
-                if c.pages.allSatisfy(\.isEmpty) { c.pages = script.pages.map { PageBuilder.page(for: $0, comic: c) } }
-                for i in c.pages.indices where script.pages.indices.contains(i) {
-                    c.pages[i] = AutoLetterer(c, store: store).letter(c.pages[i], with: script.pages[i])
+                if c.story.allSatisfy({ c.pages[$0].isEmpty }) {
+                    c.pages = script.pages.map { PageBuilder.page(for: $0, comic: c) } + c.pages.filter { $0.role != nil }
+                    c.bind()
+                }
+                for i in c.pages.indices {
+                    if let words = c.written(i, in: script) { c.pages[i] = AutoLetterer(c, store: store).letter(c.pages[i], with: words) }
                 }
             }
-            pageIndex = 0
+            pageIndex = comic.story.first ?? 0
             say("“\(script.title.isEmpty ? "Your comic" : script.title)” is written. Change anything you like in the Script tab.")
         }
     }
@@ -145,12 +148,13 @@ extension Editor {
         }
         let script = Script(parsing: comic.script)
         let bare = Set(plan.map(\.page)).filter { i in
-            script.pages.indices.contains(i) && comic.pages.indices.contains(i)
-                && comic.pages[i].elements.allSatisfy { if case .sticker = $0 { true } else { false } }
+            comic.written(i, in: script) != nil && comic.pages[i].elements.allSatisfy { if case .sticker = $0 { true } else { false } }
         }
         if reletter, script.lineCount > 0, !bare.isEmpty {
             change(step, merge: merge) { c in
-                for i in bare { c.pages[i] = AutoLetterer(c, store: store).letter(c.pages[i], with: script.pages[i]) }
+                for i in bare {
+                    if let words = c.written(i, in: script) { c.pages[i] = AutoLetterer(c, store: store).letter(c.pages[i], with: words) }
+                }
             }
         }
         // A comic is read from the start. After a look at the last picture, that is.
@@ -189,12 +193,12 @@ extension Editor {
         }
         let script = Script(parsing: comic.script)
         let placed = page.root.panels.compactMap(\.picture)
-        guard script.pages.indices.contains(pageIndex), placed.count > 1 else {
+        guard let written = comic.written(pageIndex, in: script), placed.count > 1 else {
             say("This page needs a script and at least two pictures.")
             return
         }
         let i = pageIndex
-        let wanted = script.pages[i].panels.map { p in
+        let wanted = written.panels.map { p in
             p.description
                 + (p.lines.isEmpty
                     ? "" : " " + p.lines.map { $0.speaker.isEmpty ? $0.text : "\($0.speaker) says: \($0.text)" }.joined(separator: " "))
@@ -208,7 +212,7 @@ extension Editor {
                         $0.picture = match[k].map { SmartLayout.framed(placed[$0].asset, in: p, store: store) } ?? $0.picture
                     }
                 }
-                c.pages[i] = AutoLetterer(c, store: store).letter(c.pages[i], with: script.pages[i])
+                c.pages[i] = AutoLetterer(c, store: store).letter(c.pages[i], with: written)
             }
         }
     }
@@ -262,6 +266,11 @@ struct AssistantView: View {
             initialValue: !editor.selectedPanels.isEmpty || (!script.pages.isEmpty && !editor.drawPlan(.allEmpty).isEmpty) ? .draw : .write)
         _scope = State(initialValue: !editor.drawPlan(.selected).isEmpty ? .selected : .pageEmpty)
         _idea = State(initialValue: "")
+        // A storybook has one picture to a page, and more of those.
+        if editor.comic.style.storybook != nil {
+            _pages = State(initialValue: 8)
+            _panels = State(initialValue: 1)
+        }
     }
 
     var body: some View {
@@ -303,8 +312,9 @@ struct AssistantView: View {
         if mode == .write {
             editor.write(
                 .init(
-                    idea: idea, pages: pages, panels: panels, tone: tone, draft: rework ? editor.comic.script : nil, cast: editor.comic.cast
-                ))
+                    idea: idea, pages: pages, panels: panels, tone: tone, draft: rework ? editor.comic.script : nil,
+                    cast: editor.comic.cast,
+                    storybook: editor.comic.style.storybook != nil))
         } else {
             editor.draw(scope, style: style, reletter: reletter)
         }
@@ -323,7 +333,11 @@ struct AssistantView: View {
             Form {
                 Picker("Tone", selection: $tone) { ForEach(Writer.tones, id: \.self) { Text($0) } }.fixedSize()
                 Stepper("Pages: \(pages)", value: $pages, in: 1...12)
-                Stepper("Panels on each: about \(panels)", value: $panels, in: 2...9)
+                if panels == 1 {
+                    Stepper("Panels on each: 1", value: $panels, in: 1...9)
+                } else {
+                    Stepper("Panels on each: about \(panels)", value: $panels, in: (editor.comic.style.storybook == nil ? 2 : 1)...9)
+                }
                 MakerMenu()
                 if !editor.comic.script.isEmpty { Toggle("Rework the script I have", isOn: $rework) }
             }

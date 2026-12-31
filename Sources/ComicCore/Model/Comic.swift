@@ -5,7 +5,10 @@ import Foundation
 public struct Comic: Codable, Equatable, Sendable {
     /// Only means something in a file: what an app has to know to read it. Worked out anew whenever it is saved.
     var formatVersion = 1
-    public var title: String
+    /// What it is called. A cover that says so goes along with it, whoever changes it and wherever.
+    public var title: String { didSet { if title != oldValue { retitle(from: oldValue) } } }
+    /// Whose it is, the way it should say on the cover.
+    public var author: String? { didSet { if author != oldValue { sign(from: oldValue) } } }
     public var size: PageSize
     public var style: ComicStyle
     public var pages: [Page]
@@ -39,9 +42,11 @@ public struct Comic: Codable, Equatable, Sendable {
 
     public var bounds: CGRect { CGRect(x: 0, y: 0, width: size.width, height: size.height) }
 
-    static let newestFormat = 2
+    static let newestFormat = 3
     /// The oldest format that can hold everything in this comic. An app that is too old for it asks for an update, instead of dropping what it doesn't know.
     var neededFormat: Int {
+        let plain = pages.flatMap(\.elements).contains { if case .balloon(let b) = $0 { b.kind == .plain } else { false } }
+        if plain || style.storybook != nil || author != nil || pages.contains(where: { $0.role != nil || $0.words != nil }) { return 3 }
         let looks =
             [style.look]
             + pages.flatMap { p in
@@ -101,22 +106,35 @@ public struct ComicStyle: Codable, Equatable, Sendable {
     public var paper: Ink = .paper
     public var look: Look = .ink
     public var rightToLeft = false
+    /// Told like a storybook, with the words under the pictures. nil for a comic, where they are in boxes inside them.
+    public var storybook: Storybook?
 
     public init() {}
 }
 
 public struct Page: Codable, Equatable, Identifiable, Sendable {
+    public enum Role: String, Codable, Sendable { case cover, back }
+
     public var id: UUID
     public var root: PanelNode
     /// Balloons, captions, sound effects and stickers, back to front.
     public var elements: [Element]
     public var paper: Ink?
+    /// Which cover it is. nil for the pages of the story, which are the only ones the script knows.
+    public var role: Role?
+    /// In a storybook, how much of the page's height below the pictures is kept for words.
+    public var words: Double?
 
-    public init(id: UUID = UUID(), root: PanelNode = .panel(Panel()), elements: [Element] = [], paper: Ink? = nil) {
+    public init(
+        id: UUID = UUID(), root: PanelNode = .panel(Panel()), elements: [Element] = [], paper: Ink? = nil, role: Role? = nil,
+        words: Double? = nil
+    ) {
         self.id = id
         self.root = root
         self.elements = elements
         self.paper = paper
+        self.role = role
+        self.words = words
     }
 
     /// Everybody who stands in a panel of this page, back to front. The rest of the cut-outs are stuck on top of it.

@@ -37,7 +37,12 @@ idle
 expect windows 1
 expect documents 1
 expect title The Pancake Incident
-expect pages 2
+# Two pages between two covers, with everybody on the front one.
+expect pages 4
+expect place Cover
+expect standing DAD+MIA+BISCUIT
+menu Page>Next Page
+expect place Page 1 of 2
 expect figures 7
 expect faces 2
 expect standing DAD+MIA DAD DAD+MIA MIA BISCUIT

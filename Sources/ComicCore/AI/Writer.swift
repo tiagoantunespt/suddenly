@@ -15,9 +15,11 @@ public struct Writer: Sendable {
         public var guidance: String
         /// The pictures will be people cut out of their photos in front of simple places, so it has to be a story that can be told that way.
         public var staged: Bool
+        /// The words go under the pictures.
+        public var storybook: Bool
         public init(
             idea: String, pages: Int = 2, panels: Int = 5, tone: String = "Funny", draft: String? = nil, cast: [CastMember] = [],
-            guidance: String = "", staged: Bool = false
+            guidance: String = "", staged: Bool = false, storybook: Bool = false
         ) {
             self.idea = idea
             self.pages = pages
@@ -27,12 +29,18 @@ public struct Writer: Sendable {
             self.cast = cast
             self.guidance = guidance
             self.staged = staged
+            self.storybook = storybook
         }
+
+        /// How a storybook differs from a comic, for whoever writes it.
+        public static let toldBelow =
+            "It is a storybook to read aloud, not a comic. Every page has one picture, and the captions are set under it, where they tell the story. So give every page one to three sentences of caption that go on from the page before. They may say what the picture shows. A balloon is for the odd line that is better said than told."
 
         /// What the story has to go by, for a model or an agent.
         public var facts: String {
             var out: [String] = []
             if !guidance.isEmpty { out.append("What kind of story it is: \(guidance)") }
+            if storybook { out.append(Self.toldBelow) }
             if !cast.isEmpty {
                 out.append(
                     "Who is in it. Use exactly these names, and give everybody something to do:\n"
@@ -99,7 +107,7 @@ public struct Writer: Sendable {
 
     public func write(_ b: Brief) async throws -> (script: Script, cast: [CastMember]) {
         var ask =
-            "Write a comic of \(b.pages) page\(b.pages == 1 ? "" : "s"), with about \(b.panels) panels on each page. Tone: \(b.tone.lowercased()).\n\n"
+            "Write a \(b.storybook ? "storybook" : "comic") of \(b.pages) page\(b.pages == 1 ? "" : "s"), with \(b.panels == 1 ? "one panel" : "about \(b.panels) panels") on each page. Tone: \(b.tone.lowercased()).\n\n"
         if !b.facts.isEmpty { ask += b.facts + "\n\n" }
         ask +=
             b.draft.map {

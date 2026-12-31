@@ -58,7 +58,7 @@ final class LetteringTests: XCTestCase {
     }
 
     func testTailsReachTheirTips() {
-        for kind in Balloon.Kind.allCases where kind != .caption {
+        for kind in Balloon.Kind.allCases where kind.isSaid {
             for angle in stride(from: 0.0, to: 6.2, by: 0.5) {
                 let tip = CGPoint(x: 200 + cos(angle) * 150, y: 200 + sin(angle) * 150)
                 let art = BalloonArt(

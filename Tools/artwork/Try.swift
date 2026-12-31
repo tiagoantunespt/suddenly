@@ -5,11 +5,13 @@ import Foundation
 /// For looking at what the app makes of somebody's photos.
 /// artwork try people <file.png> <photo>…            everybody cut out
 /// artwork try stage <file.png> <script> <style> <place> NAME/role=<photo or actor>[,<photo>]…   whole pages
+/// artwork try books <file.png> [template]…            every kind of story with its covers, as a comic and as a storybook
 enum Try {
     static func run(_ a: [String]) throws {
         if a.count > 5, a[0] == "stage" { return try stage(a) }
         if a.count > 1, a[0] == "cards" { return try cards(a[1]) }
         if a.count > 1, a[0] == "stories" { return try stories(a[1], Array(a.dropFirst(2))) }
+        if a.count > 1, a[0] == "books" { return try books(a[1], Array(a.dropFirst(2))) }
         if a.count > 1, a[0] == "scripts" {
             for t in StoryTemplate.all {
                 for n in max(1, t.fewest)...4 {
@@ -66,6 +68,32 @@ enum Try {
         }
         let tall = CGFloat(rows.flatMap { $0 }.map(\.height).max() ?? 100) + 24
         try Exporter.png(sheet(rows, tall))!.write(to: URL(fileURLWithPath: out))
+    }
+
+    /// Every template between its covers, as a comic and as a storybook.
+    static func books(_ out: String, _ only: [String]) throws {
+        var rows: [[CGImage]] = []
+        for t in StoryTemplate.all where only.isEmpty || only.contains(t.id) {
+            for isBook in [false, true] {
+                let store = AssetStore()
+                var comic = Comic(size: t.size)
+                comic.style.look = t.style.look
+                if isBook { comic.style.tellStories(on: t.size) }
+                comic.cast = t.cast
+                comic.pages = []
+                let script = t.script(comic.cast.map(\.name))
+                comic.follow(isBook ? script.pageByPage : script, store: store)
+                comic.stage(usual: t.usual, store: store)
+                comic.author = "Rosa Leal"
+                let start = Date()
+                comic.putOn(.cover, usual: t.usual, tone: t.tone, store: store)
+                comic.putOn(.back, usual: t.usual, tone: t.tone, store: store)
+                print(t.name, isBook ? "storybook" : "comic", "covers in", String(format: "%.2f s", Date().timeIntervalSince(start)))
+                rows.append(comic.pages.compactMap { Exporter(comic, store: store).bitmap($0, scale: 1) })
+            }
+        }
+        let tall = CGFloat(rows.flatMap { $0 }.map(\.height).max() ?? 100) + 24
+        try Exporter.png(sheet(rows, tall, tight: true))!.write(to: URL(fileURLWithPath: out))
     }
 
     /// What the guide shows for every template: the poster, the cover, and everybody's portrait, the first one in every style.

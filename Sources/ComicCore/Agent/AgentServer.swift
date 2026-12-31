@@ -257,6 +257,11 @@ struct Field {
 
     static func text(_ name: String, _ about: String = "") -> Field { make(name, about, ["type": "string"]) }
     static func whole(_ name: String, _ about: String = "") -> Field { make(name, about, ["type": "integer", "minimum": 1]) }
+    /// Counted from 1 through the story. The cover is 0 and the back cover -1.
+    static func page(_ name: String = "page", _ about: String = "") -> Field { make(name, about, ["type": "integer", "minimum": -1]) }
+    static func pages(_ name: String, _ about: String) -> Field {
+        make(name, about, ["type": "array", "items": ["type": "integer", "minimum": -1] as [String: Any]])
+    }
     static func number(_ name: String, _ about: String = "", _ range: ClosedRange<Double>? = nil) -> Field {
         make(
             name, about,

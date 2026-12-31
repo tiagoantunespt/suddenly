@@ -233,7 +233,9 @@ private struct GuideWindow: View {
 
     private var label: String {
         guard guide.step == .pictures else { return "Next" }
-        guard guide.best == .agent, let a = guide.agent else { return guide.isMaking ? "Making It" : "Make the Comic" }
+        guard guide.best == .agent, let a = guide.agent else {
+            return guide.isMaking ? "Making It" : guide.isStorybook ? "Make the Storybook" : "Make the Comic"
+        }
         return guide.opens(a) ? "Open \(a.name)" : "Copy the Request"
     }
 

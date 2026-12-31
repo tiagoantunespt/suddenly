@@ -6,12 +6,16 @@ struct Order {
     /// What to write first. nil when there is a script already.
     var brief: Writer.Brief?
     var style = Illustrator.Style.clear, way = Guide.Way.drawn
+    /// Somebody’s own pictures, in the order of the story.
+    var pictures: [PictureSource] = []
     var usual = Staging.Setting(.home), tone = ""
+    /// Whether it gets a cover and a back once there is something to make them from.
+    var covers = false
 
     /// The same for somebody’s agent, who goes on with a comic that is open in Suddenly.
-    static func request(for file: URL, to a: KnownAgent, _ b: Writer.Brief, style: Illustrator.Style, writing: Bool, hasPhotos: Bool)
-        -> String
-    {
+    static func request(
+        for file: URL, to a: KnownAgent, _ b: Writer.Brief, style: Illustrator.Style, writing: Bool, hasPhotos: Bool, covers: Bool
+    ) -> String {
         let known = "Look at them first (look_at, with cast), and keep them recognizable."
         var out =
             writing
@@ -21,8 +25,9 @@ struct Order {
         if writing {
             out += "If you have to know more about the story to make it good, ask me first, all at once.\n\n"
             out += "What happens in it: \(b.idea)\n\n" + (b.guidance.isEmpty ? "" : "What kind of story it is: \(b.guidance)\n\n")
+            if b.storybook { out += Writer.Brief.toldBelow + "\n\n" }
             out +=
-                "Write the script first, \(b.pages) page\(b.pages == 1 ? "" : "s") with about \(b.panels) panels on each. Tone: \(b.tone.lowercased()). Give everybody in the cast something to do.\n\n"
+                "Write the script first, \(b.pages) page\(b.pages == 1 ? "" : "s") with \(b.panels == 1 ? "one panel" : "about \(b.panels) panels") on each. Tone: \(b.tone.lowercased()). Give everybody in the cast something to do.\n\n"
         }
         if writing && hasPhotos {
             out +=
@@ -32,17 +37,19 @@ struct Order {
                 "Draw every panel yourself as vector art, in this style: \(style.name.lowercased())."
                 + (hasPhotos ? " Some of the cast have photos. \(known)" : "")
         }
+        if covers { out += " When the pages are done, put a cover and a back cover on it with change_pages." }
         return out + " Look at the finished pages and fix what isn’t right."
     }
 }
 
 extension Editor {
-    /// Writes a comic if that is still to be done, then fills its panels. It all undoes in one step.
+    /// Writes a comic if that is still to be done, then fills its panels and puts the covers on. It all undoes in one step.
     func make(_ order: Order) {
-        guard order.brief != nil || order.way == .drawn else { return }
+        guard order.brief != nil || order.way == .drawn || !order.pictures.isEmpty else { return }
         let step = "Make Comic"
         let merge = "drag-make-\(UUID().uuidString)"
-        run(order.brief == nil ? "Drawing" : "Writing") { [self] report in
+        run(order.brief != nil ? "Writing" : order.way == .drawn ? "Drawing" : Self.reading(order.pictures)) { [self] report in
+            var told: String?
             if let brief = order.brief {
                 let (script, cast) = try await Writer(AI.shared.router).write(brief)
                 try Task.checkCancellation()
@@ -57,10 +64,25 @@ extension Editor {
                         merge: merge)
                 }
             }
-            guard order.way == .drawn else { return }
-            let plan = drawPlan(.allEmpty)
-            guard !plan.isEmpty else { return }
-            say(try await draw(plan, style: order.style, reletter: true, step: step, merge: merge, report: report))
+            if order.way == .own, !order.pictures.isEmpty {
+                doing(Self.reading(order.pictures))
+                place(await read(order.pictures, report), step, merge: merge)
+                try Task.checkCancellation()
+            }
+            if order.way == .drawn, case let plan = drawPlan(.allEmpty), !plan.isEmpty {
+                told = try await draw(plan, style: order.style, reletter: true, step: step, merge: merge, report: report)
+                try Task.checkCancellation()
+            }
+            // With nothing in the panels yet, there is nothing to make a cover from either.
+            if order.covers, comic.story.contains(where: { i in comic.pages[i].root.panels.contains { !comic.pages[i].isEmpty($0) } }) {
+                doing("Making the cover")
+                report(nil)
+                let store = store
+                try await workOut(step, merge: merge) { c in
+                    for role in [Page.Role.cover, .back] { c.putOn(role, usual: order.usual, tone: order.tone, store: store) }
+                }
+            }
+            if let told { say(told) }
         }
     }
 
@@ -89,7 +111,9 @@ extension Editor {
     /// The cast goes into the panels that are selected, or into all that are empty.
     func stageCast() {
         let chosen = Set(selectedPanels.map(\.id))
-        let to = chosen.isEmpty ? Set(comic.pages.flatMap { p in p.root.panels.filter(p.isEmpty).map(\.id) }) : chosen
+        // The script doesn’t say who is on the covers, so those only get somebody when they are selected.
+        let empty = comic.story.map { comic.pages[$0] }.flatMap { p in p.root.panels.filter(p.isEmpty).map(\.id) }
+        let to = chosen.isEmpty ? Set(empty) : chosen
         guard !to.isEmpty else {
             say("Every panel has a picture already. Select the ones the cast should be in.")
             return

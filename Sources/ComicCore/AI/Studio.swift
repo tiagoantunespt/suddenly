@@ -107,10 +107,11 @@ extension Comic {
     public func jobs(where wanted: ((Int, PageLayout.PlacedPanel) -> Bool)? = nil) -> [Studio.Job] {
         let script = Script(parsing: script)
         return pages.indices.flatMap { i in
-            layout(pages[i]).panels.enumerated().compactMap { j, p -> Studio.Job? in
-                guard wanted?(i, p) ?? pages[i].isEmpty(p.panel) else { return nil }
-                let written =
-                    script.pages.indices.contains(i) && script.pages[i].panels.indices.contains(j) ? script.pages[i].panels[j] : nil
+            let page = written(i, in: script)
+            return layout(pages[i]).panels.enumerated().compactMap { j, p -> Studio.Job? in
+                // Covers are only drawn for somebody who asks for it.
+                guard wanted?(i, p) ?? (pages[i].role == nil && pages[i].isEmpty(p.panel)) else { return nil }
+                let written = page.flatMap { $0.panels.indices.contains(j) ? $0.panels[j] : nil }
                 let scene = p.panel.note.isEmpty ? written?.description ?? "" : p.panel.note
                 guard !scene.isEmpty else { return nil }
                 var names: [String] = []
@@ -140,13 +141,17 @@ extension Comic {
     public mutating func follow(_ script: Script, store: AssetStore) {
         self.script = script.text
         if !script.title.isEmpty, title.isEmpty || title == "Untitled" { title = script.title }
-        var old = pages[...]
+        let covers = pages.filter { $0.role != nil }
+        var old = pages.filter { $0.role == nil }[...]
         pages = script.pages.map { s in
             var new = PageBuilder.page(for: s, comic: self)
             guard let page = old.popFirst() else { return new }
             new.id = page.id
             new.paper = page.paper
-            new.elements = page.elements.filter { if case .sticker = $0 { true } else { false } }
+            // The words under the pictures are told anew further down, but how they are set and the room they have was somebody's choice.
+            let told = told(on: page)
+            new.words = page.words
+            new.elements = page.elements.filter { if case .sticker = $0 { true } else { $0.id == told?.id } }
             if page.root.panels.count == new.root.panels.count {
                 new.root = page.root
                 for (p, says) in zip(layout(new).panels, s.panels) { new.root.updatePanel(p.id) { $0.note = says.description } }
@@ -177,18 +182,20 @@ extension Comic {
         pages += old.filter { !$0.isEmpty }
         if pages.isEmpty { pages = [Page()] }
         for i in script.pages.indices { pages[i] = AutoLetterer(self, store: store).letter(pages[i], with: script.pages[i]) }
+        if !covers.isEmpty {
+            pages += covers
+            bind()
+        }
     }
 
     /// Panels whose lettering says what the script says, so it can be placed anew. Where it doesn't, somebody changed it, and it stays.
     public func scripted(_ i: Int) -> [UUID: (elements: Set<UUID>, lines: [Script.Line])] {
-        let script = Script(parsing: script)
-        guard pages.indices.contains(i), script.pages.indices.contains(i) else { return [:] }
+        guard let written = written(i, in: Script(parsing: script)) else { return [:] }
         let layout = layout(pages[i])
-        return zip(layout.panels, script.pages[i].panels).reduce(into: [:]) { out, pair in
-            let mine = pages[i].elements.filter { !$0.isSticker && layout.panel(near: $0.center)?.id == pair.0.id }
-            if mine.compactMap(\.words).sorted() == pair.1.lines.map(\.text).sorted() {
-                out[pair.0.id] = (Set(mine.map(\.id)), pair.1.lines)
-            }
+        return zip(layout.panels, written.panels).reduce(into: [:]) { out, pair in
+            let mine = pages[i].elements.filter { !$0.isSticker && layout.home(of: $0)?.id == pair.0.id }
+            let lines = inside(pair.1)
+            if mine.compactMap(\.words).sorted() == lines.map(\.text).sorted() { out[pair.0.id] = (Set(mine.map(\.id)), lines) }
         }
     }
 
@@ -204,9 +211,11 @@ extension Comic {
 
     /// Changes something that moves panels about and takes along what sits on them: balloons keep their place, tails stay on the mouths they point at.
     public mutating func reshape(store: AssetStore, _ body: (inout Comic) -> Void) {
+        let old = self
         let before = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, layout($0)) })
         body(&self)
         for i in pages.indices { if let was = before[pages[i].id] { was.carry(&pages[i].elements, to: layout(pages[i]), store: store) } }
+        settle(since: old, store: store)
     }
 }
 
@@ -224,6 +233,15 @@ extension PageLayout {
         }
         for i in elements.indices {
             if case .sticker(let s) = elements[i], s.within.flatMap(placed) != nil { continue }
+            if let a = words, a.contains(elements[i].center) {
+                guard let b = new.words, a != b else { continue }
+                elements[i].center = moved(elements[i].center, a, b)
+                if case .balloon(var told) = elements[i], let w = told.width {
+                    told.width = w * b.width / max(a.width, 1)
+                    elements[i] = .balloon(told)
+                }
+                continue
+            }
             guard let was = panel(near: elements[i].center), let now = new.placed(was.id) else { continue }
             if was.bounds != now.bounds { elements[i].center = moved(elements[i].center, was.bounds, now.bounds) }
             guard case .balloon(var b) = elements[i], !b.tails.isEmpty else { continue }

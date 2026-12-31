@@ -107,6 +107,7 @@ final class AITests: XCTestCase {
         for part in ["Keep it short.", "- DAD: the dad; a beard (a real person", "\n- MIA\n", "kitchen", "rooftops"] {
             XCTAssertTrue(facts.contains(part), "\(part) is missing from:\n\(facts)")
         }
+        XCTAssertEqual(Writer.Brief(idea: "x", storybook: true).facts, Writer.Brief.toldBelow)
         XCTAssertEqual(Writer.Brief(idea: "x").facts, "")
         // A writer who makes up what somebody with a photo looks like isn’t believed, and nobody gets lost.
         let given = [

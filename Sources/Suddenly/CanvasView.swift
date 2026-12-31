@@ -127,6 +127,9 @@ final class CanvasView: NSView {
         ctx.restoreGState()
 
         for p in layout.panels where p.panel.picture == nil && p.panel.backdrop.kind == .blank { drawInvitation(p, page, ctx) }
+        if let room = layout.words, editor.comic.told(on: page) == nil {
+            Pencil.write("Double-click to write here.", in: room.insetBy(dx: 8, dy: 0), low: false)
+        }
         drawSelection(page, layout, ctx)
         drawTools(layout, ctx)
         drawCaret(ctx)
@@ -502,6 +505,7 @@ final class CanvasView: NSView {
             if event.clickCount == 2, q.panel.picture == nil { choosePicture(for: q.id) }
         } else {
             editor.selection = .none
+            if event.clickCount == 2, let room = layout.words, room.contains(p) { write(in: room) }
         }
     }
 
@@ -733,6 +737,11 @@ final class CanvasView: NSView {
     }
 
     // MARK: Typing
+
+    /// Goes on with the words under the pictures, or starts them.
+    private func write(in room: CGRect) {
+        if let b = editor.comic.told(on: editor.page) { startTyping(.balloon(b)) } else { editor.addBalloon(.plain, at: room.center) }
+    }
 
     func startTyping(_ e: Element) {
         if case .sticker = e { return }
@@ -1054,12 +1063,20 @@ final class CanvasView: NSView {
                 add("Edit Words") { [self] in startTyping(e) }
                 let kinds = NSMenu()
                 for k in Balloon.Kind.allCases {
-                    add(k.name, kinds, on: b.kind == k) { [editor] in editor.editBalloon("Change Balloon") { $0.kind = k } }
+                    add(k.name, kinds, on: b.kind == k) { [editor] in
+                        editor.editBalloon("Change Balloon") {
+                            $0.kind = k
+                            if !k.isSaid {
+                                $0.tails = []
+                                $0.joinedTo = nil
+                            }
+                        }
+                    }
                 }
                 let item = NSMenuItem(title: "Kind", action: nil, keyEquivalent: "")
                 item.submenu = kinds
                 menu.addItem(item)
-                if b.kind != .caption {
+                if b.kind.isSaid {
                     add("Add Tail") { [editor] in
                         editor.editBalloon("Add Tail") { $0.tails.append(Tail(tip: CGPoint(x: b.center.x - 30, y: b.center.y + 60))) }
                     }
@@ -1115,14 +1132,20 @@ final class CanvasView: NSView {
             add("Split Left and Right") { [editor] in editor.splitSelected(.down) }
             add("Remove Panel", enabled: editor.page.root.panels.count > 1) { [editor] in editor.removeSelectedPanels() }
         } else {
+            if let room = editor.layout.words, room.contains(p) {
+                add("Write Here") { [self] in write(in: room) }
+                menu.addItem(.separator())
+            }
             add("Add Page") { [editor] in editor.addPage() }
+            if editor.comic.front == nil { add("Add Cover") { [editor] in editor.putOn(.cover) } }
+            if editor.comic.back == nil { add("Add Back Cover") { [editor] in editor.putOn(.back) } }
         }
         return menu
     }
 
     // MARK: Accessibility
 
-    override func accessibilityLabel() -> String? { "Page \(editor.pageIndex + 1) of \(editor.comic.pages.count)" }
+    override func accessibilityLabel() -> String? { editor.pageLabel }
     override func accessibilityChildren() -> [Any]? {
         guard let window else { return [] }
         func item(_ r: CGRect, _ label: String, _ selected: Bool, _ role: NSAccessibility.Role) -> NSAccessibilityElement {

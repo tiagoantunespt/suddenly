@@ -15,13 +15,36 @@ struct Plan: Equatable {
     var tone = StoryTemplate.idea.tone, style = StoryTemplate.idea.style, pages = StoryTemplate.idea.pages
     /// What somebody chose themselves. Another kind of story leaves that alone.
     var chosen: Set<Choice> = []
+    /// Whether it gets a cover and a back. Unless somebody says so, only a story of more than one page does.
+    var covers: Bool?
     /// The script as the template has it. As long as it is still that one, it goes along with names and answers.
     var filled = ""
 
     mutating func fill(_ c: inout Comic) {
-        filled = template.script(template.parts(for: c.cast), answers).text
+        let script = template.script(template.parts(for: c.cast), answers)
+        filled = (c.style.storybook == nil ? script : script.pageByPage).text
         c.script = filled
     }
+
+    /// A storybook has a page for every picture, so it takes more of them.
+    private func length(_ c: Comic) -> Int { c.style.storybook == nil ? template.pages : max(8, template.pages) }
+
+    /// Tells it like a storybook, with the words under the pictures, or like a comic. A script that is somebody’s own is only divided differently.
+    mutating func tellStories(_ on: Bool, _ c: inout Comic) {
+        if on {
+            c.style.tellStories(on: c.size)
+        } else {
+            c.style.storybook = nil
+            c.style.letteringSize = ComicStyle().letteringSize
+        }
+        pages = chosen.contains(.pages) ? min(pages, Self.most(c)) : length(c)
+        guard c.script != filled else { return fill(&c) }
+        let script = Script(parsing: c.script)
+        let new = on ? script.pageByPage : script.gathered(c.size == .strip ? 3 : 5)
+        if new != script { c.script = new.text }
+    }
+    /// How many pages it can have.
+    static func most(_ c: Comic) -> Int { c.style.storybook == nil ? 12 : 24 }
 
     /// Turns to another kind of story. Whoever has a photo, a name or a description from somebody comes along and takes over a part in it.
     mutating func use(_ t: StoryTemplate, _ c: inout Comic) {
@@ -33,13 +56,19 @@ struct Plan: Equatable {
         answers = answers.filter { a in t.blanks.contains { $0.id == a.key } }
         if !chosen.contains(.tone) { tone = t.tone }
         if !chosen.contains(.style) { style = t.style }
-        if !chosen.contains(.size) { c.size = t.size }
-        if !chosen.contains(.pages) { pages = t.pages }
+        if !chosen.contains(.size) { resize(t.size, &c) }
+        if !chosen.contains(.pages) { pages = length(c) }
         c.cast = t.cast
         c.sheet = nil
         c.style.look = style.look
         for m in kept { c.invite(m, for: t.cast.map(\.name)) }
         fill(&c)
+    }
+
+    /// Goes to another kind of page. The words of a storybook are as large there as they were.
+    func resize(_ s: PageSize, _ c: inout Comic) {
+        c.size = s
+        if c.style.storybook != nil { c.style.tellStories(on: s) }
     }
 }
 
@@ -176,13 +205,29 @@ final class Guide: ObservableObject {
     /// Everything somebody said about what happens.
     var said: String { [plan.idea, plan.template.told(plan.answers)].filter { !$0.isEmpty }.joined(separator: "\n") }
 
+    var isStorybook: Bool { editor.comic.style.storybook != nil }
+    func tellStories(_ on: Bool) {
+        guard on != isStorybook else { return }
+        change(on ? "Tell as a Storybook" : "Tell as a Comic") { $1.tellStories(on, &$0) }
+        page = 0
+    }
+
     /// About as many as a page can hold and still be read.
-    var panels: Int { editor.comic.size == .strip ? 3 : 5 }
+    var panels: Int { isStorybook ? 1 : editor.comic.size == .strip ? 3 : 5 }
+
+    /// Whether it is going to have covers. A strip or a single page goes without, unless somebody wants them.
+    var getsCovers: Bool {
+        plan.covers
+            ?? (editor.comic.size != .strip
+                && (getsWritten ? plan.pages : Script(parsing: editor.comic.script).pages.count) > 1)
+    }
+    /// Whether there is going to be another script than the one there is.
+    private var getsWritten: Bool { isUnwritten && (AI.shared.canGenerate || agent != nil) }
 
     var brief: Writer.Brief {
         .init(
             idea: said, pages: plan.pages, panels: panels, tone: plan.tone, cast: editor.comic.cast, guidance: plan.template.guidance,
-            staged: best == .cast)
+            staged: best == .cast, storybook: isStorybook)
     }
 
     func surprise() {
@@ -273,6 +318,8 @@ final class Guide: ObservableObject {
         case .story:
             if let t = pointed, !plan.isChosen || t != plan.template { return .poster(t) }
             return plan.isChosen ? cover() : .splash
+        // The words of a storybook are as much of how it looks as the pictures.
+        case .look where isStorybook: return .page(draft, page, staged: true, usual, plan.tone)
         case .cast, .look: return cover()
         case .script, .pictures: return .page(draft, page, staged: step == .script || best == .cast, usual, plan.tone)
         }
@@ -289,9 +336,10 @@ final class Guide: ObservableObject {
             return
         }
         let writes = isUnwritten && AI.shared.canGenerate && agent == nil
-        let order = Order(brief: writes ? brief : nil, style: plan.style, way: best, usual: plan.template.usual, tone: plan.tone)
+        let order = Order(
+            brief: writes ? brief : nil, style: plan.style, way: best, pictures: best == .own ? mine : [], usual: plan.template.usual,
+            tone: plan.tone, covers: getsCovers)
         let store = editor.store
-        let mine = mine
         var comic = draft
         comic.pages = [Page()]
         remember(comic.cast)
@@ -304,14 +352,16 @@ final class Guide: ObservableObject {
                 comic.pages = [Page(root: .panel(Panel(note: plan.idea)))]
             } else {
                 comic = await Task.detached(priority: .userInitiated) { [comic] in
-                    comic.laidOut(staged: order.way == .cast, usual: order.usual, tone: order.tone, store: store)
+                    var c = comic.laidOut(staged: order.way == .cast, usual: order.usual, tone: order.tone, store: store)
+                    guard order.way == .cast, order.covers else { return c }
+                    for role in [Page.Role.cover, .back] { c.putOn(role, usual: order.usual, tone: order.tone, store: store) }
+                    return c
                 }.value
             }
             let d = ComicDocument.open(comic, store: store)
             isMaking = false
             startOver()
             d.editor.make(order)
-            if order.way == .own, !mine.isEmpty { d.editor.importPictures(mine) { ids in d.editor.place(ids) } }
         }
     }
 
@@ -345,7 +395,8 @@ final class Guide: ObservableObject {
             editor.say(error.localizedDescription)
             return
         }
-        let request = Order.request(for: url, to: a, brief, style: plan.style, writing: writing, hasPhotos: hasPhotos)
+        let request = Order.request(
+            for: url, to: a, brief, style: plan.style, writing: writing, hasPhotos: hasPhotos, covers: getsCovers)
         startOver()
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { d, _, error in
             if let error {
