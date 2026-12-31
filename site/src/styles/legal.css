@@ -73,10 +73,18 @@ a:hover {
   gap: 18px;
   padding: clamp(34px, 5vw, 76px) var(--pad) calc(var(--slant) + clamp(30px, 4.4vw, 66px));
 }
-.opening .box {
+/* On white, so the dots don't run through the words. The date hangs on its lower edge. */
+.opening .lead {
   background: #fff;
+  border: var(--line) solid var(--ink);
+  padding: 0.85em 1.1em 1.35em;
+  max-width: 41ch;
+  text-wrap: pretty;
+}
+.opening .box {
+  position: relative;
   font-size: var(--small);
-  margin-top: 6px;
+  margin: calc(-18px - 1.1em) 0 0 1.1em;
 }
 
 .columns {
