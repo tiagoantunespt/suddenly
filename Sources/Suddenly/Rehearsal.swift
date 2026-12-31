@@ -127,7 +127,7 @@ enum Rehearsal {
         case "awake": awaken()
         case "settings": SettingsWindow.show(SettingsWindow.Pane(rawValue: rest))
         case "tap":
-            try tap(numbers)
+            try await tap(numbers)
             await settle(0.3)
         case "windows":
             for w in NSApp.windows where w.isVisible {
@@ -737,18 +737,46 @@ enum Rehearsal {
 
     /// Clicks a point of the top window by way of the event queue, like a real click.
     /// Counted in points from its top left corner; negative numbers count from the bottom right.
-    private static func tap(_ n: [Double]) throws {
+    private static func tap(_ n: [Double]) async throws {
         let w = try top()
         let n = [n[0] < 0 ? w.frame.width + n[0] : n[0], n[1] < 0 ? w.frame.height + n[1] : n[1]]
-        for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard
-                let e = NSEvent.mouseEvent(
-                    with: t, location: NSPoint(x: n[0], y: w.frame.height - n[1]), modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0,
-                    clickCount: 1, pressure: 1)
-            else { continue }
-            NSApp.postEvent(e, atStart: false)
+        func event(_ t: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: t, location: NSPoint(x: n[0], y: w.frame.height - n[1]), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1)
         }
+        guard let down = event(.leftMouseDown), let up = event(.leftMouseUp) else { throw Problem("no click") }
+        guard (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] == nil else {
+            return try await press(w, down, up)
+        }
+        NSApp.postEvent(down, atStart: false)
+        NSApp.postEvent(up, atStart: false)
+    }
+
+    /// On a Mac that is locked, a click from the queue takes the window away, and no button ever feels one. So buttons are pressed the way the
+    /// keyboard does it, and everything else gets its click right here.
+    private static func press(_ w: NSWindow, _ down: NSEvent, _ up: NSEvent) async throws {
+        awaken()
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        let frame = w.contentView?.superview
+        if let b = frame?.hitTest(down.locationInWindow) as? NSButton, b.action == nil {
+            b.performClick(nil)
+            return
+        }
+        // What the keyboard goes to when it goes to a button that isn't a view of its own.
+        let focus = frame.map(all)?.filter {
+            "\(type(of: $0))".contains("KeyViewProxy") && $0.convert($0.bounds, to: nil).contains(down.locationInWindow)
+        }
+        if let v = focus?.min(by: { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }), w.makeFirstResponder(v) {
+            await settle(0.1)
+            try key(" ", 49)
+            return
+        }
+        // Some wait in the queue for the end of a click, so that has to be there first.
+        NSApp.postEvent(up, atStart: false)
+        w.sendEvent(down)
+        if let rest = NSApp.nextEvent(matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true) { w.sendEvent(rest) }
     }
 
     private static func refresh(_ v: NSView) {
@@ -793,22 +821,35 @@ enum Rehearsal {
             ctx.setFillColor(NSColor.windowBackgroundColor.cgColor)
             ctx.fill(v.bounds)
             refresh(v)
-            func draw(_ part: NSView, on paper: Bool) {
-                let place = part.convert(part.bounds, to: v)
+            func draw(_ part: NSView, _ seen: CGRect, on paper: Bool) {
+                let place = part.convert(seen, to: v)
                 if paper {
                     ctx.setFillColor(NSColor.windowBackgroundColor.cgColor)
                     ctx.fill(place)
                 }
-                if let r = part.bitmapImageRepForCachingDisplay(in: part.bounds) {
-                    part.cacheDisplay(in: part.bounds, to: r)
+                if let r = part.bitmapImageRepForCachingDisplay(in: seen) {
+                    part.cacheDisplay(in: seen, to: r)
                     if let i = r.cgImage { ctx.draw(i, in: place) }
                 }
             }
-            draw(v, on: false)
+            draw(v, v.bounds, on: false)
             // What sits in glass has to be drawn once more by itself.
             func glass(_ x: NSView) {
                 for y in x.subviews {
-                    if "\(type(of: y))".contains("Glass"), let inside = y.subviews.first { draw(inside, on: true) } else { glass(y) }
+                    if "\(type(of: y))".contains("Glass"), let inside = y.subviews.first {
+                        draw(inside, inside.bounds, on: true)
+                        scrolling(inside)
+                    } else {
+                        glass(y)
+                    }
+                }
+            }
+            // And so has what scrolls in there.
+            func scrolling(_ x: NSView) {
+                if let s = x as? NSScrollView, let d = s.documentView {
+                    draw(d, d.convert(s.contentView.bounds, from: s.contentView).intersection(d.bounds), on: false)
+                } else {
+                    x.subviews.forEach(scrolling)
                 }
             }
             glass(v)

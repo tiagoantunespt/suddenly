@@ -62,7 +62,7 @@ Names, prices and amounts of the plans are only in `server/plans.toml`. Everythi
 | Where | What they are |
 | --- | --- |
 | `Tests/ComicCoreTests` | Unit tests for `ComicCore` |
-| `Tests/Rehearsals` | Lists of steps that a debug build plays through its real interface. `monkey.txt` uses the app at random and checks that nothing is lost |
+| `Tests/Rehearsals` | Lists of steps that a debug build plays through its real interface. `monkey.txt` uses the app at random and checks that nothing is lost. Lists that start in the window for a new comic need a Mac that isn't locked |
 | `server/tests/whole.rs` | The whole server with a real Postgres and stand-ins for the paid services |
 
 ## From a change to the people using it
