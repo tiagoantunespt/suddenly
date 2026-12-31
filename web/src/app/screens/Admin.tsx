@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'wouter'
 import { get, Trouble, words } from '../../lib/api'
 import { Icon, type IconName } from '../../ui/icons'
 import { Button, Choice, cx, Input, Loading, Tabs } from '../../ui/kit'
 import { Trend } from '../../ui/Trend'
 import '../../styles/admin.css'
-import { load, plural, when } from '../store'
 import { Top } from '../Shell'
-import { cities, COLS, country, HIGH, land, WIDE } from '../world'
+import { load, plural, when } from '../store'
+import { COLS, cities, country, HIGH, land, WIDE } from '../world'
 
 export type Metric = { now: number; before: number; each: number[]; was: number[] }
 export type Count = { name: string; n: number }

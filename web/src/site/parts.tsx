@@ -1,10 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Mark } from '../app/Mark'
 import { Book } from '../book/Book'
 import { crop, dice, dress, over, rimOf, seed } from '../book/look'
-import { post, file, words } from '../lib/api'
-import { BODY, fit, FONTS, font, useFont } from '../lib/fonts'
-import type { Book as Shelved, Owner } from '../lib/types'
-import { Mark } from '../app/Mark'
+import { file, post, words } from '../lib/api'
+import { BODY, FONTS, fit, font, useFont } from '../lib/fonts'
+import type { Owner, Book as Shelved } from '../lib/types'
 import { Icon } from '../ui/icons'
 import { Button, complain, Dialog, Field, say } from '../ui/kit'
 import { useSpan } from '../ui/span'
@@ -364,7 +364,7 @@ export function Beam() {
     }
     const step = (t: number) => {
       if (!seen) to = 232 + Math.sin((t - t0) / 2600) * 24
-      let d = ((to - now + 540) % 360) - 180
+      const d = ((to - now + 540) % 360) - 180
       now += d * 0.085
       e.style.setProperty('--turn', `${now}deg`)
       frame = requestAnimationFrame(step)

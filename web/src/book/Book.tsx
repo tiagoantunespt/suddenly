@@ -1,10 +1,10 @@
-import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef } from 'react'
 import { file } from '../lib/api'
 import { fit, font, useFont } from '../lib/fonts'
-import type { Book as Shelved, FullBook } from '../lib/types'
+import type { FullBook, Book as Shelved } from '../lib/types'
 import { Back } from './Back'
 import { Cover } from './Cover'
-import { dress, over, type Dressed } from './look'
+import { type Dressed, dress, over } from './look'
 import './book.css'
 
 const deep = (d: Dressed, pages: number) =>

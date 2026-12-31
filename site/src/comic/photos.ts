@@ -1,7 +1,7 @@
 // The four photos the page starts with, together with what the app found in them, and what we can tell about anyone else’s.
 import type { Asset, Scene } from './page'
-import type { Box } from './shapes'
 import scenes from './scenes.json'
+import type { Box } from './shapes'
 
 const levels = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_',
   GRID = 24

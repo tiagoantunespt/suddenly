@@ -3,5 +3,39 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": { "includes": ["web/**", "site/**", "video/**", "!**/*.html", "!**/public", "!**/package-lock.json"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
-  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } }
+  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+  "linter": {
+    "rules": {
+      "a11y": {
+        // Sign-in and the one field of a dialog: the person just asked for them.
+        "noAutofocus": "off",
+        // The keyboard has its own way for each of these: Escape closes, and the shelf has menus for moving books.
+        "noStaticElementInteractions": "off",
+        "useKeyWithClickEvents": "off",
+        // The chart, which arrow keys go through.
+        "noNoninteractiveTabindex": "off",
+        // It doesn't see that a role is chosen at the same time, that a label's input is a component, or that a link works without scripts.
+        "useAriaPropsSupportedByRole": "off",
+        "noLabelWithoutControl": "off",
+        "useValidAnchor": "off",
+        "useSemanticElements": "off",
+        // Drawings beside text that says the same are hidden from assistive tools one level up.
+        "noSvgWithoutTitle": "off",
+        "useGenericFontNames": "off"
+      },
+      "complexity": { "noImportantStyles": "off" },
+      "correctness": {
+        // Effects here list what should start them again, not everything they read.
+        "useExhaustiveDependencies": "off"
+      },
+      "style": { "noDescendingSpecificity": "off", "noNonNullAssertion": "off", "useTemplate": "off" },
+      "suspicious": {
+        "noApproximativeNumericConstant": "off",
+        // Lists that never change their order.
+        "noArrayIndexKey": "off",
+        "noAssignInExpressions": "off",
+        "useIterableCallbackReturn": "off"
+      }
+    }
+  }
 }

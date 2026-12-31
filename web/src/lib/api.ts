@@ -27,6 +27,7 @@ export async function call<T>(
     throw new Trouble('offline', 'Suddenly can’t be reached. Check your connection and try again.')
   }
   const text = await a.text()
+  // biome-ignore lint/suspicious/noExplicitAny: whatever the server sent. Callers say what they expect.
   let v: any
   try {
     v = text ? JSON.parse(text) : undefined

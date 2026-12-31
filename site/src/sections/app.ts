@@ -40,20 +40,18 @@ export const app = () => {
     }
   }
   const show = (v: HTMLElement, t: gsap.core.Timeline, at: number) =>
-    t
-      .from(extra(v), { ...lift(v), duration: 0.8, ease: 'back.out(1.3)', clearProps: 'transform' }, at)
-      .from(
-        tells(v),
-        {
-          scale: 0,
-          rotate: (i) => (i ? 9 : -14),
-          duration: 0.6,
-          ease: 'back.out(1.7)',
-          stagger: 0.09,
-          clearProps: 'transform',
-        },
-        at + 0.1,
-      )
+    t.from(extra(v), { ...lift(v), duration: 0.8, ease: 'back.out(1.3)', clearProps: 'transform' }, at).from(
+      tells(v),
+      {
+        scale: 0,
+        rotate: (i) => (i ? 9 : -14),
+        duration: 0.6,
+        ease: 'back.out(1.7)',
+        stagger: 0.09,
+        clearProps: 'transform',
+      },
+      at + 0.1,
+    )
 
   const go = async (i: number) => {
     if (i === on) return

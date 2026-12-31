@@ -1,0 +1,23 @@
+# Once a month, one pull request per part with everything new in it. Fixes for security problems come at once.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ['*'] } }
+  - package-ecosystem: cargo
+    directory: /server
+    schedule: { interval: monthly }
+    groups: { crates: { update-types: [minor, patch] } }
+  - package-ecosystem: npm
+    directories: [/web, /site, /video]
+    schedule: { interval: monthly }
+    groups: { packages: { update-types: [minor, patch] } }
+  - package-ecosystem: swift
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    # A new Postgres or Rust is a decision: the database has to be moved over, and the lint changes.
+    ignore: [{ dependency-name: '*', update-types: ['version-update:semver-major'] }]

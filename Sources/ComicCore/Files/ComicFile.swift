@@ -22,7 +22,8 @@ public enum ComicFile {
     }
 
     public enum Failure: LocalizedError, Equatable {
-        case missing(String), busy(String)
+        case missing(String)
+        case busy(String)
         public var errorDescription: String? {
             switch self {
             case .missing(let name): "There is no comic at \(name)."

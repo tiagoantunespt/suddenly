@@ -7,5 +7,10 @@
   "respectsExistingLineBreaks": true,
   "lineBreakBeforeEachArgument": false,
   "indentConditionalCompilationBlocks": false,
-  "multiElementCollectionTrailingCommas": true
+  "multiElementCollectionTrailingCommas": true,
+  "rules": {
+    "AlwaysUseLowerCamelCase": false,
+    "NoBlockComments": false,
+    "ReplaceForEachWithForLoop": false
+  }
 }

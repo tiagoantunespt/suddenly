@@ -110,7 +110,7 @@ A picture or a script is counted when it arrives. One that fails goes back.
 2. PostgREST with `PGRST_DB_URI` (as `authenticator`), `PGRST_DB_SCHEMAS=api`, `PGRST_JWT_SECRET` and `PGRST_SERVER_HOST=127.0.0.1`. Nobody but this server should reach it.
 3. This server with `DATABASE_URL` (as `suddenly_server`), `DATABASE_OWNER_URL` (the owner, for migrations when it starts), `POSTGREST_URL`, the same `JWT_SECRET`, `PUBLIC_URL`, `SMTP_URL`, `MAIL_FROM` and the keys. Leave `SUDDENLY_DEV` empty: the server refuses to show sign-in codes anywhere but on localhost. For pictures, set the four `R2_…` variables. Without them they are in the folder `DATA`, which then has to be on a disk that is backed up.
 4. A proxy with a certificate in front. If it sets `X-Forwarded-For`, set `TRUST_PROXY=1`.
-5. The Mac app built with `SERVER=https://…`, so it knows where accounts live: see [the main README](../README.md#give-it-to-others).
+5. The Mac app built with `SERVER=https://…`, so it knows where accounts live: see [docs/release.md](../docs/release.md).
 
 Before asking anyone for money you also need terms, a privacy policy and somebody who reads the reports readers send. None of that is written yet.
 

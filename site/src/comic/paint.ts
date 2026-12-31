@@ -2,7 +2,7 @@
 import type { Balloon, Element } from './letterer'
 import { drawNoise } from './noise'
 import type { Style } from './page'
-import { body, tail, trace, type P, type Poly } from './shapes'
+import { body, type P, type Poly, tail, trace } from './shapes'
 
 export const INK = '#14121a'
 

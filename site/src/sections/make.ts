@@ -2,27 +2,27 @@
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Inker } from '../comic/inker'
-import { letter, type Balloon, type Element as Drawn } from '../comic/letterer'
-import { effect, noisePicture, type Effect } from '../comic/noise'
+import { type Balloon, type Element as Drawn, letter } from '../comic/letterer'
+import { type Effect, effect, noisePicture } from '../comic/noise'
 import {
+  type Asset,
   blank,
+  type Cut,
   crossed,
   cutPanel,
   framed,
+  type Look,
   layout,
   middle,
-  through,
-  type Asset,
-  type Cut,
-  type Look,
   type Placed,
   type Style,
   type Tree,
+  through,
 } from '../comic/page'
 import { drawBalloons, drawBorder, families, INK } from '../comic/paint'
 import { personal, sample, samples } from '../comic/photos'
-import { read, type Line } from '../comic/script'
-import { area, contains, trace, type Box, type P } from '../comic/shapes'
+import { type Line, read } from '../comic/script'
+import { area, type Box, contains, type P, trace } from '../comic/shapes'
 import { lettersReady } from '../comic/words'
 import { all, one, quiet, sized } from '../ui/env'
 

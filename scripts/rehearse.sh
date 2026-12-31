@@ -2,7 +2,7 @@
 # Runs the real app through lists of interface steps, each in its own copy of the app.
 # Usage: scripts/rehearse.sh [steps.txt …]   (all of Tests/Rehearsals by default; OUT=<folder> keeps the screenshots, JOBS=<n> runs that many at a time, APP=<app> tries that debug build)
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 [ $# -gt 0 ] || set -- Tests/Rehearsals/*.txt
 for steps in "$@"; do [ -f "$steps" ] || { echo "There is no $steps"; exit 1; }; done
 if [ -z "${SKIP_BUILD:-}" ]; then scripts/build-app.sh debug | grep -E "error|Built"; [ "${PIPESTATUS[0]}" = 0 ] || exit 1; fi

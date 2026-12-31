@@ -1,6 +1,7 @@
 // The word that rides on the light: the app’s display letters, bent into a wedge that starts at the lamp.
-import font from './title.json'
+
 import type { P } from './shapes'
+import font from './title.json'
 
 type Glyph = [number, string]
 const glyphs = font.glyphs as unknown as Record<string, Glyph>,

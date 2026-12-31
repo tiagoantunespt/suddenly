@@ -3,7 +3,7 @@
 
 use std::{
     io::Cursor,
-    net::{SocketAddr, TcpListener},
+    net::SocketAddr,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::Arc,
@@ -1564,7 +1564,7 @@ async fn a_mac_connects_and_publishes() {
     mac.publish(
         Some(&b["id"]),
         "The Keeper Returns",
-        &[one.clone()],
+        std::slice::from_ref(&one),
         "public",
     )
     .await;
@@ -1578,7 +1578,7 @@ async fn a_mac_connects_and_publishes() {
 
     // Same title, another address. A deleted book comes back as a new one.
     let c = mac
-        .publish(None, "The Keeper", &[one.clone()], "public")
+        .publish(None, "The Keeper", std::slice::from_ref(&one), "public")
         .await;
     assert!(c["url"].as_str().unwrap().ends_with("/the-keeper-2"), "{c}");
     assert_eq!(
@@ -1588,8 +1588,13 @@ async fn a_mac_connects_and_publishes() {
         200
     );
     assert_eq!(
-        mac.publish(Some(&c["id"]), "The Keeper", &[one.clone()], "public")
-            .await["new"],
+        mac.publish(
+            Some(&c["id"]),
+            "The Keeper",
+            std::slice::from_ref(&one),
+            "public"
+        )
+        .await["new"],
         true
     );
 
@@ -1599,7 +1604,7 @@ async fn a_mac_connects_and_publishes() {
     mac.publish(
         Some(&b["id"]),
         "The Keeper Returns",
-        &[one.clone()],
+        std::slice::from_ref(&one),
         "public",
     )
     .await;

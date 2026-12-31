@@ -3,9 +3,9 @@ import { Redirect, Route, Switch, useLocation } from 'wouter'
 import { look } from '../lib/pulse'
 import { Loading } from '../ui/kit'
 import { Shell } from './Shell'
-import { load, use } from './store'
 import { Home } from './screens/Home'
 import { Shelf } from './screens/Shelf'
+import { load, use } from './store'
 
 const Signin = lazy(() => import('./screens/Signin')),
   Connect = lazy(() => import('./screens/Connect')),

@@ -1,18 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react'
 import {
+  type PointerEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type PointerEvent,
-  type ReactNode,
 } from 'react'
 import { file, post } from '../lib/api'
 import type { FullBook, Letter } from '../lib/types'
 import { Icon } from '../ui/icons'
-import { base, Camera, loose, shot, stops, type Shot, type View } from './camera'
+import { base, Camera, loose, type Shot, shot, stops, type View } from './camera'
 import './reader.css'
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches

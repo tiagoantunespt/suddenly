@@ -1,5 +1,5 @@
 // Pages, cuts and pictures: ported from the app’s Geometry/PanelTree.swift, Model/Panel.swift and Layout/Layouts.swift.
-import { bounds, centroid, clip, contains, dist, rect, type Box, type P, type Poly } from './shapes'
+import { type Box, bounds, centroid, clip, contains, dist, type P, type Poly, rect } from './shapes'
 
 export type Look = 'original' | 'ink' | 'newsprint' | 'pop' | 'noir' | 'manga'
 /** What is in a picture. Positions run from 0 to 1. */

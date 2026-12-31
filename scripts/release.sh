@@ -3,7 +3,7 @@
 # It sets the version, builds, signs, has Apple check the app, and puts it on GitHub as the newest release.
 # The site always links to the newest release, so the download changes at once, and copies people already have offer to update within a day.
 #
-# It needs a Developer ID certificate and a notarytool profile in the keychain (see README.md), and gh, signed in.
+# It needs a Developer ID certificate and a notarytool profile in the keychain (see docs/release.md), and gh, signed in.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version="${1:-}"; news="${2:-}"; plist=scripts/Info.plist; zip=site/public/Suddenly.zip

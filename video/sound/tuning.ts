@@ -1,6 +1,6 @@
 /** Checks that every instrument plays the note it is asked for. `node sound/tuning.ts` */
 import * as band from './band.ts'
-import { pitch, SR, type Mono } from './dsp.ts'
+import { type Mono, pitch, SR } from './dsp.ts'
 
 /** The strongest pitch near `f`, to a fraction of a cent, from the middle of the note. */
 const heard = (b: Mono, f: number, from = 0.08, length = b.length / SR > 2 ? 2.2 : 0.5) => {

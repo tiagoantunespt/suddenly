@@ -1,0 +1,40 @@
+name: Something is broken
+description: A crash, a wrong result, or something that doesn't work.
+labels: [bug]
+body:
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where?
+      options:
+        - The Mac app
+        - Agents (Claude, Codex, Cursor and others)
+        - The web app or a personal page
+        - The landing page
+        - The server, when running it myself
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: A picture or a recording helps. Everybody can see it, so leave out private photos and keys.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can somebody else make it happen?
+      placeholder: |
+        1. Open the sample comic
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which versions?
+      description: Suddenly's is under Suddenly, About Suddenly. For the web, name your browser.
+      placeholder: Suddenly 1.1, macOS 15.6, Apple silicon
+    validations:
+      required: true

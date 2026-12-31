@@ -1,6 +1,12 @@
 # Suddenly
 
+[![Checks](https://github.com/tiagoantunespt/suddenly/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/tiagoantunespt/suddenly/actions/workflows/checks.yml)
+[![Newest release](https://img.shields.io/github/v/release/tiagoantunespt/suddenly)](https://github.com/tiagoantunespt/suddenly/releases/latest)
+[![MIT License](https://img.shields.io/github/license/tiagoantunespt/suddenly)](LICENSE)
+
 A comic maker for the Mac. Drop in photos or drawings, type a script, and get lettered pages you can print or share. Native, free and open source.
+
+**[Download it](https://github.com/tiagoantunespt/suddenly/releases/latest/download/Suddenly.zip)** for macOS 14 or later, on Apple silicon and Intel. Open the zip and drag Suddenly into Applications. [trysuddenly.com](https://trysuddenly.com) shows what it does.
 
 ![The editor](docs/editor.png)
 
@@ -22,7 +28,7 @@ A comic maker for the Mac. Drop in photos or drawings, type a script, and get le
 
 ## Build it
 
-You need macOS 14 or later and Xcode 16 or later. There are no other dependencies.
+You need macOS 14 or later and Xcode 16 or later. Swift fetches the only dependency, [Sparkle](https://sparkle-project.org), by itself.
 
 ```bash
 scripts/build-app.sh
@@ -32,21 +38,7 @@ scripts/build-app.sh
 open build/Suddenly.app
 ```
 
-### Give it to others
-
-```bash
-scripts/release.sh 1.1 "What is new"
-```
-
-That tests the app, sets the version, builds it for Apple silicon and Intel Macs, signs it, has Apple check it, and puts it on GitHub as the newest release. The site links to the newest release. Copies people already have look for it once a day and offer to install it, with [Sparkle](https://sparkle-project.org); "Check for Updates…" in the app's menu looks at once. Version 1.0 can't do that yet.
-
-It needs three things in the keychain, once per Mac:
-
-- A "Developer ID Application" certificate from an Apple Developer account.
-- A key for Apple's check, from App Store Connect, saved with `xcrun notarytool store-credentials suddenly`.
-- The key that signs updates, account `suddenly`. `.build/artifacts/sparkle/Sparkle/bin/generate_keys --account suddenly` makes it, and with `-x file` or `-f file` takes it to another Mac. Its public half is `SUPublicEDKey` in `scripts/Info.plist`. Keep a copy somewhere safe: without it, updates get much harder.
-
-`scripts/download.sh` only makes the zip. Without `SIGN_IDENTITY` and `NOTARY_PROFILE` the app is signed for the Mac that built it, and others refuse to open it. For a server of your own, add `SERVER=https://…`.
+To give the app to others, see [docs/release.md](docs/release.md).
 
 ## Scripts
 
@@ -77,16 +69,16 @@ These parts send your words, and small copies of the pictures they have to see. 
 
 `build/Suddenly.app/Contents/Helpers/suddenly` makes comics from photos and scripts, exports and publishes them, and shows a photo in every look. Run it without arguments for its options.
 
-## For developers
+## Take part
 
-`Sources/ComicCore` holds the comic model, layout, lettering, drawing, files, AI, publishing and the tools agents use. `Sources/Suddenly` is the app and `Sources/suddenly-cli` the command line. A `.suddenly` comic is a folder with `comic.json` and its pictures.
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how to set things up, what is checked and how a change gets in. Please report security problems [privately](SECURITY.md).
 
-- `scripts/test.sh` runs the unit tests.
-- `scripts/rehearse.sh` plays the lists of steps in `Tests/Rehearsals` through the real interface of a debug build. `monkey.txt` uses the app at random and checks that undo, redo and saving lose nothing.
-- [server](server/README.md) holds accounts, pages, plans and Suddenly's own AI: Rust, PostgREST and Postgres. `docker compose up --build` starts all of it.
+- [docs/architecture.md](docs/architecture.md) explains how the app, the server and the web app fit together.
+- [server](server/README.md) holds accounts, pages, plans and Suddenly's own AI: Rust, PostgREST and Postgres. `docker compose up --build` starts all of it, without any keys.
 - [web](web/README.md) is the web app behind the sign-in, people's pages and the reader.
 - [site](site/README.md) is the landing page.
-- [video](video/README.md) holds the one-minute film that presents the app, made with Remotion.
+- [video](video/README.md) holds the one-minute film that presents the app.
+- [docs/deploy.md](docs/deploy.md) puts a server of your own on the internet, and [docs/release.md](docs/release.md) gives the Mac app to others.
 
 ## Why
 
@@ -94,4 +86,4 @@ These parts send your words, and small copies of the pictures they have to see. 
 
 ## License
 
-The code and the sample comic are under the [MIT License](LICENSE). The fonts are under the [SIL Open Font License](Sources/ComicCore/Resources/Fonts/OFL.txt).
+Suddenly is under the [MIT License](LICENSE), and its fonts are under the [SIL Open Font License](Sources/ComicCore/Resources/Fonts/OFL.txt). [THIRD-PARTY.md](THIRD-PARTY.md) lists what it is built with.

@@ -106,10 +106,10 @@ pub struct From(pub String);
 impl FromRequestParts<Arc<App>> for From {
     type Rejection = Problem;
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Problem> {
-        if app.config.trust_proxy {
-            if let Some(ip) = visitor::address(&parts.headers) {
-                return Ok(From(visitor::neighbourhood(ip)));
-            }
+        if app.config.trust_proxy
+            && let Some(ip) = visitor::address(&parts.headers)
+        {
+            return Ok(From(visitor::neighbourhood(ip)));
         }
         Ok(From(
             parts

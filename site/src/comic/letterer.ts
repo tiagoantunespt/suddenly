@@ -1,9 +1,9 @@
 // Places balloons the way a letterer would: in reading order, clear of faces, close to whoever is talking, with the tail
 // aimed at their mouth. Ported from the app’s Script/AutoLetterer.swift.
-import { effect, reach, type Effect } from './noise'
-import { inset, middle, placement, type Placed, type Style } from './page'
+import { type Effect, effect, reach } from './noise'
+import { inset, middle, type Placed, placement, type Style } from './page'
 import type { Line } from './script'
-import { area, bounds, contains, dist, type Box, type Kind, type P } from './shapes'
+import { area, type Box, bounds, contains, dist, type Kind, type P } from './shapes'
 import { balloonText, type Text } from './words'
 
 export type Balloon = {

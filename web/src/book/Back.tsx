@@ -1,6 +1,6 @@
 import { file } from '../lib/api'
 import { font } from '../lib/fonts'
-import { dice, over, seed, type Dressed } from './look'
+import { type Dressed, dice, over, seed } from './look'
 
 /** The back of a book: what it is about, who made it, and a barcode that rings up nothing. */
 export function Back({

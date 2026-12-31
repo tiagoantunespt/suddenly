@@ -1,27 +1,27 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Img, staticFile, useCurrentFrame } from 'remotion'
-import pageJson from '../public/film/page.json'
 import cutsJson from '../public/film/cuts.json'
+import pageJson from '../public/film/page.json'
 import { C } from './colors'
-import { Balloon, Noise, slammed, type BalloonData, type NoiseData } from './ink'
+import { Balloon, type BalloonData, Noise, type NoiseData, slammed } from './ink'
 import {
   knock,
   land,
   lerp,
   linear,
   mix,
+  type P,
   pathOf,
   poly,
   pop,
   prog,
+  type Stop,
   shake,
   soft,
   star,
   travel,
-  type P,
-  type Stop,
 } from './lib'
-import { cut, drop, looks, noise, script, S, type Look } from './timing'
+import { cut, drop, type Look, looks, noise, S, script } from './timing'
 
 /** The page of the film, exactly as the app saved it, and everything that happens to it between the blank sheet and the last balloon. */
 type PanelData = { outline: number[][]; bounds: number[]; picture: number[]; asset: string }

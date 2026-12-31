@@ -122,7 +122,15 @@ async fn spot(app: &App, path: &str) -> Reply<Option<Spot>> {
         ["app", s, ..] | [s @ ("signin" | "connect")] => screen(s).and_then(in_app),
         [h, rest @ ..] if h.starts_with('@') => {
             let slug = rest.first().copied();
-            let row: Option<(Uuid, String, String, Option<Uuid>, Option<String>, Option<bool>)> = sqlx::query_as(
+            type Row = (
+                Uuid,
+                String,
+                String,
+                Option<Uuid>,
+                Option<String>,
+                Option<bool>,
+            );
+            let row: Option<Row> = sqlx::query_as(
                 "select p.id, p.handle, p.name, b.id, b.title, b.visibility = 'public' from api.profiles p left join api.books b on b.owner = p.id and b.slug = $2 where p.handle = $1",
             )
             .bind(h[1..].to_lowercase())

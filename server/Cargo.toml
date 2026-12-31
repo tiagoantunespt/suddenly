@@ -3,6 +3,7 @@ name = "suddenly-server"
 version = "0.1.0"
 default-run = "suddenly-server"
 edition = "2024"
+rust-version = "1.92"
 license = "MIT"
 description = "Accounts, books, personal pages, subscriptions and metered AI for Suddenly"
 

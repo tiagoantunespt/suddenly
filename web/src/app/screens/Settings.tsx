@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { call, get, post, Trouble, words } from '../../lib/api'
 import { Icon } from '../../ui/icons'
-import { Button, complain, Dialog, Field, Input, say, Secret, Typed } from '../../ui/kit'
+import { Button, complain, Dialog, Field, Input, Secret, say, Typed } from '../../ui/kit'
 import { Top } from '../Shell'
 import { googleTrouble, load, put, save, use, useLoaded, when } from '../store'
 

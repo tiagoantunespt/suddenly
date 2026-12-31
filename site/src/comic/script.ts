@@ -9,11 +9,7 @@ const heading = (word: string, line: string) => {
   const m = line.match(
     new RegExp(`^${word}(?![\\p{L}])[ #.:\\-–—]*(\\d+|one|two|three|four|five|six|seven|eight|nine|ten)?`, 'iu'),
   )
-  return m && m[1]
-    ? line.slice(m[0].length).replace(/^[ .:\-–—)]+/, '')
-    : m && !line.slice(word.length).trim()
-      ? ''
-      : null
+  return m?.[1] ? line.slice(m[0].length).replace(/^[ .:\-–—)]+/, '') : m && !line.slice(word.length).trim() ? '' : null
 }
 const notSpeakers = new Set([
   'wide shot',

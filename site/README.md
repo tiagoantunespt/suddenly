@@ -22,7 +22,7 @@ cd site && SITE_URL=https://your.address npm run build
 
 [Suddenly's own server](../server/README.md) serves `dist/` at `/`, next to the web app. On another web server it works from any folder; then point the links to the web app at the right address in `src/links.ts`. Without `SITE_URL` everything works, except that other sites show no picture for a link to it.
 
-- **Links** to the download, the source and the web app are in `src/links.ts`. An empty one hides its buttons. `source` is still empty.
+- **Links** to the download, the source and the web app are in `src/links.ts`. An empty one hides its buttons.
 - **Prices** come from `server/plans.toml` and the version from `scripts/Info.plist` when the page is built.
 
 The workbench follows the app's rules for cutting, inking and lettering, written again in TypeScript in `src/comic`. If those rules change in the app, open http://localhost:5391/dev/compare.html: it letters one page and lists each balloon next to where the app puts it.

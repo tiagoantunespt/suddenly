@@ -88,7 +88,7 @@ html:not(.js) .every {
 /* The three pictures are one strip: their slanted edges leave a gutter as wide as the page’s own. */
 .offers picture {
   --l: 0px;
-  --r: 0px;
+  --r: 30px;
   position: relative;
   align-self: stretch;
   display: block;
@@ -96,7 +96,6 @@ html:not(.js) .every {
   margin: 0 calc(-1 * clamp(18px, 2.4vw, 44px)) 0 0;
   background: var(--ink);
   clip-path: polygon(var(--l) 0, calc(100% - var(--gutter) - var(--r)) 0, calc(100% - var(--gutter)) 100%, 0 100%);
-  --r: 30px;
 }
 .offers article + article picture {
   margin-left: calc(-1 * clamp(8px, 1vw, 20px));

@@ -426,7 +426,8 @@ pub async fn person(
 /// What the plans bring in each month, as Stripe last told us. Years count for a twelfth.
 async fn money(app: &App, since: OffsetDateTime) -> Reply<Value> {
     let plans = &app.config.plans;
-    let found: Vec<(String, Option<String>, String, bool, bool, i64, i64)> = sqlx::query_as(
+    type Row = (String, Option<String>, String, bool, bool, i64, i64);
+    let found: Vec<Row> = sqlx::query_as(
         "select plan, every, status, ending, frozen, count(*), count(*) filter (where starts_at >= $1) from private.subscriptions where subscription is not null group by 1, 2, 3, 4, 5",
     )
     .bind(since)

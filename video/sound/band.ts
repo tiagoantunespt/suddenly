@@ -6,16 +6,16 @@ import {
   filter,
   gain,
   gate,
+  type Mono,
   make,
   noise,
   plus,
   rnd,
+  SR,
   saw,
   silence,
   sine,
-  SR,
   swell,
-  type Mono,
 } from './dsp.ts'
 
 // MARK: Strings

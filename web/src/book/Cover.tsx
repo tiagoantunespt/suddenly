@@ -2,7 +2,7 @@ import { memo, useId, useMemo } from 'react'
 import { file } from '../lib/api'
 import { fit, font, measure, useFont } from '../lib/fonts'
 import type { CoverArt } from '../lib/types'
-import { crop, dice, over, rimOf, seed, type Dressed } from './look'
+import { crop, type Dressed, dice, over, rimOf, seed } from './look'
 
 const INK = '#14121a'
 

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['server/**', 'web/**', 'site/**', 'scripts/Info.plist', 'Dockerfile', '.dockerignore', 'compose.yaml', '.github/workflows/web.yml', '!**/*.md']
+    paths: ['server/**', 'web/**', 'site/**', 'scripts/Info.plist', 'Dockerfile', '.dockerignore', 'compose.yaml', '.github/workflows/web.yml', '.github/workflows/server-tests.yml', '!**/*.md']
 
 permissions:
   contents: read
@@ -18,29 +18,13 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      # Actions are pinned by commit, since tags can be moved. The comment names the release.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The tests' libraries, so only the server itself is compiled each time. A new Cargo.lock starts from the last ones.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/tests
-          key: tests-${{ hashFiles('Dockerfile', 'server/Cargo.toml', 'server/Cargo.lock') }}
-          restore-keys: tests-
-      # The tests run as the image's postgres, 999. Afterwards the folder is the runner's again, to be kept.
-      - run: |
-          mkdir -p ~/tests && sudo chown -R 999:999 ~/tests
-          docker compose run --rm --build -v ~/tests:/tests test
-          sudo chown -R "$(id -u):$(id -g)" ~/tests
+    uses: ./.github/workflows/server-tests.yml
 
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      # Actions are pinned by commit, since tags can be moved. The comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -62,6 +46,8 @@ jobs:
 
   publish:
     needs: [test, build]
+    # Started by hand on another branch, it only tests and builds.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -102,11 +88,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      # GitHub's webhook tells Coolify about every push, and Coolify follows the branch "live". So that one moves only now that the image is there.
+      # GitHub's webhook tells Coolify about every push, and Coolify follows the branch "live". So that one moves only now that the image is there. The rules for "live" ask for this commit's "publish", and never let it go back.
       - name: Move the branch "live"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/live" -f sha="$GITHUB_SHA" -F force=true --silent ||
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/live" -f sha="$GITHUB_SHA" --silent ||
             gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/live -f sha="$GITHUB_SHA" --silent
           echo "live is at $GITHUB_SHA. Coolify's deployment history shows the rest."

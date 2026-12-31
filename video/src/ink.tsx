@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { AbsoluteFill, Img, useCurrentFrame } from 'remotion'
 import './fonts'
 import { C } from './colors'
-import { clamp, dice, drawing, knock, pathOf, pop, prog, land, rush, spread, star, type P } from './lib'
+import { clamp, dice, drawing, knock, land, type P, pathOf, pop, prog, rush, spread, star } from './lib'
 
 // MARK: Printed backgrounds
 

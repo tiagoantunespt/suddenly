@@ -1,16 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react'
 import {
+  type ButtonHTMLAttributes,
+  cloneElement,
+  type InputHTMLAttributes,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  type TextareaHTMLAttributes,
   useCallback,
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
-  type ButtonHTMLAttributes,
-  type InputHTMLAttributes,
-  type KeyboardEvent,
-  type ReactNode,
-  type TextareaHTMLAttributes,
 } from 'react'
 import { INKS } from '../book/look'
 import { Icon, type IconName } from './icons'
@@ -375,7 +377,8 @@ export function Menu({
   label,
 }: {
   items: Item[]
-  children: ReactNode
+  /** The button that opens it. */
+  children: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>
   align?: 'start' | 'end'
   up?: boolean
   label: string
@@ -410,8 +413,8 @@ export function Menu({
   }
   return (
     <div className="menu-of" ref={el} onKeyDown={keys}>
-      <div onClick={() => set((o) => !o)} className="menu-button" aria-haspopup="menu" aria-expanded={open}>
-        {children}
+      <div className="menu-button">
+        {cloneElement(children, { onClick: () => set((o) => !o), 'aria-haspopup': 'menu', 'aria-expanded': open })}
       </div>
       <AnimatePresence>
         {open && (

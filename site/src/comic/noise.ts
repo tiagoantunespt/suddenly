@@ -1,6 +1,6 @@
 // Sound effects: ported from the app’s Render/EffectArt.swift and Script/EffectPreset.swift.
 import font from './letters.json'
-import { Dice, type Box, type P } from './shapes'
+import { type Box, Dice, type P } from './shapes'
 import { capitals } from './words'
 
 type Shape = 'arch' | 'bulge' | 'rise' | 'wave' | 'rattle'

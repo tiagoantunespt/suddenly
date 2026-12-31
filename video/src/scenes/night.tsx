@@ -2,7 +2,7 @@ import { AbsoluteFill, Img, staticFile, useCurrentFrame } from 'remotion'
 import wordsJson from '../../public/film/words.json'
 import { page } from '../book'
 import { C } from '../colors'
-import { Balloon, Narrator, Noise, slammed, Speed, Svg, type BalloonData, type NoiseData } from '../ink'
+import { Balloon, type BalloonData, Narrator, Noise, type NoiseData, Speed, Svg, slammed } from '../ink'
 import { clamp, glide, knock, land, lerp, pathOf, pop, prog, rush, shake, soft, star } from '../lib'
 import { klang, open, S } from '../timing'
 

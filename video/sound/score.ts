@@ -13,11 +13,11 @@ import {
   open,
   read,
   S,
-  script,
   SCRIPT,
+  script,
   share,
-  title,
   TOTAL,
+  title,
 } from '../src/timing.ts'
 import * as band from './band.ts'
 import {
@@ -27,16 +27,16 @@ import {
   filter,
   gain,
   limit,
+  type Mono,
   pitch,
   place,
   rnd,
   room,
+  type Stereo,
   squeeze,
   stereo,
   sum,
   wav,
-  type Mono,
-  type Stereo,
 } from './dsp.ts'
 
 const LENGTH = TOTAL / FPS + 0.02,
@@ -731,12 +731,14 @@ stab(B(34), ['E3', 'B3', 'E4', 'G4', 'B4'], 0.3, 1.35, { fall: 0 })
 // MARK: Noises, each on the frame where it is seen
 
 const heard: [number, string][] = []
-const fx = (b: Mono, frame: number, g = 1, pan = 0) => (
-    heard.push([frame, 'fx ' + g.toFixed(2)]), play(bus.fx, even(b, 0.24), T(frame), g, pan)
-  ),
-  big = (b: Mono, frame: number, g = 1, pan = 0) => (
-    heard.push([frame, 'BIG ' + g.toFixed(2)]), play(bus.big, even(b, 0.4), T(frame), g, pan)
-  )
+const fx = (b: Mono, frame: number, g = 1, pan = 0) => {
+  heard.push([frame, 'fx ' + g.toFixed(2)])
+  play(bus.fx, even(b, 0.24), T(frame), g, pan)
+}
+const big = (b: Mono, frame: number, g = 1, pan = 0) => {
+  heard.push([frame, 'BIG ' + g.toFixed(2)])
+  play(bus.big, even(b, 0.4), T(frame), g, pan)
+}
 const word = (frame: number, text: string, every = 3, first = 3, g = 0.5, pan = -0.35) => {
   fx(band.slap(0.8), frame, g, pan)
   text.split(' ').forEach((_, k) => fx(band.block(620 + (k % 3) * 90), frame + first + k * every, g * 0.3, pan))

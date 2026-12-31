@@ -14,7 +14,8 @@ public enum ComicPackage {
     public static let typeIdentifier = "app.suddenly.comic"
 
     public enum Failure: LocalizedError {
-        case notAComic, tooNew(Int)
+        case notAComic
+        case tooNew(Int)
         public var errorDescription: String? {
             switch self {
             case .notAComic: "This isn't a Suddenly comic, or its contents are damaged."

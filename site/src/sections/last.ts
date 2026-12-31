@@ -1,6 +1,6 @@
 // The end of the page: the app’s name, slammed down letter by letter, and one more panel with the two of them.
 import gsap from 'gsap'
-import { letters, type Effect } from '../comic/noise'
+import { type Effect, letters } from '../comic/noise'
 import { body, tail, trace } from '../comic/shapes'
 import { balloon } from '../ui/balloon'
 import { all, one, quiet } from '../ui/env'

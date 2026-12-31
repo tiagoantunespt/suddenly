@@ -1,0 +1,86 @@
+name: Checks
+
+# What a pull request has to pass. The rules for main ask for the last job here, "All checks", so new jobs only have to be added to its list.
+# Code from a stranger's fork runs here, so nothing in this file may have a secret or write to anything.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Layout, lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Actions are pinned by commit, since tags can be moved. The comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            server/target
+          key: lint-${{ hashFiles('Dockerfile', 'server/Cargo.toml', 'server/Cargo.lock') }}
+          restore-keys: lint-
+      - run: rustup toolchain install "$(sed -n 's/^FROM rust:\([0-9.]*\).*/\1/p' Dockerfile)" --profile minimal --component clippy,rustfmt
+      - run: scripts/check.sh rust web shell
+
+  app:
+    name: Mac app
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: app-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: app-${{ hashFiles('Package.resolved') }}-
+      - run: scripts/check.sh swift
+      - run: scripts/test.sh
+      - run: scripts/build-app.sh debug
+
+  server:
+    # On main, "Web" runs them before it publishes.
+    if: github.event_name != 'push'
+    uses: ./.github/workflows/server-tests.yml
+
+  pages:
+    name: Web app and landing page
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --target pages .
+
+  all:
+    name: All checks
+    if: always()
+    needs: [code, app, server, pages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do case "$r" in success | skipped) ;; *) exit 1 ;; esac; done

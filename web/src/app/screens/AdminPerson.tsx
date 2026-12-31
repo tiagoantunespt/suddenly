@@ -2,23 +2,23 @@ import { useState } from 'react'
 import { Link } from 'wouter'
 import { Icon } from '../../ui/icons'
 import { Button, Choice, cx, Loading } from '../../ui/kit'
-import { plural } from '../store'
 import { Top } from '../Shell'
+import { plural } from '../store'
 import {
   ago,
+  type Count,
   count,
   kept,
+  type Metric,
   Metrics,
   money,
+  type PageRow,
   PERIODS,
   Ranked,
   remember,
   Table,
   useAsked,
   Who,
-  type Count,
-  type Metric,
-  type PageRow,
 } from './Admin'
 
 type Person = {

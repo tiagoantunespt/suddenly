@@ -1,0 +1,30 @@
+name: Server tests
+
+# The server's tests, with a Postgres of their own. "Checks" runs them for pull requests, and "Web" before it publishes.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # Actions are pinned by commit, since tags can be moved. The comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The tests' libraries, so only the server itself is compiled each time. A new Cargo.lock starts from the last ones.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tests
+          key: tests-${{ hashFiles('Dockerfile', 'server/Cargo.toml', 'server/Cargo.lock') }}
+          restore-keys: tests-
+      # The tests run as the image's postgres, 999. Afterwards the folder is the runner's again, to be kept.
+      - run: |
+          mkdir -p ~/tests && sudo chown -R 999:999 ~/tests
+          docker compose run --rm --build -v ~/tests:/tests test
+          sudo chown -R "$(id -u):$(id -g)" ~/tests

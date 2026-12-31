@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Img, staticFile, useCurrentFrame } from 'remotion'
-import { IN_WINDOW, type Cam } from './book'
+import { type Cam, IN_WINDOW } from './book'
 import { C } from './colors'
 import { UI } from './fonts'
 import { card, pressed } from './ink'

@@ -1,6 +1,7 @@
 // Text broken into lines that suit the balloon around it: ported from the app’s Lettering/BalloonText.swift and LetteringFonts.swift.
-import { SQUARENESS, type Kind } from './shapes'
+
 import type { Style } from './page'
+import { type Kind, SQUARENESS } from './shapes'
 
 type Run = { text: string; strong: boolean; w: number }
 type Word = { runs: Run[]; w: number }

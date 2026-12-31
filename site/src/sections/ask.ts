@@ -1,7 +1,7 @@
 // A real page an agent made, step by step, from the sentence on the left.
 import gsap from 'gsap'
-import { all, one, quiet, soon } from '../ui/env'
 import { balloon } from '../ui/balloon'
+import { all, one, quiet, soon } from '../ui/env'
 
 /** Where the page has its panels, in fractions of its size. */
 const panels = [

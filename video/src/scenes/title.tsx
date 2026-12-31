@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { AbsoluteFill, Img, staticFile, useCurrentFrame } from 'remotion'
 import { C } from '../colors'
-import { Narrator, Noise, Rays, Sheet, slammed, Svg, type Pose } from '../ink'
-import { glide, lerp, pathOf, pop, prog, rush, shake, type P } from '../lib'
+import { Narrator, Noise, type Pose, Rays, Sheet, Svg, slammed } from '../ink'
+import { glide, lerp, type P, pathOf, pop, prog, rush, shake } from '../lib'
 import { end, S, title } from '../timing'
 import { words } from './night'
 

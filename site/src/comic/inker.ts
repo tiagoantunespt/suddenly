@@ -1,5 +1,5 @@
 // Turns photographs into comic art on the graphics chip: the app’s Looks/Inker.swift, in WebGL 2.
-import { placement, type Look, type Picture } from './page'
+import { type Look, type Picture, placement } from './page'
 import type { Box } from './shapes'
 
 const quad = `#version 300 es

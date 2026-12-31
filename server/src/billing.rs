@@ -594,7 +594,7 @@ pub async fn set_up(c: &Config) -> anyhow::Result<()> {
             )
             .await
             .map_err(plain)?;
-            if old["data"][0]["unit_amount"].to_string() == cents
+            if old["data"][0]["unit_amount"] == amount * 100
                 && old["data"][0]["currency"] == c.plans.currency.as_str()
             {
                 println!("{key}: already right");

@@ -898,7 +898,10 @@ extension Place {
 
 /// The words for places and for the night in English, Portuguese, Spanish, French and German, without accents.
 private enum Lexicon {
-    enum Meaning: Equatable { case place(Place, Int), night, moon, sleep, morning, nothing }
+    enum Meaning: Equatable {
+        case place(Place, Int)
+        case night, moon, sleep, morning, nothing
+    }
     struct Term {
         let words: [String]
         let means: Meaning

@@ -1,5 +1,5 @@
 // Balloons around real words: the app’s own shapes, drawn behind an element of the page.
-import { body, tail, type Kind, type P } from '../comic/shapes'
+import { body, type Kind, type P, tail } from '../comic/shapes'
 import { sized } from './env'
 
 type Options = {

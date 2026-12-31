@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.avif binary
+*.mp4 binary
+*.ttf binary
+*.woff2 binary
+*.icns binary
+Cargo.lock linguist-generated
+package-lock.json linguist-generated
+Package.resolved linguist-generated

@@ -584,9 +584,8 @@ fn current(s: &Stand, customer: &str) -> Option<Value> {
         .unwrap()
         .subscriptions
         .values()
-        .filter(|v| v["customer"] == customer && v["status"] != "canceled")
+        .find(|v| v["customer"] == customer && v["status"] != "canceled")
         .cloned()
-        .next()
 }
 
 async fn portal_page(

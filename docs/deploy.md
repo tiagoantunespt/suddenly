@@ -136,7 +136,7 @@ The free plan includes 6 pictures and 5 scripts for each account, so every new a
 scripts/release.sh 1.1 "What is new"
 ```
 
-It makes a signed app that Apple has checked, and a GitHub release with it. [The README](../README.md#give-it-to-others) says what it needs. The workflow's variable `DOWNLOAD_URL` is `https://github.com/tiagoantunespt/suddenly/releases/latest/download/Suddenly.zip`, which always leads to the newest release. The page also shows the version, so press **Redeploy** in Coolify when the workflow is done. Without `DOWNLOAD_URL` the landing page has no download button and says that the app is on its way.
+It makes a signed app that Apple has checked, and a GitHub release with it. [release.md](release.md) says what it needs. The workflow's variable `DOWNLOAD_URL` is `https://github.com/tiagoantunespt/suddenly/releases/latest/download/Suddenly.zip`, which always leads to the newest release. The page also shows the version, so press **Redeploy** in Coolify when the workflow is done. Without `DOWNLOAD_URL` the landing page has no download button and says that the app is on its way.
 
 The app has to know the address of the server, which is trysuddenly.com unless `SERVER` says otherwise.
 

@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react'
 import { AbsoluteFill, Img, staticFile, useCurrentFrame } from 'remotion'
-import { camera, grip, knife, onScreen, Page, page, PRINT, photos, quiet, spots, tilts } from '../book'
+import { camera, grip, knife, onScreen, Page, PRINT, page, photos, quiet, spots, tilts } from '../book'
 import { C } from '../colors'
 import { UI } from '../fonts'
-import { card, Cursor, Hit, Narrator, pressed, Sheet, Svg, Tick } from '../ink'
-import { clamp, dice, knock, lerp, pathOf, pop, prog, rush, spread, type P } from '../lib'
-import { cut, drop, looks, noise, S, SCRIPT, script, type Look } from '../timing'
-import { along, Button, MacWindow, toolAt, Tools } from '../ui'
+import { Cursor, card, Hit, Narrator, pressed, Sheet, Svg, Tick } from '../ink'
+import { clamp, dice, knock, lerp, type P, pathOf, pop, prog, rush, spread } from '../lib'
+import { cut, drop, type Look, looks, noise, S, SCRIPT, script } from '../timing'
+import { along, Button, MacWindow, Tools, toolAt } from '../ui'
 
 /** The table everything lies on. */
 export const Table = ({ color = C.cyan, dots = '#0E8FC4' }: { color?: string; dots?: string }) => (

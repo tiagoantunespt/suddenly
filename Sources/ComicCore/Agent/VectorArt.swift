@@ -4,7 +4,8 @@ import AppKit
 /// blurs and text all work. Nothing it refers to outside itself is loaded.
 public enum VectorArt {
     public enum Failure: LocalizedError, Equatable {
-        case unreadable, empty, outside, broken(line: Int, column: Int)
+        case unreadable, empty, outside
+        case broken(line: Int, column: Int)
         public var errorDescription: String? {
             switch self {
             case .unreadable: "That isn't an SVG drawing Suddenly can read. Check that it starts with <svg …> and has a viewBox."
