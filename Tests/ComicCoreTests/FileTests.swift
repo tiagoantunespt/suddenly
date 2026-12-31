@@ -139,6 +139,15 @@ final class FileTests: XCTestCase {
         try check(3, "words with nothing around them") {
             $0.pages[0].elements = [.balloon(Balloon(kind: .plain, text: "Once", center: .zero))]
         }
+        try check(3, "a title like a book's") { $0.style.titles = .classic }
+        try check(3, "a cover for a book of its own") { $0.volume = Volume(pages: 354) }
+        try check(1, "a sound") { $0.pages[0].elements = [.effect(SoundEffect(text: "BAM!", center: .zero))] }
+        for change: (inout SoundEffect) -> Void in [{ $0.allCaps = false }, { $0.bold = false }, { $0.spacing = 0.1 }, { $0.glows = true }]
+        {
+            var x = SoundEffect(text: "The Last Ferry", center: .zero)
+            change(&x)
+            try check(3, "letters like a book's") { $0.pages[0].elements = [.effect(x)] }
+        }
         let next = try Self.saved(Comic()).replacingOccurrences(of: "\"formatVersion\" : 1", with: "\"formatVersion\" : 4")
         XCTAssertThrowsError(try ComicPackage.decode(Data(next.utf8))) { XCTAssertTrue($0.localizedDescription.contains("newer version")) }
     }

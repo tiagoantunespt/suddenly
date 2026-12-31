@@ -239,7 +239,7 @@ private struct AgentSettings: View {
                 Text("Agents on this Mac")
             } footer: {
                 Text(
-                    "Ask a connected agent for a comic and it asks what your story is about, then makes the whole thing. It can read and change the comics you have, too. You watch it work, and every step can be undone. It is told to publish only when you ask for that."
+                    "Ask a connected agent for a comic and it asks what your story is about, then makes the whole thing. It can read and change the comics you have, too. If you wrote a book, tell it where the PDF is, and it suggests pictures and a cover. You watch it work, and every step can be undone. It is told to publish only when you ask for that."
                 ).foregroundStyle(.secondary)
             }
             Section { DisclosureGroup("Another agent") { ByHand(way: setup.byHand(nil)).padding(.top, 6) } }

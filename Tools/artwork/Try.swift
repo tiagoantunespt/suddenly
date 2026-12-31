@@ -6,12 +6,14 @@ import Foundation
 /// artwork try people <file.png> <photo>…            everybody cut out
 /// artwork try stage <file.png> <script> <style> <place> NAME/role=<photo or actor>[,<photo>]…   whole pages
 /// artwork try books <file.png> [template]…            every kind of story with its covers, as a comic and as a storybook
+/// artwork try titles <file.png> [picture]…            all sorts of titles in every style, on these pictures and on plain colors
 enum Try {
     static func run(_ a: [String]) throws {
         if a.count > 5, a[0] == "stage" { return try stage(a) }
         if a.count > 1, a[0] == "cards" { return try cards(a[1]) }
         if a.count > 1, a[0] == "stories" { return try stories(a[1], Array(a.dropFirst(2))) }
         if a.count > 1, a[0] == "books" { return try books(a[1], Array(a.dropFirst(2))) }
+        if a.count > 1, a[0] == "titles" { return try titles(a[1], Array(a.dropFirst(2))) }
         if a.count > 1, a[0] == "scripts" {
             for t in StoryTemplate.all {
                 for n in max(1, t.fewest)...4 {
@@ -91,6 +93,60 @@ enum Try {
                 print(t.name, isBook ? "storybook" : "comic", "covers in", String(format: "%.2f s", Date().timeIntervalSince(start)))
                 rows.append(comic.pages.compactMap { Exporter(comic, store: store).bitmap($0, scale: 1) })
             }
+        }
+        let tall = CGFloat(rows.flatMap { $0 }.map(\.height).max() ?? 100) + 24
+        try Exporter.png(sheet(rows, tall, tight: true))!.write(to: URL(fileURLWithPath: out))
+    }
+
+    /// Covers with every style of title, one row for each picture and its back below it. Titles come in all lengths, and in more than English.
+    static func titles(_ out: String, _ pictures: [String]) throws {
+        let said = [
+            ("The Last Ferry", "Marta Vale"), ("The House at the End of the Road", "J. P. Whitcombe"), ("Ida", "Rosa Leal"),
+            ("Salt: A Family, a Boat and Forty Years of Weather", "Henrique Sousa Monteiro"), ("O Regresso dos Pássaros", "Inês Carvalho"),
+            ("Everything We Forgot to Say Before the Lights Went Out", "Tom Arkwright"),
+        ]
+        let plain = [Ink(hex: 0xF3E9D6), Ink(hex: 0x7F9BB0), Ink(hex: 0x1D2436), Ink(hex: 0xD9643A)]
+        var rows: [[CGImage]] = []
+        for i in 0..<pictures.count + plain.count {
+            var fronts: [CGImage] = []
+            var backs: [CGImage] = []
+            for style in TitleStyle.allCases {
+                let store = AssetStore()
+                var c = Comic(size: PageSize.books[2])
+                c.pages = []
+                c.putOn(.cover, store: store)
+                let panel = c.pages[0].root.panels[0].id
+                c.pages[0].elements = []
+                (c.title, c.author) = said[i % said.count]
+                c.pages[0].elements = []
+                c.pages[0].root.updatePanel(panel) { p in
+                    if i < pictures.count, let id = store.add(contentsOf: URL(fileURLWithPath: pictures[i])) {
+                        p.picture = Picture(asset: id)
+                        p.look = .original
+                    } else {
+                        let ink = plain[(i - min(i, pictures.count)) % plain.count]
+                        p.backdrop = Backdrop(kind: .flat, front: ink, back: ink)
+                    }
+                }
+                let start = Date()
+                c.entitle(in: style, store: store)
+                var blurb =
+                    "Every evening for thirty years, Ada has watched the ferry come in. Tonight it doesn’t.\n\nWhat she finds on the empty quay will take "
+                    + "her across the water for the first time, and back to a promise nobody else remembers."
+                // As long as they are on most books.
+                if i > 0 {
+                    blurb +=
+                        " In a town where every door has a story behind it and every story leaves something out, she will have to decide which "
+                        + "of the living to believe, and which of the dead to forgive.\n\nA novel about waiting, about the sea, and about the people "
+                        + "who come back when it is almost too late.\n\n“Quiet, funny and very hard to put down.”"
+                }
+                c.putOn(.back, saying: blurb, store: store)
+                print(said[i % said.count].0, style.name, String(format: "%.2f s", Date().timeIntervalSince(start)))
+                fronts.append(Exporter(c, store: store).bitmap(c.pages[0], scale: 0.9)!)
+                backs.append(Exporter(c, store: store).bitmap(c.pages.last!, scale: 0.9)!)
+            }
+            rows.append(fronts)
+            if i % 3 == 0 { rows.append(backs) }
         }
         let tall = CGFloat(rows.flatMap { $0 }.map(\.height).max() ?? 100) + 24
         try Exporter.png(sheet(rows, tall, tight: true))!.write(to: URL(fileURLWithPath: out))

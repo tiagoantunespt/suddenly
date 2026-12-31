@@ -139,6 +139,7 @@ enum Rehearsal {
             o.format = Exporter.Format.allCases.first { $0.rawValue == url.pathExtension } ?? .png
             o.fine = 0
             o.reveal = false
+            o.volume = try front().editor.comic.volume ?? Volume(pages: 354)
             ExportPanel.export(try front().editor, o, to: url)
         case "link": Links.open(URL(string: rest)!)
         case "agent":
@@ -155,6 +156,10 @@ enum Rehearsal {
             guard let s = Guide.Step.allCases.first(where: { "\($0)" == rest }) else { throw Problem("no such step") }
             Guide.shared.go(s)
         case "idea": Guide.shared.change("Change Idea", merge: "idea") { $1.idea = rest }
+        case "titles":
+            // “titles classic” sets the title on the cover like a book’s.
+            guard let kind = TitleStyle(rawValue: rest) else { throw Problem("no such letters") }
+            try front().editor.entitle(in: kind)
         case "tell":
             // “tell storybook” or “tell comic”, for the comic being planned or the one that is open.
             if now().plan == nil {
@@ -349,7 +354,7 @@ enum Rehearsal {
             return [seen.midX, seen.midY]
         }
         func tweak() -> String {
-            switch roll(20) {
+            switch roll(22) {
             case 0:
                 let l = pick(Look.allCases)
                 e.editPanels("Change Look") { $0.look = l }
@@ -440,6 +445,19 @@ enum Rehearsal {
                 let on = e.page.words == nil
                 if e.page.role == nil { e.makeRoomForWords(on) }
                 return "words on this page: \(on)"
+            case 19:
+                let t = pick(TitleStyle.allCases)
+                e.entitle(in: t)
+                return "titles \(t)"
+            case 20:
+                let v = some(-0.08...0.6)
+                let c = roll(2) == 0
+                e.editEffect("Letter Spacing", merge: "spacing") {
+                    $0.spacing = v
+                    $0.allCaps = c
+                    $0.glows = !c
+                }
+                return "spacing \(v)"
             default:
                 guard e.comic.pages.count > 1 else { return "nothing" }
                 let a = roll(e.comic.pages.count)
@@ -927,6 +945,21 @@ enum Rehearsal {
             case "told": e.comic.told(on: page)?.text ?? "nothing"
             case "storybook": e.comic.style.storybook == nil ? "no" : "yes"
             case "author": e.comic.author ?? "nobody"
+            case "titles": (e.comic.style.titles ?? .comic).rawValue
+            // The fonts on this page, from the first element to the last.
+            case "fonts":
+                page.elements.compactMap { x -> String? in
+                    switch x {
+                    case .effect(let s): s.font
+                    case .balloon(let b): b.font ?? e.comic.style.letteringFont
+                    case .sticker: nil
+                    }
+                }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.joined(separator: ", ")
+            // Whether the big letters on this page are light or dark, from the first to the last.
+            case "ink":
+                page.elements.compactMap { if case .effect(let x) = $0 { x.top.luminance > 0.5 ? "light" : "dark" } else { nil } }
+                    .reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.joined(separator: ", ")
+            case "volume": e.comic.volume.map { "\($0.pages) \($0.paper.rawValue)" } ?? "none"
             case "panels": "\(page.root.panels.count)"
             case "pictures": "\(page.root.panels.filter { $0.picture != nil }.count)"
             case "elements": "\(page.elements.count)"

@@ -340,8 +340,14 @@ private struct CoverPart: View {
                     c.title = v.isEmpty ? "Untitled" : v
                 }
                 line("By", editor.comic.author ?? "", "Who made it") { c, v in c.author = v.isEmpty ? nil : v }
+                TitleStyles(editor: editor)
             }
-            Button("Make It Anew") { editor.putOn(role) }.help("With the title, the people and the pictures there are now")
+            HStack {
+                Button("Make It Anew") { editor.putOn(role) }.help("With the title, the people and the pictures there are now")
+                Button("Export Cover…") {
+                    if let window = editor.window { ExportPanel.show(for: editor, over: window, as: .cover) }
+                }.help("The back, the spine and the front in one PDF, for a printed book")
+            }
         }
     }
 
@@ -353,6 +359,26 @@ private struct CoverPart: View {
                 text: Binding(get: { text }, set: { v in editor.change("Cover \(label)", merge: "cover-\(label)") { set(&$0, v) } }),
                 prompt: Text(hint)
             ).labelsHidden().textFieldStyle(.roundedBorder).controlSize(.regular)
+        }
+    }
+}
+
+/// The title in every kind of letters.
+private struct TitleStyles: View {
+    @ObservedObject var editor: Editor
+
+    var body: some View {
+        let title = editor.comic.title.isEmpty || editor.comic.title == "Untitled" ? "The Title" : editor.comic.title
+        let now = editor.comic.style.titles ?? .comic
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+            ForEach(TitleStyle.allCases, id: \.self) { kind in
+                Tile(name: kind.name, on: kind == now, action: { editor.entitle(in: kind) }) {
+                    Drawing { ctx, size in
+                        let room = CGSize(width: size.width - 16, height: size.height - 14)
+                        sample(kind.sample(title, in: room).map(Element.effect), ctx, size, 1)
+                    }.frame(height: 62).background(Color(cgColor: Ink(hex: 0x2B3950).cgColor))
+                }.help("Sets the title in these letters, light or dark, whichever suits the picture")
+            }
         }
     }
 }
@@ -630,24 +656,19 @@ struct EffectPane: View {
     var effect: SoundEffect
 
     var body: some View {
-        Part(title: "Sound Effect") {
+        let isTitle = effect.isSetLikeABook
+        Part(title: isTitle ? "Letters" : "Sound Effect") {
             TextField(
-                "Sound",
+                isTitle ? "Words" : "Sound",
                 text: Binding(get: { effect.text }, set: { v in editor.editEffect("Typing", merge: "typing-\(effect.id)") { $0.text = v } })
             ).textFieldStyle(.roundedBorder).controlSize(.regular)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-                ForEach(EffectPreset.all) { p in
-                    Tile(name: p.sample.capitalized, on: false, showsName: false, action: { apply(p) }) {
-                        Drawing { ctx, size in
-                            var e = p.effect()
-                            e.id = PanelPane.steady
-                            let r = EffectArt(e).reach(e)
-                            sample(
-                                [.effect(e)], ctx, size,
-                                min((size.width - 8) / r.width, (size.height - 8) / (r.height + r.width * abs(sin(e.rotation)) * 0.6)))
-                        }.frame(height: 50).background(Color(cgColor: Ink(hex: 0xE9EEF1).cgColor))
-                    }
-                }
+            if isTitle {
+                Toggle(
+                    "Capitals only",
+                    isOn: Binding(get: { effect.allCaps ?? true }, set: { v in editor.editEffect("Capitals") { $0.allCaps = v } }))
+                Toggle("Bold", isOn: Binding(get: { effect.bold ?? true }, set: { v in editor.editEffect("Bold") { $0.bold = v } }))
+            } else {
+                presets
             }
         }
         Part(title: "Shape") {
@@ -674,15 +695,45 @@ struct EffectPane: View {
             Dial(label: "Outline", value: effect.outlineWidth, range: 0...10) { v in
                 editor.editEffect("Outline", merge: "outline") { $0.outlineWidth = v }
             }
-            FontMenu(current: effect.font, suited: LetteringFonts.effectFamilies) { v in editor.editEffect("Font") { $0.font = v } }
+            if isTitle {
+                Dial(label: "Spacing", value: effect.spacing ?? 0, range: -0.08...0.6) { v in
+                    editor.editEffect("Letter Spacing", merge: "spacing") { $0.spacing = abs(v) < 0.01 ? 0 : v }
+                }
+            }
+            FontMenu(current: effect.font, suited: isTitle ? LetteringFonts.titleFamilies : LetteringFonts.effectFamilies) { v in
+                editor.editEffect("Font") { $0.font = v }
+            }
         }
         Part(title: "Colors") {
             InkWell(label: "Top", ink: effect.top) { v in editor.editEffect("Color", merge: "etop") { $0.top = v ?? .yellow } }
             InkWell(label: "Bottom", ink: effect.bottom) { v in editor.editEffect("Color", merge: "ebottom") { $0.bottom = v ?? .orange } }
             InkWell(label: "Outline", ink: effect.outline) { v in editor.editEffect("Color", merge: "eline") { $0.outline = v ?? .black } }
             InkWell(label: "Halo", ink: effect.halo, allowsNone: true) { v in editor.editEffect("Color", merge: "ehalo") { $0.halo = v } }
+            if isTitle, effect.halo != nil {
+                Toggle(
+                    "Halo fades away",
+                    isOn: Binding(get: { effect.glows ?? false }, set: { v in editor.editEffect("Halo") { $0.glows = v } })
+                )
+            }
             InkWell(label: "Burst behind", ink: effect.burst, allowsNone: true) { v in
                 editor.editEffect("Color", merge: "eburst") { $0.burst = v }
+            }
+        }
+    }
+
+    private var presets: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+            ForEach(EffectPreset.all) { p in
+                Tile(name: p.sample.capitalized, on: false, showsName: false, action: { apply(p) }) {
+                    Drawing { ctx, size in
+                        var e = p.effect()
+                        e.id = PanelPane.steady
+                        let r = EffectArt(e).reach(e)
+                        sample(
+                            [.effect(e)], ctx, size,
+                            min((size.width - 8) / r.width, (size.height - 8) / (r.height + r.width * abs(sin(e.rotation)) * 0.6)))
+                    }.frame(height: 50).background(Color(cgColor: Ink(hex: 0xE9EEF1).cgColor))
+                }
             }
         }
     }

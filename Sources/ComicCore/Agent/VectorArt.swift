@@ -17,8 +17,9 @@ public enum VectorArt {
         }
     }
 
-    /// `longest` is the picture's longer side in pixels.
-    public static func render(_ svg: String, longest: CGFloat = 2000) throws -> CGImage {
+    /// `longest` is the picture's longer side in pixels. When left out it is enough to print: agents draw in the size a panel has on its page,
+    /// and printers ask for 300 dots per inch, with a little more around the edges.
+    public static func render(_ svg: String, longest: CGFloat? = nil) throws -> CGImage {
         LetteringFonts.register()
         var text = svg.trimmingCharacters(in: .whitespacesAndNewlines)
         // Often left out by people and agents alike.
@@ -35,7 +36,8 @@ public enum VectorArt {
         guard text.firstMatch(of: #/<(?:image|use|feImage)\s[^>]*?href\s*=\s*["'](?!\s*(?:#|data:))/#.ignoresCase()) == nil else {
             throw Failure.outside
         }
-        let k = longest / max(image.size.width, image.size.height)
+        let side = max(image.size.width, image.size.height)
+        let k = (longest ?? min(4000, max(2000, side / 72 * 324))) / side
         let w = max(1, Int(image.size.width * k))
         let h = max(1, Int(image.size.height * k))
         guard

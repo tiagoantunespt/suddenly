@@ -345,8 +345,17 @@ public final class PageRenderer {
                 ctx.restoreGState()
             }
         }
-        if let halo = e.halo { block(e.outlineWidth * 2 + max(4, e.size * 0.09), halo) }
-        block(e.outlineWidth * 2, e.outline)
+        if let halo = e.halo, e.glows == true {
+            for ring in EffectArt.fading {
+                ctx.setStrokeColor(halo.with(alpha: halo.a * ring.alpha).cgColor)
+                ctx.setLineWidth(e.outlineWidth * 2 + EffectArt.glow(e) * 2 * ring.reach)
+                ctx.addPath(art.letters)
+                ctx.strokePath()
+            }
+        } else if let halo = e.halo {
+            block(e.outlineWidth * 2 + max(4, e.size * 0.09), halo)
+        }
+        if e.outlineWidth > 0 || e.depth > 0 { block(e.outlineWidth * 2, e.outline) }
         ctx.addPath(art.letters)
         ctx.clip()
         let r = art.bounds

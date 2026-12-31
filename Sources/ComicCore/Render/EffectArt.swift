@@ -6,14 +6,12 @@ import Foundation
 public struct EffectArt {
     public var letters: CGPath
     public var bounds: CGRect
+    /// What the letters stand on, before they were bent. Lines that are set below each other go by it, whatever hangs down from them.
+    public var baseline: CGFloat
 
     public init(_ e: SoundEffect) {
-        let probe = LetteringFonts.font(e.font, size: 100, bold: true)
-        let cap = max(CTFontGetCapHeight(probe), 1)
-        let font = LetteringFonts.font(e.font, size: CGFloat(e.size) / cap * 100, bold: true)
-        let text = LetteringRules.capitals(e.text.isEmpty ? " " : e.text, alternates: LetteringFonts.hasAlternates(e.font))
-        let line = CTLineCreateWithAttributedString(
-            NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
+        let font = Self.font(e)
+        let line = Self.line(e, font)
         var dice = Dice(e.id)
         let all = CGMutablePath()
         var count = 0
@@ -49,14 +47,46 @@ public struct EffectArt {
         var center = CGAffineTransform(translationX: -done.midX, y: -done.midY)
         letters = bent.copy(using: &center) ?? bent
         bounds = done.offsetBy(dx: -done.midX, dy: -done.midY)
+        baseline = -done.midY
+    }
+
+    /// The font these letters are cut from, in the size that makes its capitals as high as they should be.
+    static func font(_ e: SoundEffect) -> CTFont {
+        let probe = LetteringFonts.font(e.font, size: 100, bold: e.bold ?? true)
+        return LetteringFonts.font(e.font, size: CGFloat(e.size) / max(CTFontGetCapHeight(probe), 1) * 100, bold: e.bold ?? true)
+    }
+
+    private static func line(_ e: SoundEffect, _ font: CTFont) -> CTLine {
+        let ours = LetteringFonts.hasAlternates(e.font)
+        let said = e.text.isEmpty ? " " : e.text
+        // Our own fonts have no small letters.
+        let text = e.allCaps == false && !ours ? said : LetteringRules.capitals(said, alternates: ours)
+        var attributes = [NSAttributedString.Key(kCTFontAttributeName as String): font as Any]
+        if let s = e.spacing { attributes[NSAttributedString.Key(kCTTrackingAttributeName as String)] = s * e.size }
+        return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
+    }
+
+    /// How much room these letters take in a line, without drawing them.
+    static func width(_ e: SoundEffect) -> CGFloat {
+        max(0, CGFloat(CTLineGetTypographicBounds(line(e, font(e)), nil, nil, nil)) - (e.spacing ?? 0) * e.size)
     }
 
     /// Everything that gets drawn, including the star, before turning.
     public func reach(_ e: SoundEffect) -> CGRect {
         let r = e.burst == nil ? bounds : Self.star(around: bounds, seed: e.id).boundingBoxOfPath
-        let edge = e.outlineWidth + (e.halo == nil ? 0 : max(4, e.size * 0.09) / 2) + e.depth
+        let edge = e.outlineWidth + (e.halo == nil ? 0 : e.glows == true ? Self.glow(e) : max(4, e.size * 0.09) / 2) + e.depth
         return r.insetBy(dx: -edge, dy: -edge)
     }
+
+    /// How far a halo that fades out goes.
+    static func glow(_ e: SoundEffect) -> CGFloat { max(6, e.size * 0.5) }
+    /// The strokes it is made of, the widest first: how far each goes, and how much of it lets the picture through. A shadow would do the same,
+    /// but it comes out different at every size a page is drawn in, and as a picture in a PDF.
+    static let fading: [(reach: CGFloat, alpha: Double)] = {
+        let n = 18
+        func seen(_ i: Int) -> Double { i > n ? 0 : pow(1 - (Double(i) - 0.5) / Double(n), 1.7) }
+        return (1...n).reversed().map { i in (CGFloat(i) / CGFloat(n), 1 - (1 - seen(i)) / (1 - seen(i + 1))) }
+    }()
 
     static func warp(_ path: CGPath, in box: CGRect, _ shape: SoundEffect.Shape, _ amount: CGFloat) -> CGPath {
         let w = max(box.width, 1)

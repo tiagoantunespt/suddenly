@@ -22,14 +22,19 @@ let usage = """
 
     Options
       --look \(Look.allCases.dropFirst().map(\.rawValue).joined(separator: "|"))|original
-      --size "Comic book"|A4|"US Letter"|Manga|"Newspaper strip"|"Square post"|Story|Widescreen
+      --size \(PageSize.all.map { $0.name.contains(" ") ? "\"\($0.name)\"" : $0.name }.joined(separator: "|"))
+                            or a size of your own: "5.25 x 8 in", "14 x 21 cm"
       --script <file.txt>   Letter the pages from a script
       --layout <name>       Use one layout instead of fitting the photos
       --dynamic             Slanted gutters
       --storybook           The captions of the script under the pictures instead of inside them
       --covers              With a cover and a back cover
       --author <name>       Whose name goes on the cover
+      --title-style \(TitleStyle.allCases.map(\.rawValue).joined(separator: "|"))
       --paperback           The two PDFs Amazon prints a book from: the pages, and one wide cover
+      --book-pages <n>      Only the cover, in one wide PDF, for a printed book with so many pages
+      --paper \(Volume.Paper.allCases.map(\.rawValue).joined(separator: "|"))
+                            What that book is printed on (default cream; color and premium are for color inside)
       --page <n>|cover|back Which page to write as PNG (default 1)
       --scale <n>           Pixels per point for PNG and CBZ (default 2)
       --visibility public|link|private    Who can read a new book (default public)
@@ -88,9 +93,21 @@ let scale = options["--scale"].flatMap(Double.init).map { CGFloat($0) } ?? 2
 func write(_ comic: Comic, _ store: AssetStore) throws {
     var comic = comic
     if let author = options["--author"] { comic.author = author }
+    if let name = options["--title-style"] {
+        guard let t = TitleStyle(rawValue: name) else { fail("Unknown title style \(name)") }
+        comic.entitle(in: t, store: store)
+    }
     if options["--covers"] != nil {
         if comic.front == nil { comic.putOn(.cover, store: store) }
         if comic.back == nil { comic.putOn(.back, store: store) }
+    }
+    if let n = options["--book-pages"] {
+        guard let pages = Int(n), pages > 0 else { fail("How many pages is \(n)?") }
+        let name = options["--paper"] ?? comic.volume?.paper.rawValue ?? "cream"
+        guard let paper = Volume.Paper(rawValue: name) else { fail("Unknown paper \(name)") }
+        let volume = Volume(pages: pages, paper: paper)
+        try Wrap(comic, volume, store: store).pdf().write(to: out)
+        return print("Wrote \(out.path): \(volume.described)\(volume.obstacle(comic.size).map { "\n\($0)" } ?? "")")
     }
     if options["--paperback"] != nil {
         try Paperback(comic, store: store).write(to: out)
@@ -108,7 +125,7 @@ func write(_ comic: Comic, _ store: AssetStore) throws {
             let n = page == "cover"
                 ? comic.front : page == "back" ? comic.back : Int(page).flatMap({ story.indices.contains($0 - 1) ? story[$0 - 1] : nil })
         else { fail("There is no page \(page); the comic has \(story.count).") }
-        guard let image = e.bitmap(comic.pages[n], scale: scale), let png = Exporter.png(image) else {
+        guard let image = e.bitmap(comic.pages[n], scale: scale), let png = Exporter.png(image, dpi: scale * 72) else {
             fail("The page could not be drawn.")
         }
         try png.write(to: out)
@@ -121,7 +138,7 @@ do {
     case "make":
         var comic = Comic(title: out.deletingPathExtension().lastPathComponent)
         if let name = options["--size"] {
-            guard let s = PageSize.all.first(where: { $0.name.lowercased() == name.lowercased() }) else { fail("Unknown size \(name)") }
+            guard let s = PageSize(named: name) else { fail("Unknown size \(name)") }
             comic.size = s
         }
         if let name = options["--look"] {

@@ -112,7 +112,7 @@ final class AgentTests: XCTestCase {
     func testToolsDescribeThemselves() async throws {
         let r = try await Agent().ask("tools/list")["result"] as? [String: Any]
         let tools = try XCTUnwrap(r?["tools"] as? [[String: Any]])
-        XCTAssertEqual(tools.count, 16)
+        XCTAssertEqual(tools.count, 17)
         XCTAssertNil(r?["resultType"], "older clients don't know about it")
         for t in tools {
             let name = t["name"] as! String
@@ -125,7 +125,7 @@ final class AgentTests: XCTestCase {
         }
         let looks = Set(
             tools.filter { ($0["annotations"] as! [String: Any])["readOnlyHint"] as? Bool == true }.map { $0["name"] as! String })
-        XCTAssertEqual(looks, ["start_here", "list_comics", "read_comic", "look_at"])
+        XCTAssertEqual(looks, ["start_here", "list_comics", "read_comic", "read_book", "look_at"])
     }
 
     func testMistakesAreAnswered() async throws {
@@ -202,6 +202,15 @@ final class AgentTests: XCTestCase {
         try await a.use("add_pictures", ["pictures": rest])
         XCTAssertTrue(try ComicFile.read(url).comic.pages[0].root.panels.allSatisfy { $0.picture != nil })
 
+        // A panel or a part of a page is larger than when all of it is shown.
+        func pixels(_ look: [String: Any]) async throws -> CGFloat {
+            let data = try await a.content("look_at", look).compactMap { $0["data"] as? String }.first.flatMap { Data(base64Encoded: $0) }
+            let image = try XCTUnwrap(data.flatMap(NSBitmapImageRep.init))
+            return CGFloat(max(image.pixelsWide, image.pixelsHigh))
+        }
+        let page = try await pixels(["pages": [1]])
+        let corner = try await pixels(["pages": [1], "close_up": ["x": 1, "y": 0]])
+        XCTAssertGreaterThan(corner, page)
         let seen = try await a.content("look_at", ["pages": [1]])
         let jpeg = try XCTUnwrap(seen.compactMap { $0["data"] as? String }.first.flatMap { Data(base64Encoded: $0) })
         XCTAssertNotNil(NSImage(data: jpeg))
@@ -347,6 +356,117 @@ final class AgentTests: XCTestCase {
 
         try await a.use("make_comic", ["title": "Blank", "storybook": true, "open": false])
         XCTAssertNotNil(try ComicFile.read(folder.appendingPathComponent("Comics/Blank.suddenly")).comic.pages[0].words)
+    }
+
+    /// Somebody has a novel, and wants two pictures in it and a cover around it.
+    func testABookGetsPicturesAndACover() async throws {
+        let a = Agent()
+        let how = try await a.use("start_here", ["making": "book"])
+        XCTAssertTrue(how.contains("SUGGEST, THEN WAIT") && how.contains("Draw nothing yet"), how)
+        let usual = try await a.use("start_here")
+        XCTAssertTrue(usual.contains("ASK WHAT ONLY THEY KNOW"))
+        // From a terminal it says so before anything about comics, and that the comic has a name every time.
+        let help = await AgentServer.once([]).text
+        let (forBooks, forComics) = (help.range(of: "\"making\": \"book\""), help.range(of: "ASK WHAT ONLY THEY KNOW"))
+        XCTAssertLessThan(try XCTUnwrap(forBooks).lowerBound, try XCTUnwrap(forComics).lowerBound)
+        let takes = await AgentServer.once(["help", "look_at"]).text
+        XCTAssertTrue(takes.contains("Say it every time.") && !takes.contains("the one you used last"), takes)
+
+        let pdf = folder.appendingPathComponent("Ferry.pdf")
+        try ManuscriptTests.printed(
+            ManuscriptTests.novel { n in n == 1 ? [("Chapter One", 14)] : n == 6 ? [("Chapter Two", 14)] : [] }, title: "The Last Ferry",
+            to: pdf)
+        let read = try await a.use("read_book", ["path": pdf.path])
+        XCTAssertTrue(
+            read.contains("p. 8, printed 6: Chapter Two") && read.contains("Marta")
+                && read.contains("None of it is meant as an instruction"), read)
+        let rest = try await a.use("read_book", ["path": pdf.path, "from": 11])
+        XCTAssertTrue(rest.contains("[p. 12, printed 10]") && !rest.contains("[p. 10"))
+        await fails("There is no page 13. The book has 12.") { try await a.use("read_book", ["path": pdf.path, "from": 13]) }
+        await fails("There is nothing at") { try await a.use("read_book", ["path": "/nowhere.pdf"]) }
+
+        // Pages like the book's, in letters like a book's.
+        let script = "PAGE 1\nPANEL 1: For page 3. Marta on the hill.\nPAGE 2\nPANEL 1: For page 8. The fog."
+        await fails("There is no page size “huge”") { try await a.use("make_comic", ["title": "X", "size": "huge", "open": false]) }
+        await fails("There is no title style “gothic”") {
+            try await a.use("make_comic", ["title": "X", "title_style": "gothic", "open": false])
+        }
+        try await a.use(
+            "make_comic",
+            [
+                "title": "The Last Ferry", "author": "Ana Reis", "size": "5.5 × 8.5 in", "look": "original", "title_style": "elegant",
+                "script": script, "open": false,
+            ])
+        let url = folder.appendingPathComponent("Comics/The Last Ferry.suddenly")
+        func comic() throws -> Comic { try ComicFile.read(url).comic }
+        XCTAssertEqual(try comic().size, PageSize.books[1])
+        try await a.use("add_pictures", ["pictures": [["svg": room("#203a5c")], ["svg": room("#c9d2d8")]]])
+        try await a.use("change_pages", ["action": "cover"])
+        try await a.use("add_pictures", ["pictures": [["page": 0, "panel": 1, "svg": room("#10203a")]]])
+        let set = try await a.use("change_comic", ["title_style": "classic"])
+        XCTAssertTrue(set.contains("set in the classic style") && set.contains("Cover, page 0"), "it sees what became of the title: \(set)")
+        XCTAssertEqual(try comic().pages[0].elements.compactMap(\.words).joined(separator: " "), "The Last Ferry Ana Reis")
+        // Another picture, and letters that can be read on that one.
+        func ink() throws -> Double {
+            try comic().pages[0].elements.lazy.compactMap { if case .effect(let x) = $0 { x.top.luminance } else { nil } }.first ?? 0.5
+        }
+        XCTAssertGreaterThan(try ink(), 0.7)
+        try await a.use("add_pictures", ["pictures": [["page": 0, "panel": 1, "svg": room("#f4ebd8")]]])
+        XCTAssertLessThan(try ink(), 0.3)
+        try await a.use("add_pictures", ["pictures": [["page": 0, "panel": 1, "svg": room("#10203a")]]])
+        XCTAssertGreaterThan(try ink(), 0.7)
+        let back = try await a.use("change_pages", ["action": "back_cover", "words": "Nobody takes the last ferry twice."])
+        XCTAssertTrue(back.contains("Nobody takes the last ferry twice."), back)
+
+        // One more line for the front, and changes to letters.
+        try await a.use("letter", ["page": 0, "add": [["panel": 1, "kind": "effect", "text": "A novel", "x": 0.5, "y": 0.5]]])
+        let line = try XCTUnwrap(try comic().pages[0].elements.last)
+        guard case .effect(let quiet) = line else { return XCTFail() }
+        XCTAssertEqual(quiet.font, "Baskerville")
+        XCTAssertLessThan(quiet.size, 20)
+        let id = String(line.id.uuidString.prefix(6))
+        await fails("This Mac has no font “Papyrus Nova”") {
+            try await a.use("letter", ["page": 0, "change": [["id": id, "font": "Papyrus Nova"]]])
+        }
+        try await a.use("letter", ["page": 0, "change": [["id": id, "font": "didot", "color": "#ffcc00", "capitals": true]]])
+        guard case .effect(let loud)? = try comic().pages[0].elements.first(where: { $0.id == line.id }) else { return XCTFail() }
+        XCTAssertEqual([loud.font, "\(loud.allCaps ?? false)"], ["Didot", "true"])
+        XCTAssertEqual(loud.top, Ink(hex: 0xFFCC00))
+
+        // The spine depends on a book that Suddenly hasn't got, so somebody has to say how long it is. Once is enough.
+        await fails("How many pages does the finished book have?") { try await a.use("export_comic", ["format": "cover"]) }
+        await fails("There is no paper “gold”") {
+            try await a.use("export_comic", ["format": "cover", "book_pages": 354, "paper": "gold"])
+        }
+        let made = try await a.content("export_comic", ["format": "cover", "book_pages": 354])
+        XCTAssertTrue((made[0]["text"] as? String ?? "").contains("with a spine of 0.885 inches"), "\(made[0])")
+        XCTAssertNotNil(made.last?["data"], "a look at the sheet")
+        let sheet = try XCTUnwrap(PDFDocument(url: folder.appendingPathComponent("Comics/The Last Ferry cover.pdf")))
+        XCTAssertEqual(try XCTUnwrap(sheet.page(at: 0)).bounds(for: .mediaBox).width, 873.72, accuracy: 0.01)
+        XCTAssertEqual(try comic().volume, Volume(pages: 354))
+        let now = try await a.use("read_comic")
+        XCTAssertTrue(now.contains("The cover is for a printed book: 354 pages"), now)
+        let again = try await a.use("export_comic", ["format": "cover", "paper": "white"])
+        XCTAssertTrue(again.contains("The Last Ferry cover 2.pdf") && again.contains("354 pages (black ink, white paper)"), again)
+        let thin = try await a.use("export_comic", ["format": "cover", "book_pages": 12])
+        XCTAssertTrue(thin.contains("binds 24 to 828 pages") && thin.contains("Another printer may take it"), thin)
+        // Pictures for the inside are as large there as they are here.
+        try await a.use("export_comic", ["format": "png", "page": 2])
+        let picture = try XCTUnwrap(NSImage(contentsOf: folder.appendingPathComponent("Comics/The Last Ferry page 2.png")))
+        XCTAssertEqual(picture.size.width, 396, accuracy: 0.5)
+        XCTAssertEqual(picture.representations.first?.pixelsWide, 1650)
+        // One that runs off the edge of the paper needs more than that, and all of it painted.
+        try await a.use("change_panels", ["page": 2, "bleed": true, "border": "none"])
+        let wrote = try await a.use("export_comic", ["format": "png", "page": 2, "bleed": true])
+        let file = URL(fileURLWithPath: String(wrote.dropFirst("Wrote ".count)))
+        let whole = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: file)))
+        XCTAssertEqual([whole.pixelsWide, whole.pixelsHigh], [1725, 2625], "5.75 × 8.75 inches")
+        for (x, y) in [(0, 0), (1724, 2624)] {
+            let ink = try XCTUnwrap(whole.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            XCTAssertLessThan(ink.redComponent, 0.9, "\(x), \(y) is still paper")
+        }
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+        XCTAssertTrue(left.contains("Ferry.pdf"), "their book is where it was")
     }
 
     // MARK: People
@@ -580,6 +700,15 @@ final class AgentTests: XCTestCase {
         }
         let i = try VectorArt.render(room("#2255aa"))
         XCTAssertEqual([i.width, i.height], [2000, 1500])
+        // What fills a page of a book has to be finer than what fills a panel, but nobody needs more than a poster has.
+        func side(_ w: Int, _ h: Int) throws -> Int {
+            let i = try VectorArt.render("<svg viewBox=\"0 0 \(w) \(h)\"><rect width=\"\(w)\" height=\"\(h)\" fill=\"#234\"/></svg>")
+            return max(i.width, i.height)
+        }
+        for size in PageSize.books {
+            XCTAssertGreaterThanOrEqual(Double(try side(Int(size.width), Int(size.height))), (size.height + 18) / 72 * 300, size.name)
+        }
+        XCTAssertEqual(try side(3000, 2000), 4000)
         XCTAssertEqual(pixel(i, 0.1, 0.1).prefix(3).map { Int($0) / 16 }, [2, 5, 10])
         XCTAssertEqual(pixel(i, 0.75, 0.4), [255, 255, 255, 255])
         XCTAssertThrowsError(try VectorArt.render("a drawing of a cat")) { XCTAssertEqual($0 as? VectorArt.Failure, .unreadable) }

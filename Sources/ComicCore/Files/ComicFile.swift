@@ -148,6 +148,7 @@ extension Comic {
         keep(\.drawn)
         keep(\.drawnIn)
         keep(\.sheet)
+        keep(\.volume)
         func byID(_ p: [Page]) -> [UUID: Page] { Dictionary(p.map { ($0.id, $0) }) { a, _ in a } }
         let was = byID(base.pages)
         let mine = byID(pages)

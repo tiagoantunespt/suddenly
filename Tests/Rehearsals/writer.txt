@@ -1,0 +1,78 @@
+# A cover for a book somebody wrote: its title in book letters, changed by hand, and the sheet a printer needs, with its spine.
+# Positions are in points from the top left of the window. Clicks are on the page.
+appearance light
+blank Book 5.5 × 8.5 in
+size 1440 900
+awake
+menu Page>Add Cover
+idle
+menu Page>Add Back Cover
+idle
+menu Page>Previous Page
+menu Page>Previous Page
+expect place Cover
+expect titles comic
+shot $OUT/t1.png
+# “Classic”, then “Bold”.
+tap 1368 191
+idle
+expect titles classic
+expect fonts Baskerville
+shot $OUT/t2.png
+tap 1368 278
+idle
+expect titles bold
+expect fonts Futura
+undo
+expect titles classic
+# The back goes along, and one undo brings back both.
+menu Page>Next Page
+menu Page>Next Page
+expect place Back cover
+expect fonts Baskerville
+shot $OUT/t3.png
+undo
+expect place Cover
+expect fonts Suddenly Boom
+redo
+expect place Back cover
+expect fonts Baskerville
+menu Page>Previous Page
+menu Page>Previous Page
+# The title is typed where the cover is, and set anew in the same letters.
+tap 1310 104
+key delete
+type The Last Ferry
+expect title The Last Ferry
+shot $OUT/t4.png
+key escape
+# One line of it can be changed by itself.
+click 198 108
+expect words Last
+shot $OUT/t5.png
+key escape
+# Another picture behind it, and letters that can be read on that one. One undo takes back both.
+expect ink dark
+drop 198 400 /Library/User Pictures/Sports/8ball.heic
+idle
+expect pictures 1
+expect ink light
+shot $OUT/t7.png
+undo
+expect pictures 0
+expect ink dark
+# The spine is as wide as the finished book is thick, which has to be asked once.
+expect volume none
+export $OUT/Sheet.cover
+idle
+expect notice Exported Sheet.cover.
+expect volume 354 cream
+undo
+expect volume none
+redo
+save $OUT/Ferry.suddenly
+autosave
+# “Export Cover…”, with everything filled in from last time.
+tap 1338 520
+wait 1
+shot $OUT/t6.png

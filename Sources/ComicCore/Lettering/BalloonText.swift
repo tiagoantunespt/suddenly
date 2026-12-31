@@ -45,7 +45,9 @@ public struct BalloonText {
         let strong = LetteringFonts.font(family, size: size, bold: true, italic: true)
         capHeight = CTFontGetCapHeight(plain)
         let color = (balloon.textColor ?? (balloon.kind == .whisper ? Ink(hex: 0x5A5A66) : .black)).cgColor
-        let caps = book == nil && style.allCaps || LetteringFonts.hasAlternates(family)
+        // Plain words in a font of their own are somebody's prose, on the back of a book for one.
+        let isProse = book != nil || balloon.kind == .plain && balloon.font != nil
+        let caps = !isProse && style.allCaps || LetteringFonts.hasAlternates(family)
         let words = Self.words(
             balloon.text, plain: plain, strong: strong, color: color, caps: caps, alternates: LetteringFonts.hasAlternates(family))
         let space = CGFloat(

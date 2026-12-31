@@ -59,6 +59,20 @@ public enum LetteringFonts {
         "American Typewriter", defaultFamily,
     ])
 
+    /// For titles that are set like a book's.
+    public static let titleFamilies: [String] = installed([
+        "Baskerville", "Didot", "Futura", "Avenir Next", "American Typewriter", "SignPainter", "Chalkboard SE", "Bodoni 72", "Big Caslon",
+        "Georgia", "Hoefler Text", "Gill Sans", "Optima", "Rockwell", "DIN Condensed", effectFamily, defaultFamily,
+    ])
+
+    /// A font of this Mac by the name somebody calls it. nil when it has none like that.
+    public static func family(_ name: String) -> String? {
+        let wanted = name.trimmingCharacters(in: .whitespaces)
+        return ([defaultFamily, effectFamily] + NSFontManager.shared.availableFontFamilies).first {
+            $0.compare(wanted, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }
+    }
+
     private static func installed(_ names: [String]) -> [String] {
         register()
         return names.filter { NSFontManager.shared.availableMembers(ofFontFamily: $0) != nil || $0.hasPrefix("Suddenly") }

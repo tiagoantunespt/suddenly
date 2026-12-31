@@ -9,12 +9,15 @@ public struct Exporter {
         case pdf, png, cbz
         /// Two PDFs in a folder.
         case paperback
+        /// The cover alone, for a book that was written somewhere else.
+        case cover
         public var name: String {
             switch self {
             case .pdf: "PDF"
             case .png: "PNG images"
             case .cbz: "Comic archive (CBZ)"
             case .paperback: "Paperback, for Amazon"
+            case .cover: "Book cover, for Amazon"
             }
         }
     }
@@ -38,17 +41,22 @@ public struct Exporter {
         self.store = store
     }
 
-    public func bitmap(_ page: Page, scale: CGFloat) -> CGImage? {
-        let w = Int((comic.size.width * scale).rounded())
-        let h = Int((comic.size.height * scale).rounded())
+    /// `bleed` is how much more there is around the page than will be left of it, for a picture that runs off the edge of the paper.
+    public func bitmap(_ page: Page, scale: CGFloat, bleed: CGFloat = 0) -> CGImage? {
+        let size = CGSize(width: comic.size.width + bleed * 2, height: comic.size.height + bleed * 2)
+        let w = Int((size.width * scale).rounded())
+        let h = Int((size.height * scale).rounded())
         guard w > 0, h > 0, w * h < 200_000_000,
             let ctx = CGContext(
                 data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         ctx.translateBy(x: 0, y: CGFloat(h))
-        ctx.scaleBy(x: CGFloat(w) / comic.size.width, y: -CGFloat(h) / comic.size.height)
-        PageRenderer(comic, store: store).draw(page, in: ctx, scale: scale)
+        ctx.scaleBy(x: CGFloat(w) / size.width, y: -CGFloat(h) / size.height)
+        ctx.translateBy(x: bleed, y: bleed)
+        let renderer = PageRenderer(comic, store: store)
+        renderer.bleed = bleed
+        renderer.draw(page, in: ctx, scale: scale)
         return ctx.makeImage()
     }
 
@@ -74,11 +82,13 @@ public struct Exporter {
         var draw: (CGContext) -> Void
     }
 
-    static func document(_ comic: Comic, _ size: CGSize, _ sheets: [Sheet], progress: (Double) -> Void = { _ in }) throws -> Data {
+    /// `comic` is what it says it is. Printers want files that say nothing about themselves, so theirs have nil.
+    static func document(_ comic: Comic?, _ size: CGSize, _ sheets: [Sheet], progress: (Double) -> Void = { _ in }) throws -> Data {
         let data = NSMutableData()
         var box = CGRect(origin: .zero, size: size)
-        var info: [CFString: Any] = [kCGPDFContextTitle: comic.title, kCGPDFContextCreator: "Suddenly"]
-        if let author = comic.author, !author.isEmpty { info[kCGPDFContextAuthor] = author }
+        var info: [CFString: Any] = [:]
+        if let comic { info = [kCGPDFContextTitle: comic.title, kCGPDFContextCreator: "Suddenly"] }
+        if let author = comic?.author, !author.isEmpty { info[kCGPDFContextAuthor] = author }
         guard let consumer = CGDataConsumer(data: data), let ctx = CGContext(consumer: consumer, mediaBox: &box, info as CFDictionary)
         else {
             throw Failure.couldNotDraw
@@ -124,6 +134,10 @@ public struct Exporter {
     }
 
     public static func png(_ image: CGImage) -> Data? { encode(image, .png, [:]) }
+    /// As large in a book that it is put into as it was on its page.
+    public static func png(_ image: CGImage, dpi: CGFloat) -> Data? {
+        encode(image, .png, [kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi])
+    }
     public static func jpeg(_ image: CGImage) -> Data? { encode(image, .jpeg, [kCGImageDestinationLossyCompressionQuality: 0.92]) }
 
     private static func encode(_ image: CGImage, _ type: UTType, _ options: [CFString: Any]) -> Data? {

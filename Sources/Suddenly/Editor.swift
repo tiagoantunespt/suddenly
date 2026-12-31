@@ -137,10 +137,22 @@ final class Editor: ObservableObject {
     /// Makes one undoable change. Changes that share a `merge` key and follow each other closely undo together;
     /// a key starting with "drag" always does.
     func change(_ name: String, merge key: String? = nil, _ body: (inout Comic) -> Void) {
+        let old = comic
         var next = comic
         body(&next)
+        guard next.hasNewSight(since: old) else { return commit(next, plan, name, key) }
+        // Letters on a cover go by the picture behind them. That takes a moment to work out, so it comes after it, as part of the same step.
+        let key = key ?? "drag-cover-\(UUID().uuidString)"
         commit(next, plan, name, key)
+        let store = store
+        relighting?.cancel()
+        beingDressed += 1
+        relighting = Task {
+            try? await workOut(name, merge: key) { $0.relight(since: old, store: store) }
+            beingDressed -= 1
+        }
     }
+    private var relighting: Task<Void, Never>?
 
     /// Changes a comic together with the plan for it. A script that is still the template’s goes along with names and answers.
     func replan(_ name: String, merge key: String? = nil, fills: Bool = true, _ body: (inout Comic, inout Plan) -> Void) {
@@ -187,7 +199,7 @@ final class Editor: ObservableObject {
         }
     }
     private var dressing: Task<Void, Never>?
-    /// How often somebody still has to be changed on the pages.
+    /// How often somebody, or the letters on the cover, still have to be changed on the pages.
     private(set) var beingDressed = 0
 
     private func commit(_ next: Comic, _ nextPlan: Plan?, _ name: String, _ key: String?) {
@@ -403,6 +415,13 @@ final class Editor: ObservableObject {
             try await workOut("\(isNew ? "Add" : "Remake") \(role.name)") { $0.putOn(role, store: store) }
             if let i = comic.pages.firstIndex(where: { $0.role == role }) { pageIndex = i }
         }
+    }
+
+    /// Sets the title and the name on the cover in other letters, in colors for the picture that is there now.
+    func entitle(in kind: TitleStyle) {
+        guard isFree() else { return }
+        let store = store
+        run("Setting the title") { [self] _ in try await workOut("Title Style") { $0.entitle(in: kind, store: store) } }
     }
 
     /// Tells it like a storybook, with the words under the pictures, or like a comic again.

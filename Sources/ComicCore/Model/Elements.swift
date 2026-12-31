@@ -158,11 +158,23 @@ public struct SoundEffect: Codable, Equatable, Identifiable, Sendable {
     /// Depth of the block shadow, in points.
     public var depth: Double
     public var burst: Ink?
+    /// Books are set in other letters than sounds are, so each of these is nil for a sound. false has large and small letters, as typed.
+    public var allCaps: Bool?
+    /// false is as heavy as the words inside a book are, not as heavy as the font gets.
+    public var bold: Bool?
+    /// Extra room between the letters, in parts of their height.
+    public var spacing: Double?
+    /// The halo fades away from the letters, instead of ending in a line.
+    public var glows: Bool?
+
+    /// Whether an app from before there were books would draw these letters differently.
+    public var isSetLikeABook: Bool { allCaps != nil || bold != nil || spacing != nil || glows != nil }
 
     public init(
         id: UUID = UUID(), text: String, center: CGPoint, size: Double = 64, rotation: Double = -0.12, shape: Shape = .rise,
         amount: Double = 0.5, font: String = LetteringFonts.effectFamily, top: Ink = .yellow, bottom: Ink = .orange, outline: Ink = .black,
-        outlineWidth: Double = 3, halo: Ink? = .white, depth: Double = 5, burst: Ink? = nil
+        outlineWidth: Double = 3, halo: Ink? = .white, depth: Double = 5, burst: Ink? = nil, allCaps: Bool? = nil, bold: Bool? = nil,
+        spacing: Double? = nil, glows: Bool? = nil
     ) {
         self.id = id
         self.text = text
@@ -179,6 +191,10 @@ public struct SoundEffect: Codable, Equatable, Identifiable, Sendable {
         self.halo = halo
         self.depth = depth
         self.burst = burst
+        self.allCaps = allCaps
+        self.bold = bold
+        self.spacing = spacing
+        self.glows = glows
     }
 }
 

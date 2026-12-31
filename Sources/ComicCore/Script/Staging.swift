@@ -138,8 +138,12 @@ public struct Staging {
         var figures = bodies.isEmpty ? [] : place(&bodies, shot, r, words, comic.style, p.id, air.map { CGFloat($0) }, &dice)
         for k in figures.indices {
             figures[k].center.y -= r.height * step
-            // At the back, out of the corner where a shop's barcode goes.
-            if role == .back { figures[k].center.x -= r.width * 0.2 }
+            // At the back, out of the corner where a shop's barcode goes, but not over the edge.
+            if role == .back {
+                figures[k].center.x -= r.width * 0.2
+                let there = figures[k].pageRect(store.extent(figures[k].asset).box, of: store.size(figures[k].asset))
+                figures[k].center.x += max(0, comic.size.width * 0.05 - there.minX)
+            }
         }
         comic.pages[i].clearFigures(in: [p.id])
         // Under the lettering, over whatever was there.

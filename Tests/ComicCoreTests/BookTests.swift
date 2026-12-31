@@ -230,7 +230,10 @@ final class CoverTests: XCTestCase {
 
         let pages = try XCTUnwrap(PDFDocument(data: p.pages()))
         XCTAssertEqual(pages.pageCount, 24, "an even number, without the covers")
-        XCTAssertEqual(pages.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String, "Rosa & Leal")
+        // Amazon asks for files that say nothing about themselves. Who wrote a book is asked when it is set up there.
+        XCTAssertNil(pages.documentAttributes?[PDFDocumentAttribute.authorAttribute])
+        let read = PDFDocument(data: try Exporter(c, store: store).pdf(dpi: 36))
+        XCTAssertEqual(read?.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String, "Rosa & Leal", "one for reading does")
         for (n, x) in [(0, CGFloat(0)), (1, CGFloat(9))] {
             let sheet = try XCTUnwrap(pages.page(at: n))
             XCTAssertEqual(sheet.bounds(for: .mediaBox), CGRect(x: 0, y: 0, width: 477 + 9, height: 738 + 18))
