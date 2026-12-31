@@ -26,7 +26,9 @@ private final class Agent: @unchecked Sendable {
         n += 1
         let id = n
         send(["id": id, "method": method, "params": params])
-        for _ in 0..<6000 {
+        // Reading photos takes a Mac without a neural engine a while, and the ones that test pull requests have none.
+        let enough = ContinuousClock.now + .seconds(120)
+        while ContinuousClock.now < enough {
             if let m = all.first(where: { $0["id"] as? Int == id }) {
                 XCTAssertEqual(m["jsonrpc"] as? String, "2.0")
                 return m
