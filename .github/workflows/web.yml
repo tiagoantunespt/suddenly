@@ -1,7 +1,7 @@
 name: Web
 
-# Tests the server and builds the image with the landing page, the web app and the server in it.
-# The image goes to ghcr.io/tiagoantunespt/suddenly. Then the branch "live" moves, and Coolify, which follows it, starts the new image.
+# Tests the server and, at the same time, builds the image with the landing page, the web app and the server in it.
+# Only when both went well does the image go to ghcr.io/tiagoantunespt/suddenly. Then the branch "live" moves, and Coolify, which follows it, starts the new image.
 # To go back to an older one, set IMAGE_TAG in Coolify to its tag, sha-<commit>. See docs/deploy.md.
 on:
   workflow_dispatch:
@@ -25,10 +25,43 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker compose run --rm --build test
+      # The tests' libraries, so only the server itself is compiled each time. A new Cargo.lock starts from the last ones.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tests
+          key: tests-${{ hashFiles('Dockerfile', 'server/Cargo.toml', 'server/Cargo.lock') }}
+          restore-keys: tests-
+      # The tests run as the image's postgres, 999. Afterwards the folder is the runner's again, to be kept.
+      - run: |
+          mkdir -p ~/tests && sudo chown -R 999:999 ~/tests
+          docker compose run --rm --build -v ~/tests:/tests test
+          sudo chown -R "$(id -u):$(id -g)" ~/tests
 
-  image:
-    needs: test
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Goes nowhere but the cache. "publish" takes it from there.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: server
+          platforms: linux/amd64
+          outputs: type=cacheonly
+          provenance: false
+          # Settings, Secrets and variables, Actions, Variables. Both end up in the landing page. The same as in "publish", or that builds it again.
+          build-args: |
+            SITE_URL=${{ vars.SITE_URL }}
+            DOWNLOAD_URL=${{ vars.DOWNLOAD_URL }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  publish:
+    needs: [test, build]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -51,7 +84,6 @@ jobs:
           platforms: linux/amd64
           push: true
           provenance: false
-          # Settings, Secrets and variables, Actions, Variables. Both end up in the landing page.
           build-args: |
             SITE_URL=${{ vars.SITE_URL }}
             DOWNLOAD_URL=${{ vars.DOWNLOAD_URL }}
@@ -62,10 +94,9 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
 
   deploy:
-    needs: image
+    needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
