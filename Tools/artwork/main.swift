@@ -2,7 +2,7 @@ import ComicCore
 import CoreGraphics
 import Foundation
 
-// Draws the app's icon and, for checking, the welcome picture. Usage: artwork icon <folder.iconset> | splash <file.png>
+// Draws the app's icon and, for checking, the welcome picture and sheets of the drawn places. Usage: artwork icon <folder.iconset> | splash <file.png> | places <folder>
 
 func icon(_ px: Int) -> CGImage {
     let c = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -49,7 +49,10 @@ func icon(_ px: Int) -> CGImage {
 
 let args = CommandLine.arguments
 if args.count > 1, args[1] == "film" { try Film.run(Array(args.dropFirst(2))); exit(0) }
-guard args.count == 3 else { print("Usage: artwork icon <folder.iconset> | splash <file.png> | film …"); exit(1) }
+if args.count > 1, args[1] == "troupe" { try TroupeSheet.run(Array(args.dropFirst(2))); exit(0) }
+if args.count > 1, args[1] == "try" { try Try.run(Array(args.dropFirst(2))); exit(0) }
+if args.count == 3, args[1] == "places" { try Sheets.run(URL(fileURLWithPath: args[2])); exit(0) }
+guard args.count == 3 else { print("Usage: artwork icon <folder.iconset> | splash <file.png> | places <folder> | troupe <folder> | film …"); exit(1) }
 let out = URL(fileURLWithPath: args[2])
 if args[1] == "icon" {
     try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)

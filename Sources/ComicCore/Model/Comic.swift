@@ -3,7 +3,8 @@ import Foundation
 
 /// A whole comic: everything that is saved in a document except the pictures themselves.
 public struct Comic: Codable, Equatable, Sendable {
-    public var formatVersion = 1
+    /// Only means something in a file: what an app has to know to read it. Worked out anew whenever it is saved.
+    var formatVersion = 1
     public var title: String
     public var size: PageSize
     public var style: ComicStyle
@@ -15,6 +16,8 @@ public struct Comic: Codable, Equatable, Sendable {
     /// Which pictures an image model drew for this comic, oldest first, and in what style. Later ones are drawn to match.
     public var drawn: [String]?
     public var drawnIn: Illustrator.Style?
+    /// What the cast looks like as drawings, once somebody had them drawn.
+    public var sheet: CastSheet?
 
     public init(title: String = "Untitled", size: PageSize = .comicBook, style: ComicStyle = ComicStyle(),
                 pages: [Page] = [Page()], script: String = "", cast: [CastMember] = []) {
@@ -34,6 +37,14 @@ public struct Comic: Codable, Equatable, Sendable {
 
     public var bounds: CGRect { CGRect(x: 0, y: 0, width: size.width, height: size.height) }
 
+    static let newestFormat = 2
+    /// The oldest format that can hold everything in this comic. An app that is too old for it asks for an update, instead of dropping what it doesn't know.
+    var neededFormat: Int {
+        let looks = [style.look] + pages.flatMap { p in p.root.panels.compactMap(\.look) + p.elements.compactMap { if case .sticker(let s) = $0 { s.look } else { nil } } }
+        let cutOuts = pages.flatMap(\.elements).contains { if case .sticker(let s) = $0 { s.within != nil || s.flipped } else { false } }
+        return cutOuts || sheet != nil || !looks.allSatisfy([.original, .ink, .newsprint, .pop, .noir, .manga].contains) || cast.contains { !$0.photos.isEmpty || $0.player != nil } ? 2 : 1
+    }
+
     /// Every picture used anywhere in the comic.
     public var assetIDs: Set<String> {
         var ids = Set<String>()
@@ -41,14 +52,10 @@ public struct Comic: Codable, Equatable, Sendable {
             page.root.forEachPanel { if let id = $0.picture?.asset { ids.insert(id) } }
             for case .sticker(let s) in page.elements { ids.insert(s.asset) }
         }
+        for m in cast { ids.formUnion(m.photos) }
+        if let sheet { ids.insert(sheet.asset) }
         return ids
     }
-}
-
-public struct CastMember: Codable, Equatable, Hashable, Sendable {
-    public var name: String
-    public var look: String
-    public init(name: String, look: String = "") { self.name = name; self.look = look }
 }
 
 public struct PageSize: Codable, Equatable, Hashable, Sendable {
@@ -104,6 +111,17 @@ public struct Page: Codable, Equatable, Identifiable, Sendable {
         self.elements = elements
         self.paper = paper
     }
+
+    /// Everybody who stands in a panel of this page, back to front. The rest of the cut-outs are stuck on top of it.
+    public var figures: [Sticker] {
+        let here = Set(root.panels.map(\.id))
+        return elements.compactMap { if case .sticker(let s) = $0, let p = s.within, here.contains(p) { return s }; return nil }
+    }
+    public func figures(in panel: UUID) -> [Sticker] { elements.compactMap { if case .sticker(let s) = $0, s.within == panel { return s }; return nil } }
+    /// Their names, from left to right.
+    public func who(in panel: UUID) -> [String] { figures(in: panel).sorted { $0.center.x < $1.center.x }.compactMap(\.who) }
+    /// Takes whoever stands in these panels out again.
+    public mutating func clearFigures(in panels: Set<UUID>) { elements.removeAll { if case .sticker(let s) = $0, let p = s.within { return panels.contains(p) }; return false } }
 }
 
 /// A color, stored as sRGB so documents are readable and stable.

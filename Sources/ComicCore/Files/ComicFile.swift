@@ -112,7 +112,7 @@ extension Comic {
         guard self != base else { return theirs }
         var out = theirs
         func keep<V: Equatable>(_ path: WritableKeyPath<Comic, V>) { if theirs[keyPath: path] == base[keyPath: path] { out[keyPath: path] = self[keyPath: path] } }
-        keep(\.title); keep(\.size); keep(\.style); keep(\.script); keep(\.cast); keep(\.drawn); keep(\.drawnIn)
+        keep(\.title); keep(\.size); keep(\.style); keep(\.script); keep(\.cast); keep(\.drawn); keep(\.drawnIn); keep(\.sheet)
         func byID(_ p: [Page]) -> [UUID: Page] { Dictionary(p.map { ($0.id, $0) }) { a, _ in a } }
         let was = byID(base.pages), mine = byID(pages)
         out.pages = theirs.pages.compactMap { p in p == was[p.id] ? mine[p.id] : p }

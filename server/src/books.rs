@@ -14,6 +14,8 @@ use uuid::Uuid;
 use crate::{
     Ctx, Reply,
     auth::Member,
+    billing,
+    config::Plan,
     files,
     problem::{Body, missing, problem},
 };
@@ -132,6 +134,49 @@ pub struct Publish {
     visibility: Option<String>,
 }
 
+/// Who can read a book. Anything but these is a mistake.
+const READERS: [&str; 3] = ["public", "link", "private"];
+
+/// One at a time for each person, so two books called the same thing don’t fight over an address, and nobody slips past their plan.
+async fn alone(t: &mut sqlx::PgConnection, who: Uuid) -> Reply<()> {
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended($1::text, 1))").bind(who).execute(t).await?;
+    Ok(())
+}
+
+/// How many of someone’s books others can read.
+pub async fn shared(db: impl sqlx::PgExecutor<'_>, who: Uuid) -> Reply<i64> {
+    Ok(sqlx::query_as::<_, (i64,)>("select count(*) from api.books where owner = $1 and visibility <> 'private'").bind(who).fetch_one(db).await?.0)
+}
+
+/// Books that are out already stay out, also when a plan ends. Only one more is refused.
+async fn room(t: &mut sqlx::PgConnection, who: Uuid, plan: &Plan) -> Reply<()> {
+    match plan.published {
+        Some(most) if shared(t, who).await? >= most => Err(problem(402, "too_many", format!("On {}, others can read {most} of your comics. Keep this one private, make another one private, or move to a bigger plan.", plan.name))),
+        _ => Ok(()),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct Readers {
+    visibility: String,
+}
+
+pub async fn open_to(State(app): Ctx, member: Member, Path(id): Path<Uuid>, Body(b): Body<Readers>) -> Reply<Json<Value>> {
+    if !READERS.contains(&b.visibility.as_str()) {
+        return Err(problem(400, "garbled", "A book can be public, open by link or private."));
+    }
+    let plan = billing::allowance(&app, member.id).await?.plan;
+    let mut t = app.db.begin().await?;
+    alone(&mut t, member.id).await?;
+    let (before,): (String,) = sqlx::query_as("select visibility from api.books where id = $1 and owner = $2").bind(id).bind(member.id).fetch_optional(&mut *t).await?.ok_or_else(|| missing("That book"))?;
+    if before == "private" && b.visibility != "private" {
+        room(&mut t, member.id, &plan).await?;
+    }
+    sqlx::query("update api.books set visibility = $2 where id = $1").bind(id).bind(&b.visibility).execute(&mut *t).await?;
+    t.commit().await?;
+    Ok(Json(json!({ "visibility": b.visibility })))
+}
+
 pub async fn publish(State(app): Ctx, member: Member, Path(edition): Path<Uuid>, Body(b): Body<Publish>) -> Reply<Json<Value>> {
     let row: Option<(Value,)> = sqlx::query_as("select manifest from private.editions where id = $1 and owner = $2 and expires_at > now()").bind(edition).bind(member.id).fetch_optional(&app.db).await?;
     let mut m: Manifest = serde_json::from_value(row.ok_or_else(|| missing("That book"))?.0)?;
@@ -142,11 +187,11 @@ pub async fn publish(State(app): Ctx, member: Member, Path(edition): Path<Uuid>,
     }
     let pages = serde_json::to_value(&m.pages)?;
     let title = m.title.trim();
-    let visibility = b.visibility.as_deref().filter(|v| ["public", "link", "private"].contains(v)).unwrap_or("public");
+    let visibility = b.visibility.as_deref().filter(|v| READERS.contains(v)).unwrap_or("public");
+    let plan = billing::allowance(&app, member.id).await?.plan;
 
     let mut t = app.db.begin().await?;
-    // One at a time for each person, so two books called the same thing don’t fight over an address.
-    sqlx::query("select pg_advisory_xact_lock(hashtextextended($1::text, 1))").bind(member.id).execute(&mut *t).await?;
+    alone(&mut t, member.id).await?;
     let old: Option<Uuid> = match m.book {
         // A title changed on the Mac wins. One changed on the web stays, until the Mac’s changes too.
         Some(id) => sqlx::query_as::<_, (Uuid,)>("update api.books set pages = $3, right_to_left = $4, edition = edition + 1, published_at = now(), title = case when source_title <> $5 then $5 else title end, source_title = $5 where id = $1 and owner = $2 returning id")
@@ -163,6 +208,9 @@ pub async fn publish(State(app): Ctx, member: Member, Path(edition): Path<Uuid>,
     let id = match old {
         Some(id) => id,
         None => {
+            if visibility != "private" {
+                room(&mut t, member.id, &plan).await?;
+            }
             let taken: Vec<(String,)> = sqlx::query_as("select slug from api.books where owner = $1").bind(member.id).fetch_all(&mut *t).await?;
             let slug = free_slug(title, &taken.into_iter().map(|r| r.0).collect());
             let id = Uuid::now_v7();

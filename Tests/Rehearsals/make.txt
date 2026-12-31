@@ -2,10 +2,19 @@
 appearance light
 link suddenly://make?idea=Two%20people%20want%20the%20last%20biscuit%20%2B%20a%20dragon&pages=1&style=manga
 wait 0.8
+stage
 expect windows 1
 expect documents 0
+expect step script
+expect story idea
 shot $OUT/m1.png
-tap -90 -40
+# Next, then Make the Comic: the idea is written first, and then drawn.
+tap -60 -30
+stage
+expect step pictures
+expect documents 0
+shot $OUT/m2.png
+tap -60 -30
 wait 0.5
 expect documents 1
 idle
@@ -15,7 +24,7 @@ expect panels 4
 expect pictures 4
 expect elements 6
 expect notice Drew 4 panels for $0.16.
-shot $OUT/m2.png
+shot $OUT/m3.png
 undo
 expect pictures 0
 expect title Untitled

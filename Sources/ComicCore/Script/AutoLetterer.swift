@@ -14,7 +14,7 @@ public struct AutoLetterer {
         var page = page
         page.elements.removeAll { if case .sticker = $0 { return false }; return true }
         for (placed, panel) in zip(comic.layout(page).panels, script.panels) {
-            page.elements += letter(placed, panel.lines)
+            page.elements += letter(placed, panel.lines, with: page.figures(in: placed.id))
             page.root.updatePanel(placed.id) { $0.note = panel.description }
         }
         return page
@@ -22,8 +22,30 @@ public struct AutoLetterer {
 
     struct Spot { var tip: CGPoint?; var face: CGRect?; var offPanel = false }
 
-    /// What to keep clear in a panel, in page coordinates.
-    func scenery(_ p: PageLayout.PlacedPanel) -> (faces: [SceneInfo.Face], subject: CGRect?, attention: (CGRect) -> CGFloat) {
+    /// What to keep clear in a panel, in page coordinates. Where people stand in it, it is all about them, and what is behind them matters less.
+    func scenery(_ p: PageLayout.PlacedPanel, _ figures: [Sticker] = []) -> (faces: [SceneInfo.Face], subject: CGRect?, attention: (CGRect) -> CGFloat) {
+        guard !figures.isEmpty else { return scenery(of: p) }
+        let behind = scenery(of: p).attention, way: CGFloat = comic.style.rightToLeft ? -1 : 1
+        let faces = figures.flatMap { s -> [SceneInfo.Face] in
+            // Hair is part of a head.
+            let top = s.pageRect(store.extent(s.asset).box, of: store.size(s.asset)).minY
+            return store.faces(of: s).map { f in
+                let y = max(top, f.box.minY - f.box.height * 0.5)
+                return y < f.box.minY ? .init(box: CGRect(x: f.box.minX, y: y, width: f.box.width, height: f.box.maxY - y), mouth: f.mouth, name: f.name) : f
+            }
+        }.filter { p.outline.contains($0.box.center) }.sorted { $0.box.midX * way < $1.box.midX * way }
+        let bodies = figures.map { s in (s, size: store.size(s.asset), scene: store.scene(s.asset), box: s.pageRect(store.extent(s.asset).box, of: store.size(s.asset)).intersection(p.bounds)) }.filter { !$0.box.isNull }
+        return (faces, bodies.map(\.box).reduce(nil) { $0?.union($1) ?? $1 }, { r in
+            bodies.reduce(behind(r) * 0.25) { most, b in
+                let part = r.intersection(b.box)
+                guard part.area > 0 else { return most }
+                let a = b.0.picturePoint(part.origin, of: b.size), c = b.0.picturePoint(CGPoint(x: part.maxX, y: part.maxY), of: b.size)
+                return max(most, b.scene.attention(in: CGRect(x: min(a.x, c.x), y: min(a.y, c.y), width: abs(a.x - c.x), height: abs(a.y - c.y))) * part.area / max(r.area, 1))
+            }
+        })
+    }
+
+    private func scenery(of p: PageLayout.PlacedPanel) -> (faces: [SceneInfo.Face], subject: CGRect?, attention: (CGRect) -> CGFloat) {
         guard let picture = p.panel.picture else { return ([], nil, { _ in 0 }) }
         let size = store.size(picture.asset), rect = PageRenderer.pictureRect(p), scene = store.scene(picture.asset)
         let faces = scene.faces.map { SceneInfo.Face(box: picture.pageRect($0.box, size: size, in: rect), mouth: picture.pagePoint($0.mouth, size: size, in: rect), name: $0.name) }
@@ -38,7 +60,7 @@ public struct AutoLetterer {
     }
 
     /// Whom each speaker's tail should point at: first to speak, first in reading direction.
-    func spots(_ lines: [Script.Line], _ p: PageLayout.PlacedPanel, _ faces: [SceneInfo.Face], _ subject: CGRect?) -> [String: Spot] {
+    func spots(_ lines: [Script.Line], _ p: PageLayout.PlacedPanel, _ faces: [SceneInfo.Face], _ subject: CGRect?, cast: Bool = false) -> [String: Spot] {
         var speakers: [String] = []
         for l in lines where !l.speaker.isEmpty && !speakers.contains(l.speaker) { speakers.append(l.speaker) }
         let off = Set(lines.filter(\.offPanel).map(\.speaker)), present = speakers.filter { !off.contains($0) }
@@ -47,6 +69,8 @@ public struct AutoLetterer {
         // Known faces first; everyone else takes the remaining faces in order.
         var free = faces
         for s in present { if let k = free.firstIndex(where: { $0.name == s }) { let f = free.remove(at: k); out[s] = Spot(tip: f.mouth, face: f.box) } }
+        // Where everybody is known, nobody speaks with somebody else's mouth.
+        if cast { free.removeAll { $0.name != nil } }
         for (i, s) in present.enumerated() where out[s] == nil {
             if !free.isEmpty { let f = free.removeFirst(); out[s] = Spot(tip: f.mouth, face: f.box) }
             else if faces.isEmpty {
@@ -59,9 +83,9 @@ public struct AutoLetterer {
         return out
     }
 
-    public func letter(_ p: PageLayout.PlacedPanel, _ lines: [Script.Line]) -> [Element] {
+    public func letter(_ p: PageLayout.PlacedPanel, _ lines: [Script.Line], with figures: [Sticker] = []) -> [Element] {
         guard !lines.isEmpty, !p.outline.isEmpty else { return [] }
-        let (faces, subject, attention) = scenery(p), spots = spots(lines, p, faces, subject)
+        let (faces, subject, attention) = scenery(p, figures), spots = spots(lines, p, faces, subject, cast: !figures.isEmpty)
         let style = comic.style, room = p.outline.inset(by: style.borderWidth / 2 + 4), b = room.bounds
         guard b.width > 10, b.height > 10 else { return [] }
         let keepClear = faces.map { $0.box.insetBy(dx: -$0.box.width * 0.06, dy: -$0.box.height * 0.06) }
@@ -135,8 +159,9 @@ public struct AutoLetterer {
                     cost += 95 * (r.minY - b.minY) / down
                     if let tip = item.spot?.tip {
                         cost += 85 * abs(x - tip.x) / across + 45 * CGPoint(x: x, y: y).distance(to: tip) / hypot(across, down)
-                        // Tails read best going down, and need somewhere to go.
+                        // Tails read best going down, and need somewhere to go. A long way isn't better, where we know how far up their hair goes.
                         if y > tip.y { cost += 60 }
+                        if !figures.isEmpty { cost += 420 * max(0, (item.spot?.face?.minY ?? tip.y) - r.maxY - down * 0.16) / down }
                         if CGPoint(x: x, y: y).distance(to: tip) < h * 0.7 { cost += 120 }
                         // Thoughts need room for their bubbles.
                         if item.balloon?.kind == .thought, let f = item.spot?.face {
@@ -212,17 +237,23 @@ public struct AutoLetterer {
             let reach = min(max(l, rim + unit * 2.6), rim + unit * (p.panel.picture == nil ? 3 : 6))
             if reach != l { mouth = CGPoint(x: c.x + way.dx * reach, y: c.y + way.dy * reach) }
         }
-        let d = max(c.distance(to: mouth), 1)
-        // Stop short of the lips, about half a face away.
-        var gap = min((spot.face?.height ?? CGFloat(comic.style.letteringSize)) * 0.5, d * 0.45)
-        if kind == .thought, let f = spot.face {
-            // Thoughts float up from the head; they never touch the face.
-            let way = CGVector(dx: (c.x - mouth.x) / d, dy: (c.y - mouth.y) / d)
-            let across = abs(way.dx) < 0.01 ? .infinity : ((way.dx > 0 ? f.maxX : f.minX) - mouth.x) / way.dx, down = abs(way.dy) < 0.01 ? .infinity : ((way.dy > 0 ? f.maxY : f.minY) - mouth.y) / way.dy
-            gap = max(gap, min(min(across, down) + CGFloat(comic.style.letteringSize) * 0.3, d * 0.8))
+        let unit = CGFloat(comic.style.letteringSize)
+        guard let face = spot.face else {
+            let d = max(c.distance(to: mouth), 1), gap = min(unit * 0.5, d * 0.45)
+            let tip = CGPoint(x: mouth.x + (c.x - mouth.x) / d * gap, y: mouth.y + (c.y - mouth.y) / d * gap)
+            return Tail(tip: tip, bend: tip.x > c.x ? -0.28 : 0.28)
         }
-        let tip = CGPoint(x: mouth.x + (c.x - mouth.x) / d * gap, y: mouth.y + (c.y - mouth.y) / d * gap)
+        let tip = Self.tip(from: c, to: mouth, of: face, short: kind == .thought ? unit * 0.3 : 0, clear: kind == .thought ? 0.8 : 0.72)
         return Tail(tip: tip, bend: tip.x > c.x ? -0.28 : 0.28)
+    }
+
+    /// Where a tail that points at a mouth ends: where the face begins, so it covers neither eyes nor smile.
+    /// It always gets some of the way, however close the balloon is: `clear` is how much of it may be left.
+    public static func tip(from c: CGPoint, to mouth: CGPoint, of f: CGRect, short: CGFloat = 0, clear: CGFloat = 0.72) -> CGPoint {
+        let d = max(c.distance(to: mouth), 1), way = CGVector(dx: (c.x - mouth.x) / d, dy: (c.y - mouth.y) / d)
+        let across = abs(way.dx) < 0.01 ? .infinity : ((way.dx > 0 ? f.maxX : f.minX) - mouth.x) / way.dx, down = abs(way.dy) < 0.01 ? .infinity : ((way.dy > 0 ? f.maxY : f.minY) - mouth.y) / way.dy
+        let gap = max(min(f.height * 0.5, d * 0.45), min(min(across, down) + short, d * clear))
+        return CGPoint(x: mouth.x + way.dx * gap, y: mouth.y + way.dy * gap)
     }
 
     private func place(_ text: String, in p: PageLayout.PlacedPanel, room b: CGRect, avoiding faces: [CGRect], balloons: [CGRect], lines: [(CGPoint, CGPoint)], attention: (CGRect) -> CGFloat) -> SoundEffect {
@@ -242,7 +273,7 @@ public struct AutoLetterer {
             for y in spread(b.minY + h / 2, b.maxY - h / 2, 11) { for x in spread(b.minX + w / 2, b.maxX - w / 2, 9) {
                 let r = CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h)
                 var cost = CGFloat(1 - k) * 130
-                for f in faces { cost += 900 * r.intersection(f).area / max(f.area, 1) }
+                for f in faces { let o = r.insetBy(dx: w * 0.04, dy: h * 0.06).intersection(f).area; if o > 0 { cost += 130 + 1100 * o / max(f.area, 1) } }
                 for o in bodies { cost += 220 * r.intersection(o).area / min(o.area, r.area) }
                 for o in balloons { cost += 700 * r.intersection(o).area / max(o.area, 1) }
                 for l in lines where Self.segment(l.0, l.1, hits: r) { cost += 260 }

@@ -32,6 +32,8 @@ html:not(.js) .window.screen { aspect-ratio: auto; } html:not(.js) .window.scree
 .view.is-dark .close, .view.is-looks .close { top: 24%; } .view.is-balloons .close { top: 11%; } .view.is-noises .close, .view.is-layouts .close { top: 8%; }
 .tells { position: absolute; z-index: 3; left: -5.5%; bottom: -7%; width: min(25rem, 47%); }
 .view.left .tells { left: auto; right: -6%; }
+.view.is-guide .window { width: 94.7%; margin-inline: auto; aspect-ratio: 1000 / 660; border-radius: calc(var(--W) * 0.02); }
+.view.is-guide .close { top: 53%; right: -4%; width: 46%; }
 .tells .box { position: relative; z-index: 1; font: 700 clamp(1.3rem, 1rem + 1.25vw, 2.1rem)/1.04 Letters, sans-serif; rotate: -1.6deg; margin-left: -0.3em; box-shadow: 0.11em 0.14em 0 var(--ink); }
 .tells p { background: #fff; border: var(--line) solid var(--ink); margin-top: -0.35em; padding: 1em 1.1em 0.95em; font-size: clamp(0.98rem, 0.9rem + 0.3vw, 1.14rem); line-height: 1.42; font-weight: 500; }
 .gut { position: absolute; z-index: 2; left: 0; top: -4%; width: calc(10% + 20px); height: 110%; background: var(--ink); clip-path: polygon(calc(100% - 20px) 0, 100% 0, 20px 100%, 0 100%); pointer-events: none; }
@@ -54,6 +56,7 @@ html:not(.js) .window.screen { aspect-ratio: auto; } html:not(.js) .window.scree
   .views { --W: 100cqw; }
   .close, .view.left .close { position: relative; inset: auto !important; width: 62%; margin: -17% -1% 0 auto; }
   .view.left .close { margin: -17% auto 0 -1%; width: 54%; }
+  .view.is-guide .window { width: 100%; } .view.is-guide .close { width: 78%; margin-top: -12%; }
   .tells, .view.left .tells { position: relative; inset: auto; width: auto; margin: 14px 0 0; }
   .keys { position: relative; right: auto; bottom: auto; justify-content: center; margin: -26px 0 44px; }
 }

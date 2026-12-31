@@ -1,5 +1,5 @@
 # What each plan costs and includes. Change it here, restart the server, then run
-# `suddenly-server stripe-setup` so Stripe has matching products and prices.
+# scripts/stripe.sh, for the sandbox and for live, so Stripe has matching products and prices.
 #
 # A picture costs about $0.04 and a script about $0.02 through OpenRouter with these models (December 2026).
 
@@ -19,13 +19,15 @@ year = 0
 pictures = 6
 scripts = 5
 storage_mb = 500
+# How many comics others can read, on the page or by link. Private ones don’t count. Left out, there is no limit.
+published = 2
 # Shows "Made with Suddenly" at the foot of the page.
 credit = true
 
 [[plans]]
 id = "inks"
 name = "Inks"
-words = "Suddenly draws the panels for you, about 25 pages a month."
+words = "Publish everything you make, and have about 25 pages drawn for you every month."
 month = 12
 year = 120
 pictures = 150
@@ -36,7 +38,7 @@ credit = false
 [[plans]]
 id = "colors"
 name = "Colors"
-words = "For a comic every week, about 75 pages a month."
+words = "For a comic every week: about 75 pages drawn for you every month."
 month = 29
 year = 290
 pictures = 450

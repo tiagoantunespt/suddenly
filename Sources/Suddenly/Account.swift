@@ -154,6 +154,10 @@ struct ConnectView: View {
 extension AI {
     /// What it is called in the window, and what is left of it.
     func name(of m: Maker) -> String { m == .account ? "Suddenly" : base.host == "openrouter.ai" ? "My OpenRouter key" : "My own server" }
+    /// The same in the middle of a sentence: “by my own server”.
+    func byline(of m: Maker) -> String { m == .account ? "Suddenly" : base.host == "openrouter.ai" ? "my OpenRouter key" : "my own server" }
+    /// Whether there are enough pictures left for that many, as far as anybody can tell.
+    func covers(pictures n: Int) -> Bool { maker != .account || (Account.shared.me?.allowance.picturesLeft ?? n) >= n }
 
     var maker: Maker {
         get { picked ?? (Account.shared.connection == nil ? .key : .account) }
@@ -166,8 +170,9 @@ extension AI {
         }
     }
     /// In a few words, what `pictures` of them would take.
-    func price(pictures n: Int) -> String {
-        guard maker == .account else { return base.host == "openrouter.ai" ? "Each panel is one paid picture on your OpenRouter account." : "Your own server draws the panels." }
+    /// `cast`: whether one of them is the cast on their own, drawn first.
+    func price(pictures n: Int, cast: Bool = false) -> String {
+        guard maker == .account else { return base.host == "openrouter.ai" ? "Each panel is one paid picture on your OpenRouter account\(cast ? ", and so is the cast, who are drawn first" : "")." : "Your own server draws the panels." }
         guard let a = Account.shared.me?.allowance else { return "" }
         let left = a.picturesLeft
         if n <= left { return "Uses about \(n) of the \(left) picture\(left == 1 ? "" : "s") you have left." }

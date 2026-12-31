@@ -33,13 +33,14 @@ export default function Plan() {
   return (
     <div className="narrow plan">
       <Top trail={<b>Plan</b>}>{paying && <Button size="s" kind="quiet" busy={busy === 'portal'} onClick={portal}>Cards and receipts</Button>}</Top>
-      <div className="page-head"><h1>Pictures and plan</h1><p>The app, your page and your shelf are free. A plan is only for pictures and scripts that Suddenly’s own AI makes for you.</p></div>
+      <div className="page-head"><h1>Pictures and plan</h1><p>The app and your page are free. A plan lets others read as many of your comics as you like, and has Suddenly’s own AI draw and write for you.</p></div>
       {a.status === 'past_due' && <div className="trouble"><b>Your last payment didn’t go through.</b><p>Check your card, and the pictures keep coming.</p><Button size="s" busy={busy === 'portal'} onClick={portal}>Fix it</Button></div>}
       <section className="usage">
         <div><h2>{a.plan.name}</h2><p>{!paying ? (a.status === 'past_due' ? 'What you have until the payment goes through.' : 'Free. The pictures here are to try it once.') : a.ending ? `Ends on ${day(a.renews)}. After that you are back on Pencils.` : `Paid by the ${a.every}. Next month’s pictures arrive on ${day(a.until)}.`}</p></div>
         <dl>
           <div><dt>Pictures</dt><dd>{a.pictures_used} of {a.plan.pictures}</dd><Meter label="Pictures used" value={a.pictures_used} max={a.plan.pictures} /></div>
           <div><dt>Scripts</dt><dd>{a.scripts_used} of {a.plan.scripts}</dd><Meter label="Scripts used" value={a.scripts_used} max={a.plan.scripts} /></div>
+          <div><dt>Comics others can read</dt><dd>{me.sharing.most === null ? me.sharing.used : `${me.sharing.used} of ${me.sharing.most}`}</dd>{me.sharing.most !== null && <Meter label="Comics others can read" value={me.sharing.used} max={me.sharing.most} />}</div>
           <div><dt>Space for books</dt><dd>{size(me.storage.used)} of {size(me.storage.most)}</dd><Meter label="Space used" value={me.storage.used} max={me.storage.most} /></div>
         </dl>
       </section>
@@ -48,7 +49,7 @@ export default function Plan() {
         <div className="plans">{sale.plans.map((p, i) => (
           <article key={p.id} className={cx(p.id === a.plan.id && 'mine')}>
             <h3>{p.name}</h3><p className="price">{p.month ? <><b>{money(every === 'year' ? p.year / 12 : p.month)}</b> a month</> : <b>Free</b>}</p><p className="soft">{p.words}</p>
-            <ul><li>{p.month ? `${p.pictures} pictures every month` : `${p.pictures} pictures and ${p.scripts} scripts to try`}</li>{p.month > 0 && <li>{p.scripts} scripts every month</li>}<li>{size(p.storage_mb * 1e6)} for books</li>{!p.credit && <li>No “Made with Suddenly” on your page</li>}</ul>
+            <ul><li>{p.published === null ? 'Publish as many comics as you like' : `Publish ${plural(p.published, 'comic')}`}</li><li>{p.month ? `${p.pictures} pictures every month` : `${p.pictures} pictures and ${p.scripts} scripts to try`}</li>{p.month > 0 && <li>{p.scripts} scripts every month</li>}<li>{size(p.storage_mb * 1e6)} for books</li>{!p.credit && <li>No “Made with Suddenly” on your page</li>}</ul>
             {button(p, i)}{every === 'year' && p.month > 0 && <small className="soft">{money(p.year)} once a year</small>}
           </article>))}</div>
         {!me.selling && <p className="soft small">Plans can’t be bought on this server yet: it has no payment keys.</p>}

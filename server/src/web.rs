@@ -42,6 +42,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/editions", post(books::begin).layer(DefaultBodyLimit::max(6 << 20)))
         .route("/editions/{id}/publish", post(books::publish))
         .route("/books/{id}", delete(books::delete))
+        .route("/books/{id}/visibility", post(books::open_to))
         .route("/files", post(files::post).layer(DefaultBodyLimit::max(files::LARGEST)))
         .route("/files/{hash}", put(files::put).layer(DefaultBodyLimit::max(files::LARGEST)))
         .route("/plans", get(billing::plans))

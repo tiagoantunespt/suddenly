@@ -29,6 +29,14 @@ wait 3
 shot $OUT/p6.png
 tap -60 -40
 wait 0.6
+# The plan has room for one comic that others can read. Another one can only be private.
+menu File>Publish…
+wait 1
+tap 254 170
+wait 0.6
+shot $OUT/p10.png
+key escape
+wait 0.6
 settings web
 wait 0.8
 shot $OUT/p7.png

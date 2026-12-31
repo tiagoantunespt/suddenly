@@ -30,6 +30,7 @@ func online(_ command: String, _ files: [String], _ options: [String: String]) a
         let a = try await connected().cloud.account(), left = a.allowance
         print("\(a.profile.map { "\($0.name), \($0.url)" } ?? a.email)")
         print("\(left.plan.name): \(left.picturesLeft) of \(left.plan.pictures) pictures and \(left.scriptsLeft) of \(left.plan.scripts) scripts left")
+        if let s = a.sharing { print("Others can read \(s.used)\(s.most.map { " of \($0)" } ?? "") comics") }
 
     case "disconnect":
         let c = try connected()

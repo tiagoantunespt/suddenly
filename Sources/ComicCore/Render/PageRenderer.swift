@@ -78,16 +78,17 @@ public final class PageRenderer {
         ctx.saveGState()
         ctx.setFillColor((page.paper ?? style.paper).cgColor)
         ctx.fill(comic.bounds)
-        for p in layout.panels { draw(p, in: ctx, scale: scale) }
-        for p in layout.panels where p.panel.popsOut { drawPopOut(p, in: ctx, scale: scale) }
+        let figures = Dictionary(grouping: page.figures.filter { !hidden.contains($0.id) }) { $0.within! }
+        for p in layout.panels { draw(p, figures[p.id] ?? [], in: ctx, scale: scale) }
+        for p in layout.panels where p.panel.popsOut { drawPopOut(p, figures[p.id] ?? [], in: ctx, scale: scale) }
         drawElements(of: page, in: ctx, scale: scale)
         ctx.restoreGState()
     }
 
-    /// Just the balloons, effects and stickers.
+    /// Just what is on top of the panels: balloons, effects and stickers.
     public func drawElements(of page: Page, in ctx: CGContext, scale: CGFloat) {
-        var drawn = Set<UUID>()
-        for element in page.elements where !hidden.contains(element.id) {
+        var drawn = Set(page.figures.map(\.id))
+        for element in page.elements where !hidden.contains(element.id) && !drawn.contains(element.id) {
             switch element {
             case .effect(let e): draw(e, in: ctx)
             case .sticker(let s): draw(s, in: ctx, scale: scale)
@@ -129,17 +130,18 @@ public final class PageRenderer {
         guard let picture = p.panel.picture else { return nil }
         let placed = picture.placement(of: store.size(picture.asset), in: Self.pictureRect(p))
         return PictureJob(asset: picture.asset, placed: placed, region: region ?? p.bounds, flipped: picture.flipped,
-                          look: p.panel.look ?? comic.style.look, strength: p.panel.lookStrength, scale: scale, cutout: cutout)
+                          look: p.panel.look ?? comic.style.look, strength: p.panel.lookStrength, scale: scale, cutout: cutout, owner: p.id)
     }
 
-    private func draw(_ p: PageLayout.PlacedPanel, in ctx: CGContext, scale: CGFloat) {
+    private func draw(_ p: PageLayout.PlacedPanel, _ figures: [Sticker], in ctx: CGContext, scale: CGFloat) {
         guard !p.outline.isEmpty else { return }
         ctx.saveGState()
         ctx.addPath(p.outline.path); ctx.clip()
         if p.panel.picture == nil && p.panel.backdrop.kind == .blank {
-            if showsPlaceholders { drawPlaceholder(p, in: ctx) }
+            if showsPlaceholders, figures.isEmpty { drawPlaceholder(p, in: ctx) }
         } else { BackdropArt.draw(p.panel.backdrop, in: p.bounds, ctx, seed: p.id) }
         if let job = job(for: p, scale: scale), let image = pictures(job) { ctx.draw(upright: image, in: job.region) }
+        for s in figures { draw(s, seen: p.bounds, in: ctx, scale: scale) }
         ctx.restoreGState()
         drawBorder(p, in: ctx)
     }
@@ -174,13 +176,16 @@ public final class PageRenderer {
         ctx.restoreGState()
     }
 
-    private func drawPopOut(_ p: PageLayout.PlacedPanel, in ctx: CGContext, scale: CGFloat) {
+    private func drawPopOut(_ p: PageLayout.PlacedPanel, _ figures: [Sticker], in ctx: CGContext, scale: CGFloat) {
         let room = Self.pictureRect(p)
-        guard let job = job(for: p, scale: scale, region: room, cutout: true), let image = pictures(job) else { return }
+        // With people in the panel, it is they who step out of it, not what is behind them.
+        let job = figures.isEmpty ? job(for: p, scale: scale, region: room, cutout: true) : nil, image = job.flatMap(pictures)
+        guard image != nil || !figures.isEmpty else { return }
         ctx.saveGState()
         // Free above and to the sides, but the bottom stays behind the border.
         ctx.clip(to: CGRect(x: room.minX, y: room.minY, width: room.width, height: p.bounds.maxY - room.minY - comic.style.borderWidth / 2))
-        ctx.draw(upright: image, in: room)
+        if let image { ctx.draw(upright: image, in: room) }
+        for s in figures { draw(s, seen: room, in: ctx, scale: scale) }
         ctx.restoreGState()
         // The bottom line goes back on top.
         let q = p.outline.points
@@ -284,11 +289,20 @@ public final class PageRenderer {
         return CGRect(center: s.center, size: CGSize(width: s.width, height: s.width * size.height / max(size.width, 1)))
     }
 
-    private func draw(_ s: Sticker, in ctx: CGContext, scale: CGFloat) {
-        let r = stickerRect(s), room = r.insetBy(dx: -s.edge * 1.5, dy: -s.edge * 1.5)
-        var job = PictureJob(asset: s.asset, placed: r, region: s.cutout ? room : r, look: s.look ?? comic.style.look, scale: scale, cutout: s.cutout, edge: s.cutout ? s.edge : 0)
+    /// Something stuck on the page has a white edge around it. Somebody standing in a panel has a pen line instead, and only what can be `seen` of them is drawn.
+    private func draw(_ s: Sticker, seen: CGRect? = nil, in ctx: CGContext, scale: CGFloat) {
+        let r = stickerRect(s), rim = seen == nil ? s.edge * 1.5 : 3
+        var room = r.insetBy(dx: -rim, dy: -rim), bare = r
+        if let seen {
+            // Close up, people are far bigger than their panel.
+            let c = [CGPoint(x: seen.minX, y: seen.minY), CGPoint(x: seen.maxX, y: seen.minY), CGPoint(x: seen.maxX, y: seen.maxY), CGPoint(x: seen.minX, y: seen.maxY)].map { $0.rotated(around: s.center, by: -s.rotation) }
+            let part = Polygon(c).bounds
+            room = room.intersection(part); bare = bare.intersection(part)
+            guard room.area > 1 else { return }
+        }
+        var job = PictureJob(asset: s.asset, placed: r, region: s.cutout ? room : bare, flipped: s.flipped, look: s.look ?? comic.style.look, scale: scale, cutout: s.cutout, edge: s.cutout && seen == nil ? s.edge : 0, line: s.cutout && seen != nil ? 1.1 : 0, owner: s.id)
         var image = pictures(job)
-        if image == nil, s.cutout { job.cutout = false; job.edge = 0; job.region = r; image = pictures(job) }
+        if image == nil, s.cutout, bare.area > 1 { job.cutout = false; job.edge = 0; job.line = 0; job.region = bare; image = pictures(job) }
         guard let image else { return }
         ctx.saveGState()
         ctx.translateBy(x: s.center.x, y: s.center.y); ctx.rotate(by: s.rotation); ctx.translateBy(x: -s.center.x, y: -s.center.y)

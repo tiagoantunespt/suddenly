@@ -21,7 +21,12 @@ public struct Cloud: Sendable {
             public var picturesLeft: Int { max(0, plan.pictures - pictures_used) }
             public var scriptsLeft: Int { max(0, plan.scripts - scripts_used) }
         }
-        public var session: String, email: String, profile: Profile?, allowance: Allowance, drawing: Bool
+        /// How many comics others can read, and how many the plan lets them. nil is no limit.
+        public struct Sharing: Codable, Equatable, Sendable { public var used: Int, most: Int? }
+        public var session: String, email: String, profile: Profile?, allowance: Allowance, drawing: Bool, sharing: Sharing?
+        /// Whether one more comic can only be private.
+        public var isFull: Bool { sharing.map { s in s.most.map { s.used >= $0 } ?? false } ?? false }
+        public var fullWords: String { let n = sharing?.most ?? 0; return "On \(allowance.plan.name), others can read \(n == 1 ? "one of your comics" : "\(n) of your comics")." }
     }
 
     /// A Mac asks to be let in, and someone signed in on the web says yes.
@@ -126,8 +131,10 @@ extension Cloud.Failure: Decodable {}
 public extension Cloud {
     /// Publishes a comic on disk and notes in it which book it became. A comic that is on the shelf already gets a new edition, unless it is to be a book of its own.
     func publish(_ url: URL, visibility: String, asNew: Bool = false, by who: String, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> Published {
-        let file = try ComicFile.read(url), owner = try await account().profile?.handle ?? ""
+        let file = try ComicFile.read(url), me = try await account(), owner = me.profile?.handle ?? ""
         let before = asNew ? nil : file.publication.flatMap { $0.isHere(base, owner) ? $0.book : nil }
+        // Before the pages are drawn and sent, when we know already.
+        if before == nil, visibility != "private", me.isFull { throw Failure(code: "too_many", message: me.fullWords + " Publish this one as private, make another one private, or move to a bigger plan at \(base.absoluteString)/app/plan.") }
         let edition = try await Task.detached(priority: .userInitiated) { try Edition(file.comic, store: file.store, book: before) { progress($0 / 2) } }.value
         let book = try await publish(edition, visibility: visibility) { progress(0.5 + $0 / 2) }
         try ComicFile.edit(url, by: who, "Publish") { $0.publication = Publication(server: base.absoluteString, owner: owner, book: book.id, url: book.url) }

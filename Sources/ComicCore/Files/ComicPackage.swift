@@ -34,6 +34,8 @@ public enum ComicPackage {
         e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         // A number gone wrong somewhere must never keep someone from saving their comic.
         e.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        var comic = comic
+        comic.formatVersion = comic.neededFormat
         return try e.encode(comic)
     }
 
@@ -49,8 +51,8 @@ public enum ComicPackage {
         struct Version: Decodable { var formatVersion: Int }
         let d = JSONDecoder()
         d.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
-        if let v = try? d.decode(Version.self, from: data), v.formatVersion > 1 { throw Failure.tooNew(v.formatVersion) }
-        do { return try d.decode(Comic.self, from: data) } catch { throw Failure.notAComic }
+        if let v = try? d.decode(Version.self, from: data), v.formatVersion > Comic.newestFormat { throw Failure.tooNew(v.formatVersion) }
+        do { var comic = try d.decode(Comic.self, from: data); comic.formatVersion = 1; return comic } catch { throw Failure.notAComic }
     }
 
     /// The comic as a package. Given the package it was last read from or written to, only what has changed is replaced,

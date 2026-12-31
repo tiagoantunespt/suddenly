@@ -112,6 +112,9 @@ private struct AgentSettings: View {
     @State private var busy: KnownAgent?
     @State private var said: [KnownAgent: String] = [:]
     @State private var open: String?
+    @State private var reach = (with: 0, of: 0)
+    /// Claude is asking the person whether to install the add-on.
+    @State private var asking: Task<Void, Never>?
 
     var body: some View {
         let here = KnownAgent.allCases.filter(setup.isHere)
@@ -126,9 +129,17 @@ private struct AgentSettings: View {
                             if busy == a { ProgressView().controlSize(.small) }
                             if connected.contains(a) {
                                 Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary).labelStyle(.titleAndIcon)
+                                Button("Ask for a Comic") { ask(a) }
                                 Button("Disconnect") { act(a) { try await setup.disconnect(a) } }.disabled(busy != nil)
                             } else {
                                 Button("Connect") { act(a) { try await setup.connect(a) } }.disabled(busy != nil)
+                            }
+                        }
+                        if a == .claude, reach.with > 0, reach.with < reach.of {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("There are \(reach.of) Claudes on this Mac, and Suddenly is in \(reach.with == 1 ? "one" : "\(reach.with)") of them. To add it to another, quit the ones you don’t mean first.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                Button("Add to Another") { act(a) { try await setup.connect(a) } }.disabled(busy != nil)
                             }
                         }
                         if let text = said[a] { Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
@@ -136,7 +147,7 @@ private struct AgentSettings: View {
                     }
                 }
             } header: { Text("Agents on this Mac") } footer: {
-                Text("A connected agent can make comics with Suddenly, and read and change the ones you have. You watch it work, and every step can be undone. It is told to publish only when you ask for that.").foregroundStyle(.secondary)
+                Text("Ask a connected agent for a comic and it asks what your story is about, then makes the whole thing. It can read and change the comics you have, too. You watch it work, and every step can be undone. It is told to publish only when you ask for that.").foregroundStyle(.secondary)
             }
             Section { DisclosureGroup("Another agent") { ByHand(way: setup.byHand(nil)).padding(.top, 6) } }
         }
@@ -145,13 +156,46 @@ private struct AgentSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in look() }
     }
 
-    private func look() { connected = Set(KnownAgent.allCases.filter(setup.isConnected)) }
+    private func look() {
+        setup.settle()
+        connected = Set(KnownAgent.allCases.filter(setup.isConnected)); reach = setup.reach
+    }
+
+    /// Opens the agent with a request that gets it going. The person sends it, and answers what it asks.
+    private func ask(_ a: KnownAgent) {
+        let request = setup.opener(for: a)
+        if let link = a.link(asking: request) { Browser.open(link); said[a] = "Send the request in \(a.name). It asks about your story first." }
+        else { NSPasteboard.app.put(request); said[a] = "The request is copied. Paste it into \(a.name). It asks about your story first." }
+    }
+
+    /// Until somebody has pressed Install in Claude, or it is plain that nobody will.
+    private func wait(for a: KnownAgent, from before: Int) {
+        asking?.cancel()
+        said[a] = "Claude asks whether to install Suddenly. Press Install there."
+        asking = Task {
+            for _ in 0..<300 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                guard setup.reach.with > before else { continue }
+                look(); said[a] = a.after
+                NotificationCenter.default.post(name: .agentsChanged, object: nil)
+                return
+            }
+            said[a] = nil
+        }
+    }
 
     private func act(_ a: KnownAgent, _ body: @escaping () async throws -> Void) {
-        busy = a; said[a] = nil; open = nil
+        busy = a; said[a] = nil; open = nil; asking?.cancel()
+        let before = reach.with
         Task {
-            do { try await body(); look(); said[a] = connected.contains(a) ? a.after : nil }
-            catch { said[a] = error.localizedDescription; open = a.id; look() }
+            do {
+                try await body(); look()
+                if a == .claude, reach.with == before { wait(for: a, from: before) } else { said[a] = connected.contains(a) ? a.after : nil }
+            } catch {
+                said[a] = error.localizedDescription; look()
+                if (error as? AgentSetup.Failure) != .staysInClaude { open = a.id }
+            }
             busy = nil
             NotificationCenter.default.post(name: .agentsChanged, object: nil)
         }

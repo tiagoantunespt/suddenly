@@ -1,0 +1,25 @@
+# Drawing with a model, for somebody with a photo: the cast is drawn on its own first, and every panel goes by that.
+appearance light
+blank Comic book
+actor grandpa $OUT/dad3.png
+size 1240 860
+script TITLE: Breakfast\nPAGE 1\nPANEL 1: The kitchen. Dad and Mia stand there.\nMIA: Is it done?\nPANEL 2: Dad looks up.\nDAD: Nearly.\nPANEL 3: Biscuit waits.\nPANEL 4: Everybody laughs.
+menu Tools>Build Pages from Script
+idle
+expect panels 4
+menu View>Cast
+faces $OUT/dad3.png
+idle
+# Whoever talks in the script joins, and the photo is of one of them.
+expect cast MIA DAD
+expect faces 1
+draw
+idle
+expect pictures 4
+expect notice Drew 4 panels for $0.20.
+shot $OUT/c1.png
+undo
+expect pictures 0
+expect faces 1
+redo
+expect pictures 4

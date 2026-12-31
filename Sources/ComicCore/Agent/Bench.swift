@@ -71,7 +71,9 @@ extension ComicFile.Contents {
         func at(_ p: CGPoint) -> String { "\(n(p.x / comic.size.width)),\(n(p.y / comic.size.height))" }
         var out = "“\(comic.title)”, \(comic.pages.count) page\(comic.pages.count == 1 ? "" : "s"), \(comic.size.name) (\(Int(comic.size.width)) × \(Int(comic.size.height)) points), look \(comic.style.look.rawValue)\(comic.style.rightToLeft ? ", reads right to left" : "")\n\(url.path)\n"
         if let publication { out += "Published at \(publication.url)\n" }
-        if !comic.cast.isEmpty { out += "Characters\n" + comic.cast.map { "  \($0.name): \($0.look)\n" }.joined() }
+        if !comic.cast.isEmpty { out += "Characters\n" + comic.cast.map { "  \($0.described)\n" }.joined() }
+        let strangers = comic.strangers
+        if !comic.cast.isEmpty, !strangers.isEmpty { out += "Not in the cast, though they talk: \(strangers.joined(separator: ", ")). Add them with change_comic, characters.\n" }
         for i in comic.pages.indices where which?.contains(i + 1) ?? true {
             let page = comic.pages[i], layout = comic.layout(page)
             out += "\nPage \(i + 1)\n"
@@ -80,18 +82,26 @@ extension ComicFile.Contents {
                 out += "  Panel \(j + 1): \(Int(b.width)) × \(Int(b.height)) points, from \(at(b.origin)) to \(at(CGPoint(x: b.maxX, y: b.maxY))). "
                 out += p.panel.picture == nil ? (p.panel.backdrop == .blank ? "Empty." : "No picture, background \(p.panel.backdrop.kind.rawValue).") : "Has a picture\(p.panel.look.map { ", look \($0.rawValue)" } ?? "")."
                 out += (p.panel.note.isEmpty ? "" : " Shows: \(p.panel.note)") + "\n"
-                for e in page.elements where layout.panel(near: e.center)?.id == p.id {
+                for e in page.elements where layout.home(of: e)?.id == p.id {
                     out += "    [\(e.id.uuidString.prefix(6).lowercased())] "
                     switch e {
                     case .balloon(let b): out += "\(b.kind.word)\(b.speaker.isEmpty ? "" : " by \(b.speaker)") at \(at(b.center))\(b.tails.first.map { ", tail to \(at($0.tip))" } ?? ""): \(b.text)\n"
                     case .effect(let x): out += "effect at \(at(x.center)): \(x.text)\n"
-                    case .sticker(let s): out += "sticker at \(at(s.center))\n"
+                    case .sticker(let s): out += s.within == nil ? "sticker at \(at(s.center))\n" : "\(s.who ?? "Somebody") standing at \(at(s.center)), \(n(s.width / comic.size.width)) wide\n"
                     }
                 }
             }
         }
         if script, !comic.script.isEmpty { out += "\nScript\n\n\(comic.script)" }
         return out
+    }
+}
+
+extension CastMember {
+    /// Who they are, what they look like and where their picture comes from.
+    var described: String {
+        let about = [role, look].filter { !$0.isEmpty }.joined(separator: ". ")
+        return "\(name): \(about.isEmpty ? "" : about + ". ")" + (photos.isEmpty ? player.map { "Played by a drawn \($0.rawValue)." } ?? "No photo." : photos.count == 1 ? "Has a photo." : "Has \(photos.count) photos.")
     }
 }
 

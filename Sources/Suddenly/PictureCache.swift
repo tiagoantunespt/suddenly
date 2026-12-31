@@ -22,7 +22,7 @@ final class PictureCache: @unchecked Sendable {
         queue.qualityOfService = .userInitiated
     }
 
-    private func slot(_ j: PictureJob) -> String { "\(j.asset)|\(j.look.rawValue)|\(j.cutout)|\(j.flipped)" }
+    private func slot(_ j: PictureJob) -> String { "\(j.asset)|\(j.look.rawValue)|\(j.cutout)|\(j.flipped)|\(j.owner?.uuidString ?? "")" }
 
     var isBusy: Bool { lock.lock(); defer { lock.unlock() }; return !pending.isEmpty }
 

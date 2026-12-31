@@ -4,13 +4,18 @@ import UniformTypeIdentifiers
 
 struct Sidebar: View {
     @ObservedObject var editor: Editor
-    enum Tab { case pages, script }
+    @ObservedObject var casting: Casting
+    enum Tab { case pages, script, cast }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Sidebar", selection: $editor.sidebar) { Text("Pages").tag(Tab.pages); Text("Script").tag(Tab.script) }
+            Picker("Sidebar", selection: $editor.sidebar) { Text("Pages").tag(Tab.pages); Text("Script").tag(Tab.script); Text("Cast").tag(Tab.cast) }
                 .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 12).padding(.vertical, 8)
-            if editor.sidebar == .pages { PageList(editor: editor) } else { ScriptPane(editor: editor) }
+            switch editor.sidebar {
+            case .pages: PageList(editor: editor)
+            case .script: ScriptPane(editor: editor)
+            case .cast: CastPane(editor: editor, casting: casting)
+            }
         }
     }
 }
@@ -81,6 +86,40 @@ struct PageList: View {
     }
 }
 
+/// Everybody in the comic. Their cards can be dragged onto the page.
+struct CastPane: View {
+    @ObservedObject var editor: Editor
+    @ObservedObject var casting: Casting
+    @State private var isOver = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GeometryReader { g in
+                let room = g.size.width - 28, across = max(1, Int((room + 12) / 128)), width = ((room - 12 * CGFloat(across - 1)) / CGFloat(across)).rounded(.down)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if editor.comic.cast.isEmpty { Text("Add whoever is in your comic. Drop photos here, and everybody is cut out of them. Then drag them onto the page.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                        CastingNews(casting: casting)
+                        Strangers(editor: editor, casting: casting)
+                        CastCards(editor: editor, casting: casting, width: max(80, width), across: across)
+                        DrawnCast(editor: editor)
+                        KnownPeople(casting: casting)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            if !editor.comic.cast.isEmpty {
+                Button { editor.stageCast() } label: { Text(editor.selectedPanels.isEmpty ? "Place in Empty Panels" : editor.selectedPanels.count == 1 ? "Place in This Panel" : "Place in These Panels").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent).controlSize(.large).padding(12).background(.bar)
+                    .help("Places everybody the way the script has it, in front of drawn places")
+            }
+        }
+        .overlay { if isOver { Rectangle().strokeBorder(Color(nsColor: .pencil), lineWidth: 3).allowsHitTesting(false) } }
+        .onDrop(of: [.fileURL, .image], isTargeted: $isOver) { items in PictureSource.read(items) { casting.take($0) }; return true }
+        .onAppear { casting.look() }
+    }
+}
+
 struct ScriptPane: View {
     @ObservedObject var editor: Editor
     static let example = """
@@ -107,7 +146,7 @@ struct ScriptPane: View {
                 if script.lineCount > 0 || !script.pages.isEmpty {
                     let words = [(script.pages.count, "page"), (script.pages.reduce(0) { $0 + $1.panels.count }, "panel"), (script.lineCount, "line")].map { "\($0) \($1)\($0 == 1 ? "" : "s")" }
                     Text(words.joined(separator: ", ")).font(.callout).foregroundStyle(.secondary)
-                    if script.pages.count > editor.comic.pages.count || editor.comic.pages.allSatisfy({ $0.elements.isEmpty && $0.root.panels.allSatisfy { $0.picture == nil } }) {
+                    if script.pages.count > editor.comic.pages.count || editor.comic.pages.allSatisfy({ $0.elements.isEmpty && $0.isEmpty }) {
                         Button { editor.buildPagesFromScript() } label: { Text("Build Pages").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
                             .help("Lay out a page for every page in the script and place its words")
                     } else {

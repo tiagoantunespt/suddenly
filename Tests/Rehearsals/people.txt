@@ -1,0 +1,56 @@
+# Who is in a comic, in its own window: added from the script, given photos, placed, moved, sent somewhere else and drawn.
+appearance light
+blank Comic book
+size 1240 860
+awake
+actor grandpa $OUT/dad.png
+script TITLE: Breakfast\nPAGE 1\nPANEL 1: The kitchen. Dad and Mia stand there.\nMIA: Is it done?\nPANEL 2: Dad looks up.\nDAD: Nearly.\nPANEL 3: Dog waits.\nDOG (thinking): Now?\nPANEL 4: Everybody laughs.
+menu View>Cast
+wait 0.4
+expect cast nobody
+shot $OUT/w1.png
+tap 65 248
+wait 0.3
+expect cast MIA DAD DOG
+tap 95 -30
+wait 0.5
+idle
+expect standing MIA+DAD DAD DOG MIA+DAD+DOG MIA+DAD+DOG
+undo
+expect standing - - - - -
+redo
+faces DAD: $OUT/dad.png
+idle
+expect faces 1
+expect standing MIA+DAD DAD DOG MIA+DAD+DOG MIA+DAD+DOG
+shot $OUT/w2.png
+key escape
+click 98 170
+expect who MIA
+key delete
+expect standing DAD DAD DOG MIA+DAD+DOG MIA+DAD+DOG
+undo
+expect standing MIA+DAD DAD DOG MIA+DAD+DOG MIA+DAD+DOG
+# Closer, somewhere else, somebody else: all of it for the panel that is selected.
+key escape
+click 215 45
+expect selection panels 1
+direct wide
+idle
+direct beach night
+idle
+direct DOG+MIA
+idle
+expect standing DOG+MIA DAD DOG MIA+DAD+DOG MIA+DAD+DOG
+shot $OUT/w3.png
+undo
+undo
+undo
+expect standing MIA+DAD DAD DOG MIA+DAD+DOG MIA+DAD+DOG
+# A new photo changes them wherever they are, and Command-Z right after it brings the old one back everywhere.
+faces MIA: $OUT/dad.png
+undo
+idle
+expect faces 1
+expect standing MIA+DAD DAD DOG MIA+DAD+DOG MIA+DAD+DOG
+shot $OUT/w4.png

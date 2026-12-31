@@ -99,6 +99,8 @@ pub struct Plan {
     pub scripts: i32,
     pub storage_mb: i64,
     pub credit: bool,
+    /// How many books others may read. None is as many as they like.
+    pub published: Option<i64>,
 }
 
 impl Plans {

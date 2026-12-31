@@ -52,6 +52,7 @@ struct ScriptEditor: NSViewRepresentable {
         func textViewDidChangeSelection(_ n: Notification) {
             guard !isLoading, let text = n.object as? NSTextView, text.window?.firstResponder === text else { return }
             let at = text.selectedRange().location, page = marks.filter { $0.kind == .page && $0.range.location <= at }.count - 1
+            if editor.plan != nil { if page >= 0, page != Guide.shared.page { Guide.shared.page = page }; return }
             if page >= 0, page != editor.pageIndex, editor.comic.pages.indices.contains(page) { editor.pageIndex = page }
         }
 

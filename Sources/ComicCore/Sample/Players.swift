@@ -12,6 +12,9 @@ struct Cat {
     var puffed = false
     var back = false
     var lit: Ink?
+    /// Another face than its own, and a tilt of the head: for the moods it has in the troupe.
+    var mask: ((Sketch) -> Void)?
+    var turn: CGFloat = 0
 
     static let fur = hex(0xF7EFE0), patch = hex(0x454056), pink = hex(0xF08FA0), scarf = hex(0xE23B30)
 
@@ -50,7 +53,7 @@ struct Cat {
         }
         if !back { for e in [CGFloat(-1), 1] { s.fill(ear(e, 0.52), Self.pink) } }
         s.line(all, 1.35)
-        if !back { face(s) }
+        if !back { if let mask { mask(s) } else { face(s) } }
     }
 
     private func face(_ s: Sketch) {
@@ -120,7 +123,7 @@ struct Cat {
         let knot = Sketch.poly(back ? [(-0.7, 0.72), (0, 0.98), (0.7, 0.72), (0.12, 1.5)] : [(-0.72, 0.74), (0, 0.95), (0.72, 0.74), (0.08, 1.55)])
         s.shape(knot, Self.scarf, 1.1)
         s.shape(Sketch.blob([(-0.78, 0.55), (0, 0.84), (0.78, 0.55), (0.76, 0.82), (0, 1.08), (-0.76, 0.82)]), Self.scarf, 1.1)
-        head(s)
+        if turn == 0 { head(s) } else { s.at(0, 0.7, turn: turn) { $0.at(0, -0.7) { head($0) } } }
     }
 }
 
@@ -133,6 +136,9 @@ struct Robot {
     var right: [Sketch.P] = [(1.05, 1.5), (1.62, 2.1), (1.5, 2.95)]
     var book = false
     var back = false
+    /// Other eyes and another mouth than its own, and a tilt of the head: for the moods it has in the troupe.
+    var mask: ((Sketch) -> Void)?
+    var turn: CGFloat = 0
 
     static let shell = hex(0x9ADBCB), shade = hex(0x57A79C), brass = hex(0xF0B23E), dark = hex(0x1C2748), cap = hex(0x2B3C82)
 
@@ -161,10 +167,10 @@ struct Robot {
         }
         for a in [left, right] { arm(s, a) }
         if book { manual(s) }
-        head(s)
+        if turn == 0 { head(s) } else { s.at(0, 0.7, turn: turn) { $0.at(0, -0.7) { head($0) } } }
     }
 
-    private func arm(_ s: Sketch, _ p: [Sketch.P]) {
+    func arm(_ s: Sketch, _ p: [Sketch.P]) {
         let t = Sketch.tube(p, 0.38)
         s.shape(t, Self.shade, 1.1)
         s.clip(t) { for k in 1..<9 { let r = CGFloat(k) * 0.24; s.line(Sketch.oval(p[0].0, p[0].1, r), 0.55, .black.with(alpha: 0.75)) } }
@@ -172,7 +178,7 @@ struct Robot {
         guard let h = p.last, !book else { return }
         hand(s, h)
     }
-    private func hand(_ s: Sketch, _ h: Sketch.P) {
+    func hand(_ s: Sketch, _ h: Sketch.P) {
         s.shape(Sketch.oval(h.0 + (h.0 < 0 ? 0.24 : -0.24), h.1 - 0.04, 0.13, 0.19), Self.shell, 0.9)
         s.shape(Sketch.oval(h.0, h.1, 0.29), Self.shell, 1.1)
     }
@@ -199,12 +205,12 @@ struct Robot {
         s.fill(h, Self.shell); s.fade(h, hex(0x205560, 0), hex(0x205560, 0.5), (0.1, 0), (0.95, 0.85)); s.line(h, 1.35)
         if !back {
             s.shape(Sketch.box(-0.8, -0.44, 1.6, 0.74, 0.37), Self.dark, 1.1)
-            for e in [CGFloat(-1), 1] {
+            if let mask { mask(s) } else { for e in [CGFloat(-1), 1] {
                 let x = e * 0.36 + look * 0.12, y = -0.07 + down * 0.09, eye = Sketch.oval(x, y, 0.23)
                 s.glow(x, y, 0.42, hex(0xFFDF5A, 0.7)); s.fill(eye, hex(0xFFE15A)); s.fill(Sketch.oval(x - 0.06, y - 0.07, 0.08), hex(0xFFFFFF))
                 if sleepy { s.clip(eye) { s.fill(Sketch.box(x - 0.3, y - 0.3, 0.6, 0.26), Self.dark) } }
             }
-            for k in 0..<3 { s.shape(Sketch.box(-0.32, 0.4 + CGFloat(k) * 0.1, 0.64, 0.045, 0.02), Self.dark, 0.35) }
+            for k in 0..<3 { s.shape(Sketch.box(-0.32, 0.4 + CGFloat(k) * 0.1, 0.64, 0.045, 0.02), Self.dark, 0.35) } }
         }
         let crown = Sketch.blob([(-0.92, -0.78), (-1.16, -1.22), (-0.66, -1.52), (0, -1.6), (0.66, -1.52), (1.16, -1.22), (0.92, -0.78), (0, -0.86)])
         s.fill(crown, Self.cap); s.fade(crown, hex(0x0D1440, 0), hex(0x0D1440, 0.5), (0, -1.3), (1.1, -0.8)); s.line(crown, 1.3)

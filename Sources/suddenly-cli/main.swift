@@ -16,11 +16,12 @@ suddenly: make comics from the command line, or let an agent make them
   suddenly disconnect
 
   suddenly mcp                            For agents: speaks the Model Context Protocol
+  suddenly agent [<tool> <JSON>]          The same tools as commands. Without a tool it says how
 
 The output's extension picks the format: .suddenly, .pdf, .cbz or .png
 
 Options
-  --look ink|newsprint|pop|noir|manga|original
+  --look \(Look.allCases.dropFirst().map(\.rawValue).joined(separator: "|"))|original
   --size "Comic book"|A4|"US Letter"|Manga|"Newspaper strip"|"Square post"|Story|Widescreen
   --script <file.txt>   Letter the pages from a script
   --layout <name>       Use one layout instead of fitting the photos
@@ -40,6 +41,11 @@ var args = Array(CommandLine.arguments.dropFirst()), options: [String: String] =
 let flags: Set<String> = ["--dynamic"]
 guard let command = args.first else { print(usage); exit(0) }
 if command == "mcp" { AgentServer.run() }
+if command == "agent" {
+    LetteringFonts.register()
+    let said = await AgentServer.once(Array(args.dropFirst()))
+    if said.worked { print(said.text); exit(0) } else { fail(said.text) }
+}
 args.removeFirst()
 while !args.isEmpty {
     let a = args.removeFirst()
@@ -103,9 +109,10 @@ do {
         guard let file = files.first else { fail("Which photo?") }
         let store = AssetStore()
         guard let id = store.add(contentsOf: URL(fileURLWithPath: file)) else { fail("\(file) is not a picture") }
-        var comic = Comic(size: PageSize(name: "Sheet", width: 960, height: 560)); comic.style.margin = 12
-        var page = Page(root: LayoutTemplate.suited(to: comic.size).first { $0.name == "Six panel" }!.make(size: comic.frame.size, gutter: 9))
-        for (p, look) in zip(comic.layout(page).panels, [Look.original, .ink, .newsprint, .pop, .noir, .manga]) {
+        var comic = Comic(size: PageSize(name: "Sheet", width: 1230, height: 840)); comic.style.margin = 12
+        func thirds(_ axis: Cut.Axis, _ each: () -> PanelNode) -> PanelNode { .cut(Cut(axis, 1 / 3, 1 / 3), each(), .cut(Cut(axis, 0.5, 0.5), each(), each())) }
+        var page = Page(root: thirds(.across) { thirds(.down) { .panel(Panel()) } })
+        for (p, look) in zip(comic.layout(page).panels, Look.allCases) {
             page.root.updatePanel(p.id) { $0.picture = SmartLayout.framed(id, in: p, store: store); $0.look = look }
             var label = Balloon(kind: .caption, text: look.name, center: .zero)
             let size = BalloonText(label, style: comic.style).body

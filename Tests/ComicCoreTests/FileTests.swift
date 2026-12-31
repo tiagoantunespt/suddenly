@@ -89,6 +89,26 @@ final class FileTests: XCTestCase {
         XCTAssertThrowsError(try ComicPackage.read(empty))
     }
 
+    static func saved(_ c: Comic) throws -> String { String(decoding: try ComicPackage.encode(c), as: UTF8.self) }
+
+    /// An older Suddenly opens whatever it can show in full, and says it needs an update for anything else.
+    func testOlderAppsAreOnlyToldAboutWhatTheyCannotShow() throws {
+        let version = { (c: Comic) in try JSONSerialization.jsonObject(with: ComicPackage.encode(c)) as! [String: Any] }
+        func check(_ v: Int, _ why: String, line: UInt = #line, _ body: (inout Comic) -> Void) throws {
+            var c = Comic(script: "PAGE 1\nPANEL 1: Mia.", cast: [CastMember(name: "MIA", look: "a coat")]); c.pages = [Page(root: .panel(Panel()))]; body(&c)
+            XCTAssertEqual(try version(c)["formatVersion"] as? Int, v, why, line: line); XCTAssertEqual(try ComicPackage.decode(ComicPackage.encode(c)), c, why, line: line)
+        }
+        try check(1, "as it always was") { _ in }
+        try check(1, "an old look") { $0.style.look = .noir }
+        try check(1, "a loose sticker") { $0.pages[0].elements = [.sticker(Sticker(asset: "a", center: .zero, width: 9))] }
+        for l in [Look.bold, .storybook, .cartoon] { try check(2, "\(l)") { $0.style.look = l } }
+        try check(2, "one panel in a new look") { $0.pages[0].root = .panel(Panel(look: .bold)) }
+        try check(2, "photos of people") { $0.cast[0].photos = ["a"] }; try check(2, "an actor") { $0.cast[0].player = .girl }; try check(2, "a cast sheet") { $0.sheet = CastSheet(asset: "a", style: .clear, names: ["MIA"]) }
+        try check(2, "somebody in a panel") { $0.pages[0].elements = [.sticker(Sticker(asset: "a", center: .zero, width: 9, within: $0.pages[0].root.panels[0].id, who: "MIA"))] }
+        let next = try Self.saved(Comic()).replacingOccurrences(of: "\"formatVersion\" : 1", with: "\"formatVersion\" : 3")
+        XCTAssertThrowsError(try ComicPackage.decode(Data(next.utf8))) { XCTAssertTrue($0.localizedDescription.contains("newer version")) }
+    }
+
     func testTheSamePictureIsStoredOnce() {
         let store = AssetStore(), a = store.add(TestArt.plain(width: 60, height: 40)), b = store.add(TestArt.plain(width: 60, height: 40))
         XCTAssertEqual(a, b); XCTAssertEqual(store.ids.count, 1)
@@ -135,6 +155,48 @@ final class FileTests: XCTestCase {
             seen[look] = try XCTUnwrap(Exporter.png(drawn))
         }
         XCTAssertEqual(Set(seen.values).count, Look.allCases.count, "every look is different")
+    }
+
+    /// The whole test picture is 200 × 150 points; a region is a part of it.
+    private func inked(_ look: Look, strength: Double = 1, region: CGRect = CGRect(x: 0, y: 0, width: 200, height: 150), scale: CGFloat = 2) throws -> CGImage {
+        let store = AssetStore(), id = store.add(TestArt.plain(width: 640, height: 480))!
+        return try XCTUnwrap(Inker.shared.render(PictureJob(asset: id, placed: CGRect(x: 0, y: 0, width: 200, height: 150), region: region, look: look, strength: strength, scale: scale), from: store), look.name)
+    }
+
+    func testLooksStayPutOnThePage() throws {
+        for look in Look.allCases {
+            let whole = try Pixels(inked(look))
+            XCTAssertEqual(try Pixels(inked(look)).bytes, whole.bytes, "\(look.name) comes out the same every time")
+            // Dots, grain and washes belong to the page: another region shows the same ones in the same place.
+            let part = try Pixels(inked(look, region: CGRect(x: 40, y: 30, width: 100, height: 90)))
+            var off = 0
+            for y in stride(from: 0, to: 180, by: 7) { for x in stride(from: 0, to: 200, by: 7) { off = max(off, zip(part[x, y], whole[x + 80, y + 60]).map { abs(Int($0) - Int($1)) }.max()!) } }
+            XCTAssertLessThanOrEqual(off, 2, look.name)
+        }
+        let paint = try Pixels(inked(.storybook)), flat = try Pixels(inked(.cartoon))
+        func shades(_ p: Pixels) -> Int { Set((0..<120).map { p[20 + $0, 40] }).count }
+        XCTAssertGreaterThan(shades(paint), 10, "a plain sky has grain when it is painted")
+        XCTAssertLessThan(shades(flat), 4, "and none in a cartoon")
+    }
+
+    func testStorybookAndCartoonHoldAtAnyStrengthAndSize() throws {
+        func average(_ image: CGImage) -> [Int] {
+            let p = Pixels(image), all = p.bytes.count / 4
+            return (0..<3).map { c in stride(from: c, to: p.bytes.count, by: 4).reduce(0) { $0 + Int(p.bytes[$1]) } / all }
+        }
+        for look in [Look.storybook, .cartoon] {
+            XCTAssertEqual(try Set([0, 0.5, 1, 1.3].map { try Pixels(inked(look, strength: $0)).bytes }).count, 4, "\(look.name) answers to strength")
+            let page = try average(inked(look, scale: 1)), print = try average(inked(look, scale: 6))
+            for (a, b) in zip(page, print) { XCTAssertEqual(a, b, accuracy: 6, "\(look.name) is as dark in print as on screen") }
+        }
+    }
+
+    func testEveryDrawingStyleHasALook() {
+        let looks = Illustrator.Style.allCases.map(\.look)
+        XCTAssertFalse(looks.contains(.original))
+        XCTAssertEqual(Set(looks).count, looks.count, "no two styles come out the same")
+        XCTAssertEqual(Illustrator.Style.storybook.look, .storybook)
+        XCTAssertEqual(Illustrator.Style.cartoon.look, .cartoon)
     }
 }
 

@@ -46,18 +46,25 @@ final class Editor: ObservableObject {
     /// The layout a blank comic came with. Several pictures at once may replace it, as long as nobody has changed it.
     var given: PanelNode?
 
+    /// What goes with a comic that is still being planned. It is undone along with it. Documents have none.
+    @Published private(set) var plan: Plan?
+
     let store: AssetStore
     let pictures: PictureCache
     weak var document: NSDocument?
-    var undo: UndoManager? { document?.undoManager }
+    private let history = UndoManager()
+    var undo: UndoManager? { document?.undoManager ?? (plan == nil ? nil : history) }
+    /// Where a question about this comic is asked.
+    var window: NSWindow? { document?.windowForSheet ?? (plan == nil ? nil : Welcome.window) }
     private var lastChange: (key: String, time: TimeInterval)?
     private var task: Task<Void, Never>?
     /// Whether a long job is running, even one too young to show its progress bar.
     private(set) var isWorking = false
 
-    init(_ comic: Comic, store: AssetStore) {
+    init(_ comic: Comic, store: AssetStore, plan: Plan? = nil) {
         self.comic = comic
         self.store = store
+        self.plan = plan
         pictures = PictureCache(store)
     }
 
@@ -78,13 +85,52 @@ final class Editor: ObservableObject {
     func change(_ name: String, merge key: String? = nil, _ body: (inout Comic) -> Void) {
         var next = comic
         body(&next)
-        guard next != comic, !next.pages.isEmpty else { return }
-        let old = comic, now = ProcessInfo.processInfo.systemUptime
+        commit(next, plan, name, key)
+    }
+
+    /// Changes a comic together with the plan for it. A script that is still the template’s goes along with names and answers.
+    func replan(_ name: String, merge key: String? = nil, fills: Bool = true, _ body: (inout Comic, inout Plan) -> Void) {
+        guard var p = plan else { return }
+        var next = comic
+        let goesAlong = fills && next.script == p.filled
+        body(&next, &p)
+        if goesAlong { p.fill(&next) }
+        commit(next, p, name, key)
+    }
+
+    /// Changes who is in it, in a document or in a plan. Whoever looks different from then on does so on every page.
+    func recast(_ name: String, merge key: String? = nil, _ body: (inout Comic) -> Void) {
+        guard plan == nil else { return replan(name, merge: key) { c, _ in body(&c) } }
+        let before = comic.faces, key = key ?? "drag-cast-\(UUID().uuidString)"
+        change(name, merge: key, body)
+        let changed = Set(comic.faces.compactMap { who, face in before[who].map { $0 != face } == true ? who : nil })
+        guard comic.pages.contains(where: { p in p.elements.contains { if case .sticker(let s) = $0, s.within != nil, let w = s.who { changed.contains(w) } else { false } } }) else { return }
+        // One after the other, or the first would bring back what the second has changed.
+        let last = dressing; beingDressed += 1
+        dressing = Task {
+            await last?.value
+            while true {
+                let old = comic, store = store
+                let new = await Task.detached(priority: .userInitiated) { var c = old; c.redress(changed, store: store); return c }.value
+                // Whoever looks different again by now, after Command-Z for one, has to be dressed for that.
+                if comic.faces == old.faces { take(new, since: old, name, key); break }
+            }
+            beingDressed -= 1
+        }
+    }
+    private var dressing: Task<Void, Never>?
+    /// How often somebody still has to be changed on the pages.
+    private(set) var beingDressed = 0
+
+    private func commit(_ next: Comic, _ nextPlan: Plan?, _ name: String, _ key: String?) {
+        guard next != comic || nextPlan != plan, !next.pages.isEmpty else { return }
+        let old = comic, oldPlan = plan, now = ProcessInfo.processInfo.systemUptime
         let merges = key != nil && key == lastChange?.key && (key!.hasPrefix("drag") || now - (lastChange?.time ?? 0) < 1.2)
-        comic = next
+        if next != comic { comic = next }
+        if nextPlan != plan { plan = nextPlan }
         lastChange = key.map { ($0, now) }
         if !isWorking { touched = now }
-        if merges { document?.updateChangeCount(.changeDone) } else { register(old, pageIndex, name) }
+        if merges { document?.updateChangeCount(.changeDone) } else { register(old, oldPlan, pageIndex, name) }
         tidy()
     }
 
@@ -113,24 +159,24 @@ final class Editor: ObservableObject {
     }
 
     private var registered: TimeInterval = 0
-    private func register(_ old: Comic, _ page: Int, _ name: String) {
+    private func register(_ old: Comic, _ oldPlan: Plan?, _ page: Int, _ name: String) {
         // The undo manager makes one step of everything between two events. Work that finishes in the background
         // can land there too, and would be lumped together with whatever came before it.
         let now = ProcessInfo.processInfo.systemUptime
         if let undo, undo.groupingLevel == 1, !undo.isUndoing, !undo.isRedoing, now - registered > 0.2 { undo.endUndoGrouping(); undo.beginUndoGrouping() }
         registered = now
-        undo?.registerUndo(withTarget: self) { e in MainActor.assumeIsolated { e.restore(old, page, name) } }
+        undo?.registerUndo(withTarget: self) { e in MainActor.assumeIsolated { e.restore(old, oldPlan, page, name) } }
         undo?.setActionName(name)
     }
 
-    private func restore(_ old: Comic, _ page: Int, _ name: String) {
-        let now = comic, nowPage = pageIndex
+    private func restore(_ old: Comic, _ oldPlan: Plan?, _ page: Int, _ name: String) {
+        let now = comic, nowPlan = plan, nowPage = pageIndex
         lastChange = nil
-        comic = old
+        comic = old; plan = oldPlan
         // Whatever the last message said is no longer so.
         noticeTask?.cancel(); notice = nil
         if pageIndex != min(page, old.pages.count - 1) { pageIndex = min(page, old.pages.count - 1) }
-        register(now, nowPage, name)
+        register(now, nowPlan, nowPage, name)
         tidy()
     }
 
@@ -178,7 +224,10 @@ final class Editor: ObservableObject {
         editElements(name, merge: merge) { if case .effect(var e) = $0 { body(&e); $0 = .effect(e) } }
     }
     func editSticker(_ name: String, merge: String? = nil, _ body: (inout Sticker) -> Void) {
-        editElements(name, merge: merge) { if case .sticker(var s) = $0 { body(&s); $0 = .sticker(s) } }
+        let ids = Set(selectedElements.map(\.id))
+        changePage(name, merge: merge) { page in
+            for case .sticker(var s) in page.elements where ids.contains(s.id) { body(&s); page.move(s, picture: store.size(s.asset)) }
+        }
     }
 
     /// Follows the file’s name. Not something to undo.
@@ -199,18 +248,7 @@ final class Editor: ObservableObject {
     }
 
     func duplicatePage() {
-        var copy = page
-        copy.id = UUID(); copy.root = copy.root.copied()
-        // Joined balloons have to point at their copies.
-        let ids = Dictionary(uniqueKeysWithValues: copy.elements.map { ($0.id, UUID()) })
-        copy.elements = copy.elements.map { e in
-            switch e {
-            case .balloon(var b): b.id = ids[b.id]!; b.joinedTo = b.joinedTo.flatMap { ids[$0] }; return .balloon(b)
-            case .effect(var x): x.id = ids[x.id]!; return .effect(x)
-            case .sticker(var s): s.id = ids[s.id]!; return .sticker(s)
-            }
-        }
-        insert([copy], name: "Duplicate Page")
+        insert([page.copied()], name: "Duplicate Page")
     }
 
     func deletePage(_ i: Int? = nil) {
@@ -247,7 +285,7 @@ final class Editor: ObservableObject {
             // Nothing is thrown away: panels that no longer fit start a page of their own.
             let gone = Set(left.map(\.id))
             var extra = Page(root: SmartLayout.arrange(left.map { p in p.picture.map { let s = store.size($0.asset); return s.width / max(s.height, 1) } ?? 1 }, size: c.frame.size, gutter: c.style.gutter).filled(with: left))
-            extra.elements = page.elements.filter { e in before.panel(near: e.center).map { gone.contains($0.id) } ?? false }
+            extra.elements = page.elements.filter { e in before.home(of: e).map { gone.contains($0.id) } ?? false }
             page.elements.removeAll { e in extra.elements.contains { $0.id == e.id } }
             before.carry(&page.elements, to: c.layout(page), store: store)
             before.carry(&extra.elements, to: c.layout(extra), store: store)
@@ -279,9 +317,12 @@ final class Editor: ObservableObject {
         changePage("Cut Panel") { page in
             let before = PageRenderer.pictureRect(p)
             page.root.replacePanel(p.id, with: .cut(cut, .panel(p.panel), .panel(other)))
+            let after = comic.layout(page)
+            // Whoever stands on the other side of the cut is in the other panel now.
+            for i in page.elements.indices { if case .sticker(var s) = page.elements[i], s.within == p.id, after.panel(near: s.center)?.id == other.id { s.within = other.id; page.elements[i] = .sticker(s) } }
             // The picture stays where it was: each half keeps its own part.
             guard let picture = p.panel.picture else { return }
-            let size = store.size(picture.asset), placed = picture.placement(of: size, in: before), after = comic.layout(page)
+            let size = store.size(picture.asset), placed = picture.placement(of: size, in: before)
             for id in [p.id, other.id] {
                 guard let half = after.placed(id) else { continue }
                 page.root.updatePanel(id) { $0.picture = picture.kept(at: placed, size: size, in: PageRenderer.pictureRect(half)) }
@@ -299,10 +340,10 @@ final class Editor: ObservableObject {
         let ids = selectedPanels.map(\.id)
         guard page.root.panels.count > ids.count else {
             // The last panel is emptied instead.
-            reshape("Clear Panel") { page in ids.forEach { page.root.updatePanel($0) { $0 = Panel(id: $0.id) } } }
+            reshape("Clear Panel") { page in page.clearFigures(in: Set(ids)); ids.forEach { page.root.updatePanel($0) { $0 = Panel(id: $0.id) } } }
             return
         }
-        reshape("Remove Panel") { page in ids.forEach { _ = page.root.removePanel($0) } }
+        reshape("Remove Panel") { page in page.clearFigures(in: Set(ids)); ids.forEach { _ = page.root.removePanel($0) } }
         selection = .none
     }
 
@@ -342,12 +383,38 @@ final class Editor: ObservableObject {
         change("Add Pictures") { c in
             var rest = assets[...]
             let panels = c.layout(c.pages[i]).panels
-            var slots = panels.filter { $0.panel.picture == nil && $0.id != id }
+            var slots = panels.filter { c.pages[i].isEmpty($0.panel) && $0.id != id }
             if let id, let p = panels.first(where: { $0.id == id }) { slots.insert(p, at: 0) }
             else if slots.isEmpty, assets.count == 1, let p = panels.first(where: { selectedPanels.map(\.id).contains($0.id) }) { slots = [p] }
             for p in slots { guard let a = rest.popFirst() else { break }; c.pages[i].root.updatePanel(p.id) { $0.picture = SmartLayout.framed(a, in: p, store: store) } }
             if !rest.isEmpty { c.pages.insert(contentsOf: SmartLayout.pages(from: Array(rest), comic: c, store: store), at: i + 1) }
         }
+    }
+
+    /// Puts somebody from the cast on the page: where they were let go of, in the selected panel, or in the first one with nobody in it.
+    func enter(_ name: String, at p: CGPoint? = nil) {
+        var cast = comic; cast.fillParts()
+        let panels = layout.panels, chosen = selectedPanels.map(\.id)
+        guard let m = cast.member(name), let panel = p.flatMap({ layout.panel(near: $0) }) ?? panels.first(where: { chosen.contains($0.id) }) ?? panels.first(where: { page.figures(in: $0.id).isEmpty }) ?? panels.first else { return }
+        let r = PageRenderer.pictureRect(panel), at = p ?? CGPoint(x: r.midX, y: r.minY + r.height * 0.42), others = page.figures(in: panel.id), style = comic.style, store = store, on = page.id
+        Task {
+            let new = await Task.detached(priority: .userInitiated) { () -> Sticker? in var s = Staging(store); return s.enter(m, panel, with: others, at: at, style) }.value
+            guard let new, let i = comic.pages.firstIndex(where: { $0.id == on }) else { return }
+            change("Add \(name.asName)") { c in
+                if m.photos.isEmpty, let k = c.cast.firstIndex(where: { $0.name == name }) { c.cast[k].player = m.player }
+                // Over whoever is there already, under what they say.
+                let top = c.pages[i].elements.lastIndex { if case .sticker(let s) = $0 { s.within == panel.id } else { false } }
+                c.pages[i].elements.insert(.sticker(new), at: top.map { $0 + 1 } ?? 0)
+            }
+            if pageIndex == i { selection = .elements([new.id]) }
+        }
+    }
+
+    /// Has the selected cut-out stand in the panel it is over, or stuck on top of the page.
+    func stand(_ inside: Bool) {
+        guard let s = selectedSticker else { return }
+        let panel = inside ? layout.panel(near: s.center)?.id : nil
+        editSticker(inside ? "Put in Panel" : "Put on Top") { $0.within = panel }
     }
 
     func addSticker(_ asset: String, at p: CGPoint) {
@@ -362,7 +429,7 @@ final class Editor: ObservableObject {
     @discardableResult
     func addBalloon(_ kind: Balloon.Kind, at p: CGPoint, tip: CGPoint? = nil) -> UUID {
         var b = Balloon(kind: kind, text: "", center: p)
-        if kind != .caption, let tip { b.tails = [Tail(tip: tip, bend: tip.x > p.x ? -0.28 : 0.28)] }
+        if kind != .caption, let tip { b.tails = [Tail(tip: tip, bend: tip.x > p.x ? -0.28 : 0.28)]; b.speaker = speaker(near: tip)?.name ?? "" }
         changePage("Add \(kind == .caption ? "Caption" : "Balloon")") { $0.elements.append(.balloon(b)) }
         selection = .elements([b.id]); tool = .select; typing = b.id
         return b.id
@@ -377,16 +444,20 @@ final class Editor: ObservableObject {
         selection = .elements([e.id]); tool = .select; typing = e.id
     }
 
+    /// Whoever of the people in the panel under `p` is nearest to it.
+    private func speaker(near p: CGPoint) -> SceneInfo.Face? {
+        guard let panel = layout.panel(near: p) else { return nil }
+        return page.figures(in: panel.id).flatMap { store.faces(of: $0, known: true) }.filter { panel.outline.contains($0.mouth) }.min { $0.mouth.distance(to: p) < $1.mouth.distance(to: p) }
+    }
+
     /// The nearest mouth in the panel under `p`, or somewhere sensible below it.
     func voice(near p: CGPoint) -> CGPoint {
         guard let panel = layout.panel(near: p) else { return CGPoint(x: p.x, y: p.y + 60) }
+        if let f = speaker(near: p) { return AutoLetterer.tip(from: p, to: f.mouth, of: f.box) }
         if let picture = panel.panel.picture, let scene = store.knownScene(picture.asset), !scene.faces.isEmpty {
             let size = store.size(picture.asset), rect = PageRenderer.pictureRect(panel)
-            let mouths = scene.faces.map { (picture.pagePoint($0.mouth, size: size, in: rect), picture.pageRect($0.box, size: size, in: rect).height) }.filter { panel.outline.contains($0.0) }
-            if let (m, h) = mouths.min(by: { $0.0.distance(to: p) < $1.0.distance(to: p) }) {
-                let d = max(m.distance(to: p), 1), gap = min(h * 0.5, d * 0.45)
-                return CGPoint(x: m.x + (p.x - m.x) / d * gap, y: m.y + (p.y - m.y) / d * gap)
-            }
+            let mouths = scene.faces.map { (picture.pagePoint($0.mouth, size: size, in: rect), picture.pageRect($0.box, size: size, in: rect)) }.filter { panel.outline.contains($0.0) }
+            if let (m, face) = mouths.min(by: { $0.0.distance(to: p) < $1.0.distance(to: p) }) { return AutoLetterer.tip(from: p, to: m, of: face) }
         }
         return CGPoint(x: p.x + 14, y: min(panel.bounds.maxY - 12, p.y + 62))
     }
@@ -440,8 +511,10 @@ final class Editor: ObservableObject {
                 page.elements.removeAll { ids.contains($0.id) }
                 for i in page.elements.indices { if case .balloon(var b) = page.elements[i], let j = b.joinedTo, ids.contains(j) { b.joinedTo = nil; page.elements[i] = .balloon(b) } }
             }
-        case .panels:
-            if selectedPanels.contains(where: { $0.picture != nil }) { editPanels("Remove Picture") { $0.picture = nil; $0.popsOut = false } } else { removeSelectedPanels() }
+        case .panels(let ids):
+            if selectedPanels.contains(where: { !page.isEmpty($0) }) {
+                changePage("Remove Picture") { page in page.clearFigures(in: Set(ids)); for id in ids { page.root.updatePanel(id) { $0.picture = nil; $0.popsOut = false } } }
+            } else { removeSelectedPanels() }
         }
     }
 
@@ -489,7 +562,17 @@ final class Editor: ObservableObject {
     }
 
     func nudge(_ dx: CGFloat, _ dy: CGFloat) {
-        editElements("Move", merge: "nudge") { $0.center = $0.center.moved(dx, dy) }
+        let ids = Set(selectedElements.map(\.id))
+        changePage("Move", merge: "nudge") { page in for e in page.elements where ids.contains(e.id) { move(e, to: e.center.moved(dx, dy), on: &page) } }
+    }
+
+    /// Puts something somewhere else. What somebody says goes on pointing at their mouth.
+    func move(_ e: Element, to p: CGPoint, within panel: UUID? = nil, on page: inout Page) {
+        guard let i = page.elements.firstIndex(where: { $0.id == e.id }) else { return }
+        guard case .sticker(var s) = page.elements[i] else { page.elements[i].center = p; return }
+        s.center = p
+        if s.within != nil, let panel { s.within = panel }
+        page.move(s, picture: store.size(s.asset))
     }
 
     // MARK: Long jobs
@@ -505,10 +588,16 @@ final class Editor: ObservableObject {
             do { try await body { [weak self] p in guard let self else { return }; job.progress = p; if work != nil { work = job } } }
             catch is CancellationError {}
             catch let e as URLError where e.code == .cancelled {}
-            catch { say(error.localizedDescription); Account.shared.explain(error, over: document?.windowForSheet) }
+            catch { say(error.localizedDescription); Account.shared.explain(error, over: window) }
             show.cancel()
             if !Task.isCancelled { work = nil; isWorking = false }
         }
+    }
+
+    /// Whether something else can start. What is under way may cost money, so nothing stops it but the button for that.
+    func isFree() -> Bool {
+        guard let work else { return true }
+        say("“\(work.title)” is still under way. Wait for it, or stop it first."); return false
     }
 
     private var job = Work(title: "", progress: nil)

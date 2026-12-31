@@ -19,8 +19,8 @@ public final class AgentServer: @unchecked Sendable {
     public static func run() -> Never {
         LetteringFonts.register()
         let out = NSLock()
-        let server = AgentServer { data in out.lock(); defer { out.unlock() }; FileHandle.standardOutput.write(data + Data("\n".utf8)) }
-        // A client that goes away must not take the program down in the middle of writing a comic.
+        // A client that goes away must not take the program down in the middle of writing a comic. The older `write(_:)` would.
+        let server = AgentServer { data in out.lock(); defer { out.unlock() }; try? FileHandle.standardOutput.write(contentsOf: data + Data("\n".utf8)) }
         signal(SIGPIPE, SIG_IGN)
         // On a thread of its own: tools may need the main one.
         Thread.detachNewThread {
@@ -142,7 +142,8 @@ struct Tool: Sendable {
     var listing: [String: Any] { ["name": name, "title": title, "description": about, "inputSchema": input,
                                   "annotations": ["title": title, "readOnlyHint": hints.contains(.looks), "destructiveHint": hints.contains(.removes), "idempotentHint": hints.contains(.looks), "openWorldHint": hints.contains(.leaves)] as [String: Any]] }
     var run: @Sendable (Bench, [String: Any], @escaping Report) async throws -> [Content]
-    private var title: String, about: String, hints: Set<Hint>
+    let about: String
+    private var title: String, hints: Set<Hint>
     nonisolated(unsafe) private var input: [String: Any]
 
     /// Only looks; can take something away; reaches outside this Mac.

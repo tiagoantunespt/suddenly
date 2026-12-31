@@ -5,18 +5,20 @@ idle
 size 1320 900
 expect sidebar pages
 # The Script tab, then the script itself: page 2 comes into view.
-tap 137 72
+tap 108 72
 expect sidebar script
 shot $OUT/b1.png
-# Pages again, then Add Page.
-tap 79 72
+# The cast, pages again, then Add Page.
+tap 165 72
+expect sidebar cast
+tap 50 72
 expect sidebar pages
 tap 62 875
 expect pages 3
 undo
 expect pages 2
 # A look, a layout, the capitals switch.
-tap 1246 484
+tap 1107 552
 expect look newsprint
 undo
 expect look ink

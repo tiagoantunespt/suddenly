@@ -1,0 +1,43 @@
+# A comic from a story that is ready to use, step by step. Actors play the people until there are photos of them.
+# Positions are in points from the top left of the window, or from the bottom right when negative.
+appearance light
+welcome
+awake
+wait 0.4
+expect step story
+tap 548 183
+stage
+expect step cast
+expect story family
+expect cast DAD MIA BISCUIT
+shot $OUT/v1.png
+actor grandpa $OUT/face-a.png
+actor cat $OUT/face-b.png
+faces DAD: $OUT/face-a.png
+faces BISCUIT: $OUT/face-b.png
+expect faces 2
+undo
+expect faces 1
+redo
+expect faces 2
+step look
+stage
+shot $OUT/v2.png
+step script
+stage
+shot $OUT/v3.png
+step pictures
+stage
+shot $OUT/v4.png
+tap 722 165
+wait 0.2
+tap -60 -30
+wait 0.5
+idle
+expect windows 1
+expect documents 1
+expect title The Pancake Incident
+expect pages 2
+expect figures 7
+expect faces 2
+expect standing DAD+MIA DAD DAD+MIA MIA BISCUIT

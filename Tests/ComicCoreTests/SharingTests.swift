@@ -158,6 +158,30 @@ final class SharingTests: XCTestCase {
         XCTAssertEqual(FakeServer.calls.filter { $0.method == "PUT" }.count, 2, "the finished page and one balloon")
     }
 
+    func testAFullPlanSaysSoBeforeAnythingIsSent() async throws {
+        let url = folder.appendingPathComponent("b.suddenly"), (comic, store) = SampleComic.make(), book = book
+        try ComicFile.create(comic, store: store, at: url)
+        nonisolated(unsafe) var me = me; me["sharing"] = ["used": 2, "most": 2]
+        FakeServer.calls = []
+        FakeServer.route = { c in
+            switch c.url.path {
+            case "/api/me": (200, me)
+            case "/api/editions": (200, ["id": book, "missing": []])
+            default: (200, ["id": book, "new": true, "edition": 1, "visibility": "private", "url": "https://x.test/@ada/b", "edit": "https://x.test/app/books/b"])
+            }
+        }
+        let cloud = Cloud(base: URL(string: "https://x.test")!, token: "t", session: FakeServer.session)
+        do { _ = try await cloud.publish(url, visibility: "public", by: "Ada"); XCTFail() } catch { XCTAssertEqual((error as? Cloud.Failure)?.code, "too_many") }
+        XCTAssertEqual(FakeServer.calls.map(\.url.path), ["/api/me"])
+        _ = try await cloud.publish(url, visibility: "private", by: "Ada")
+        // It is on the shelf now: a new edition is always fine.
+        _ = try await cloud.publish(url, visibility: "public", by: "Ada")
+        me["sharing"] = ["used": 9, "most": NSNull()]
+        let free = try await cloud.account(); XCTAssertFalse(free.isFull); XCTAssertEqual(free.sharing?.used, 9)
+        me["sharing"] = nil
+        let old = try await cloud.account(); XCTAssertFalse(old.isFull, "a server that doesn't say")
+    }
+
     func testWhatTheServerSaysReachesPeople() async throws {
         let cloud = Cloud(base: URL(string: "https://x.test")!, token: "t", session: FakeServer.session), me = me
         FakeServer.route = { _ in (402, ["error": ["code": "used_up", "message": "No pictures left."]]) }

@@ -148,6 +148,10 @@ fn f(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
     pairs.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
 }
 
+fn product(plan: &str) -> String {
+    format!("suddenly_{plan}")
+}
+
 fn lookup(plan: &str, every: &str) -> String {
     format!("suddenly_{plan}_{every}")
 }
@@ -184,7 +188,7 @@ pub async fn checkout(State(app): Ctx, member: Member, Body(b): Body<Buy>) -> Re
     }
     let prices = stripe(&app.http, &app.config, reqwest::Method::GET, "prices", &f(&[("lookup_keys[]", &lookup(&plan.id, every)), ("active", "true")]), None).await?;
     let price = prices["data"][0]["id"].as_str().ok_or_else(|| {
-        tracing::error!("Stripe has no price called {}. Run `suddenly-server stripe-setup`.", lookup(&plan.id, every));
+        tracing::error!("Stripe has no price called {}. Run scripts/stripe.sh.", lookup(&plan.id, every));
         problem(503, "not_set_up", "This plan isn’t on sale yet.")
     })?;
     let home = home(&app.config);
@@ -310,8 +314,10 @@ async fn sync(app: &App, subscription: &str) -> Reply<()> {
     let starts = at(&item["current_period_start"]).or_else(|| at(&s["current_period_start"]));
     let ends = at(&item["current_period_end"]).or_else(|| at(&s["current_period_end"]));
     let key = item["price"]["lookup_key"].as_str().unwrap_or_default();
-    let Some(plan) = app.config.plans.plans.iter().find(|p| ["month", "year"].iter().any(|e| lookup(&p.id, e) == key)) else {
-        tracing::error!("subscription {subscription} is for a price we don’t know: {key:?}");
+    // After a price change the name belongs to the new price, but people go on paying the old one: then the product tells.
+    let made = item["price"]["product"].as_str().unwrap_or_default();
+    let Some(plan) = app.config.plans.plans.iter().find(|p| product(&p.id) == made || ["month", "year"].iter().any(|e| lookup(&p.id, e) == key)) else {
+        tracing::error!("subscription {subscription} is for a price we don’t know: {key:?} of {made:?}");
         return Ok(());
     };
     let customer = s["customer"].as_str().or_else(|| s["customer"]["id"].as_str()).unwrap_or_default();
@@ -344,7 +350,7 @@ pub async fn set_up(c: &Config) -> anyhow::Result<()> {
     let http = reqwest::Client::new();
     let plain = |p: Problem| anyhow::anyhow!("{}", p.message);
     for plan in c.plans.plans.iter().filter(|p| p.month > 0) {
-        let product = format!("suddenly_{}", plan.id);
+        let product = product(&plan.id);
         let form = f(&[("name", &format!("Suddenly {}", plan.name)), ("description", &plan.words)]);
         let known = stripe(&http, c, reqwest::Method::GET, "products", &f(&[("ids[]", &product)]), None).await.map_err(plain)?;
         if known["data"].as_array().is_some_and(|a| !a.is_empty()) {

@@ -11,7 +11,7 @@ public enum KnownAgent: String, CaseIterable, Identifiable, Sendable {
     /// What it takes before it knows.
     public var after: String {
         switch self {
-        case .claude: "Quit Claude and open it again. Then ask it for a comic."
+        case .claude: "Suddenly is in Claude now. Ask it for a comic."
         case .claudeCode: "Start claude in a terminal and ask it for a comic."
         case .codex: "Start Codex again and ask it for a comic."
         case .cursor: "Cursor lists it in its settings, under MCP."
@@ -40,33 +40,64 @@ public struct AgentSetup: Sendable {
     public var home: URL
     /// The helper inside the app, which speaks to agents.
     public var helper: URL
+    /// How Claude gets to see its add-on.
+    var show: @Sendable (URL) async throws -> Void
 
-    public init(home: URL, helper: URL) { self.home = home; self.helper = helper }
+    public init(home: URL, helper: URL, show: (@Sendable (URL) async throws -> Void)? = nil) { self.home = home; self.helper = helper; self.show = show ?? AddOn.open }
 
     public static let standard: AgentSetup = {
         var home = FileManager.default.homeDirectoryForCurrentUser
         #if DEBUG
         // Rehearsals have a home of their own.
-        if let path = ProcessInfo.processInfo.environment["SUDDENLY_HOME"] { home = URL(fileURLWithPath: path) }
+        var show: (@Sendable (URL) async throws -> Void)?
+        if let path = ProcessInfo.processInfo.environment["SUDDENLY_HOME"] {
+            home = URL(fileURLWithPath: path)
+            show = { try await Task.sleep(for: .milliseconds(300)); try AddOn.unpack($0, into: URL(fileURLWithPath: path).appendingPathComponent("Library/Application Support/Claude")) }
+        }
+        #else
+        let show: (@Sendable (URL) async throws -> Void)? = nil
         #endif
-        return AgentSetup(home: home, helper: (Bundled.app?.bundleURL ?? URL(fileURLWithPath: "/Applications/Suddenly.app")).appendingPathComponent("Contents/Helpers/suddenly"))
+        return AgentSetup(home: home, helper: (Bundled.app?.bundleURL ?? URL(fileURLWithPath: "/Applications/Suddenly.app")).appendingPathComponent("Contents/Helpers/suddenly"), show: show)
     }()
 
     public enum Failure: LocalizedError, Equatable {
-        case moveFirst, unreadable(String), notFound, said(String)
+        case moveFirst, unreadable(String), notFound, noClaude, staysInClaude, said(String)
         public var errorDescription: String? {
             switch self {
             case .moveFirst: "Move Suddenly to your Applications folder and open it from there first. Agents have to find it in the same place every time."
             case .unreadable(let file): "\(file) has something in it Suddenly can’t read, so it was left alone. Add the lines below by hand."
             case .notFound: "The claude command wasn’t found. Run the line below in a terminal."
+            case .noClaude: "Claude isn’t on this Mac. It is at claude.ai/download."
+            case .staysInClaude: "Claude looks after this itself: in Claude, open Settings, then Extensions, and take Suddenly out."
             case .said(let text): text
             }
         }
     }
 
+    /// Where each Claude keeps its things. Some people have one for work and one of their own.
+    private var claudes: [URL] {
+        let support = home.appendingPathComponent("Library/Application Support"), fm = FileManager.default
+        return ((try? fm.contentsOfDirectory(atPath: support.path)) ?? []).filter { $0 == "Claude" || $0.hasPrefix("Claude-") && fm.fileExists(atPath: support.appendingPathComponent("\($0)/Claude Extensions").path) }.sorted().map { support.appendingPathComponent($0) }
+    }
+    private func config(_ claude: URL) -> URL { claude.appendingPathComponent("claude_desktop_config.json") }
+    /// In its settings, the way it was done before there was an add-on, or by hand.
+    private func isListed(in file: URL) -> Bool {
+        let all = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return ((all?["mcpServers"] as? [String: Any])?["suddenly"] as? [String: Any])?["command"] as? String == helper.path
+    }
+
+    /// How many of the Claudes on this Mac have Suddenly.
+    public var reach: (with: Int, of: Int) {
+        let all = claudes
+        return (all.filter { AddOn.isIn($0, helper: helper) || isListed(in: config($0)) }.count, all.count)
+    }
+
+    /// Takes the old entry out of a Claude that has the add-on, or it would have every tool twice.
+    public func settle() { for c in claudes where AddOn.isIn(c, helper: helper) && isListed(in: config(c)) { try? change(config(c)) { $0["suddenly"] = nil } } }
+
     private func file(_ a: KnownAgent) -> URL {
         switch a {
-        case .claude: home.appendingPathComponent("Library/Application Support/Claude/claude_desktop_config.json")
+        case .claude: config(home.appendingPathComponent("Library/Application Support/Claude"))
         case .claudeCode: home.appendingPathComponent(".claude.json")
         case .codex: home.appendingPathComponent(".codex/config.toml")
         case .cursor: home.appendingPathComponent(".cursor/mcp.json")
@@ -76,7 +107,7 @@ public struct AgentSetup: Sendable {
     public func isHere(_ a: KnownAgent) -> Bool {
         let fm = FileManager.default
         switch a {
-        case .claude: return fm.fileExists(atPath: file(a).deletingLastPathComponent().path)
+        case .claude: return !claudes.isEmpty
         case .claudeCode: return fm.fileExists(atPath: file(a).path) || Self.places(home).contains { fm.isExecutableFile(atPath: $0) }
         case .codex, .cursor: return fm.fileExists(atPath: file(a).deletingLastPathComponent().path)
         }
@@ -84,17 +115,24 @@ public struct AgentSetup: Sendable {
 
     /// Whether it would start this copy of the helper.
     public func isConnected(_ a: KnownAgent) -> Bool {
-        guard let data = try? Data(contentsOf: file(a)) else { return false }
-        if a == .codex { return Self.section(in: String(decoding: data, as: UTF8.self)).map { $0.text.contains(Self.quoted(helper.path)) } ?? false }
-        let all = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], mine = (all?["mcpServers"] as? [String: Any])?["suddenly"] as? [String: Any]
-        return mine?["command"] as? String == helper.path
+        switch a {
+        case .claude: reach.with > 0
+        case .claudeCode, .cursor: isListed(in: file(a))
+        case .codex: (try? Data(contentsOf: file(a))).flatMap { Self.section(in: String(decoding: $0, as: UTF8.self)) }?.text.contains(Self.quoted(helper.path)) ?? false
+        }
     }
 
+    /// Claude asks the person first, so it may take them a while. The others know at once.
     public func connect(_ a: KnownAgent) async throws {
         // Opened straight from the download, an app runs from a place that is gone tomorrow.
         guard !helper.path.contains("/AppTranslocation/"), !helper.path.hasPrefix("/Volumes/") else { throw Failure.moveFirst }
         switch a {
-        case .claude, .cursor: try change(a) { $0["suddenly"] = ["command": helper.path, "args": ["mcp"]] as [String: Any] }
+        case .claude:
+            let file = home.appendingPathComponent("Library/Application Support/Suddenly").appendingPathComponent(AddOn.fileName)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try AddOn.make(helper: helper).write(to: file, options: .atomic)
+            return try await show(file)
+        case .cursor: try change(file(a)) { $0["suddenly"] = ["command": helper.path, "args": ["mcp"]] as [String: Any] }
         case .codex:
             let file = file(a), old = try text(file), rest = Self.without(old)
             try write(rest + (rest.isEmpty || rest.hasSuffix("\n\n") ? "" : rest.hasSuffix("\n") ? "\n" : "\n\n") + "[mcp_servers.suddenly]\ncommand = \(Self.quoted(helper.path))\nargs = [\"mcp\"]\n", to: file)
@@ -108,7 +146,10 @@ public struct AgentSetup: Sendable {
 
     public func disconnect(_ a: KnownAgent) async throws {
         switch a {
-        case .claude, .cursor: try change(a) { $0["suddenly"] = nil }
+        case .claude:
+            for c in claudes where isListed(in: config(c)) { try change(config(c)) { $0["suddenly"] = nil } }
+            if isConnected(a) { throw Failure.staysInClaude }
+        case .cursor: try change(file(a)) { $0["suddenly"] = nil }
         case .codex: try write(Self.without(text(file(a))), to: file(a))
         case .claudeCode: try await claude(["mcp", "remove", "--scope", "user", "suddenly"])
         }
@@ -116,15 +157,24 @@ public struct AgentSetup: Sendable {
 
     /// The same by hand. nil stands for any agent that isn't listed.
     public func byHand(_ a: KnownAgent?) -> (how: String, text: String) {
-        let path = helper.path.contains(" ") ? "\"\(helper.path)\"" : helper.path
+        let path = command
         switch a {
         case .claudeCode: return ("Run this once in a terminal:", "claude mcp add --scope user suddenly -- \(path) mcp")
         case .codex: return ("Run this once in a terminal:", "codex mcp add suddenly -- \(path) mcp")
-        case .claude: return ("In Claude, open Settings, Developer, Edit Config, and add this:", json)
+        case .claude: return ("In Claude, open Settings, Developer, Edit Config, add this, then quit Claude and open it again:", json)
         case .cursor: return ("Add this to .cursor/mcp.json in your home folder:", json)
         case nil: return ("Anything that speaks the Model Context Protocol over standard input can run this:", "\(path) mcp")
         }
     }
+    private var command: String { helper.path.contains(" ") ? "\"\(helper.path)\"" : helper.path }
+
+    /// Said with every request, for an agent that turns out not to have the tools.
+    public func means(for a: KnownAgent) -> String {
+        "Use your Suddenly tools for this, start_here first. If you have none but can run commands on this Mac, this does the same and says how: \(command) agent\nIf you can’t do that either, leave the file and the app alone. Tell me to press Connect next to \(a.name) in Suddenly, under Settings, Agents."
+    }
+    /// All it takes to get a comic out of an agent.
+    public func opener(for a: KnownAgent) -> String { "Make a comic with me in Suddenly. Ask me what you need to know about the story first, all at once, then make the whole thing.\n\n" + means(for: a) }
+
     private var json: String { "{\n  \"mcpServers\": {\n    \"suddenly\": {\n      \"command\": \(Self.quoted(helper.path)),\n      \"args\": [\"mcp\"]\n    }\n  }\n}" }
 
     // MARK: Their files
@@ -145,8 +195,8 @@ public struct AgentSetup: Sendable {
         if let rights { try? fm.setAttributes([.posixPermissions: rights], ofItemAtPath: real.path) }
     }
 
-    private func change(_ a: KnownAgent, _ body: (inout [String: Any]) -> Void) throws {
-        let file = file(a), old = try text(file)
+    private func change(_ file: URL, _ body: (inout [String: Any]) -> Void) throws {
+        let old = try text(file)
         var all: [String: Any] = [:]
         if !old.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard let read = (try? JSONSerialization.jsonObject(with: Data(old.utf8))) as? [String: Any], read["mcpServers"] == nil || read["mcpServers"] is [String: Any] else { throw Failure.unreadable(file.lastPathComponent) }

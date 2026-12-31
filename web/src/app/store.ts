@@ -54,8 +54,17 @@ async function flush(path: string) {
 export const settle = () => Promise.all([...waiting.keys()].map(flush))
 addEventListener('pagehide', () => { for (const [path, w] of waiting) { waiting.delete(path); fetch(path, { method: 'PATCH', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(w.change) }) } })
 
-type Editable = Partial<Pick<OwnBook, 'slug' | 'title' | 'tagline' | 'blurb' | 'credits' | 'visibility' | 'look'>>
+type Editable = Partial<Pick<OwnBook, 'slug' | 'title' | 'tagline' | 'blurb' | 'credits' | 'look'>>
 export const editBook = (id: string, change: Editable) => save(`/rest/books?id=eq.${id}&select=id`, change, () => put({ books: state.books?.map((b) => (b.id === id ? { ...b, ...change } : b)) }))
+/** Who can read a book. Saved at once, since the plan may have a say in it. */
+export async function openTo(id: string, visibility: OwnBook['visibility']) {
+  const show = (v: OwnBook['visibility']) => put({ books: state.books?.map((b) => (b.id === id ? { ...b, visibility: v } : b)) }), before = state.books!.find((b) => b.id === id)!.visibility
+  show(visibility); put({ saving: 'yes' })
+  try { await post(`/api/books/${id}/visibility`, { visibility }); put({ saving: 'done' }) } catch (e) { show(before); put({ saving: 'no' }); complain(words(e)) }
+  await load('me')
+}
+/** Whether one more book may be opened to others. */
+export const isFull = (me: Me) => me.sharing.most !== null && me.sharing.used >= me.sharing.most
 export const editSite = (draft: Site) => save('/rest/sites?owner=not.is.null&select=open', { draft }, () => put({ site: { ...state.site!, draft } }))
 
 export async function arrange(books: OwnBook[]) {

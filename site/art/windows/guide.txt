@@ -1,0 +1,11 @@
+appearance light
+welcome
+story family
+awake
+stage
+wait 0.3
+shot $OUT/guide-cast.png
+step story
+stage
+wait 0.3
+shot $OUT/guide-story.png

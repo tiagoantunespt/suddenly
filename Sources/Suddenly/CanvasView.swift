@@ -53,7 +53,7 @@ final class CanvasView: NSView {
         typist.finished = { [weak self] in self?.editor.typing = nil }
         typist.caretRect = { [weak self] in self?.caretInWindow() ?? .zero }
         typist.moveLine = { [weak self] in self?.line($0) }
-        registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier), NSPasteboard.PasteboardType(UTType.heic.identifier)] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
+        registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier), NSPasteboard.PasteboardType(UTType.heic.identifier), .string] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
         setAccessibilityRole(.group)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -122,12 +122,7 @@ final class CanvasView: NSView {
         let covered = page.elements.contains { p.outline.contains($0.center) }
         ctx.saveGState(); ctx.addPath(p.outline.path); ctx.clip()
         if !p.panel.note.isEmpty {
-            // What the script asks for, pencilled in.
-            let font = LetteringFonts.font(LetteringFonts.defaultFamily, size: min(9.5, b.width / 12), italic: true)
-            let style = NSMutableParagraphStyle(); style.alignment = .left; style.lineSpacing = 1
-            let text = NSAttributedString(string: LetteringRules.capitals(p.panel.note, alternates: true), attributes: [.font: font, .foregroundColor: NSColor.pencil.withAlphaComponent(0.75), .paragraphStyle: style])
-            let h = text.boundingRect(with: CGSize(width: b.width - 8, height: b.height), options: [.usesLineFragmentOrigin]).height
-            text.draw(with: CGRect(x: b.minX + 4, y: covered ? max(b.minY, b.maxY - h - 4) : b.midY - h / 2, width: b.width - 8, height: h + 2), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            Pencil.write(p.panel.note, in: b, low: covered)
         } else if !covered {
             let r = min(11, b.width / 5), c = b.center
             ctx.setStrokeColor(NSColor.pencil.withAlphaComponent(0.55).cgColor); ctx.setLineWidth(1.4); ctx.setLineCap(.round)
@@ -242,6 +237,9 @@ final class CanvasView: NSView {
         editor.page.elements.last { e in
             switch e {
             case .balloon(let b): let a = art.art(b, editor.comic.style); return a.outline.contains(p) || a.puffs.contains { $0.insetBy(dx: -2, dy: -2).contains(p) }
+            // Whoever stands in a panel ends where it does, and is only where there is something of them.
+            case .sticker(let s) where s.within != nil: return editor.layout.placed(s.within!)?.outline.contains(p) == true && editor.store.covers(s, p)
+            case .sticker(let s): return editor.store.covers(s, p) || editor.selection == .elements([s.id]) && frame(of: e).contains(p)
             default: return frame(of: e).contains(p)
             }
         }
@@ -350,9 +348,9 @@ final class CanvasView: NSView {
             if shift { if abs(d.dx) > abs(d.dy) { d.dy = 0 } else { d.dx = 0 } }
             guides = []
             if originals.count == 1, !event.modifierFlags.contains(.command) { d = snapped(originals[0], d) }
-            editor.changePage("Move", merge: id) { page in
-                for o in originals { if let i = page.elements.firstIndex(where: { $0.id == o.id }) { page.elements[i].center = o.center.moved(d.dx, d.dy) } }
-            }
+            // Somebody dragged into another panel stands in that one from then on.
+            let under = originals.count == 1 ? editor.layout.panel(at: p)?.id : nil
+            editor.changePage("Move", merge: id) { page in for o in originals { editor.move(o, to: o.center.moved(d.dx, d.dy), within: under, on: &page) } }
             drag = .move(id: id, from: a, elements: originals, moved: true)
         case .grip(let id, let g, let a, let original): pull(g, id, from: a, to: p, original, shift)
         case .cut(let id, let c, let end, let a, let base): slide(c, end, id, from: a, to: p, base, shift)
@@ -408,10 +406,10 @@ final class CanvasView: NSView {
             editor.editBalloon("Reshape Balloon", merge: key) { $0.width = max(24, w) }
         case (.corner, _):
             let c = original.center, k = max(0.08, p.distance(to: c) / max(a.distance(to: c), 1))
+            if case .sticker(let o) = original { editor.editSticker("Resize", merge: key) { $0.width = min(3000, max(12, o.width * k)) }; return }
             editor.editElements("Resize", merge: key) { e in
                 switch (e, original) {
                 case (.effect(var x), .effect(let o)): x.size = min(600, max(8, o.size * k)); let q = x.size / o.size; x.outlineWidth = o.outlineWidth * q; x.depth = o.depth * q; e = .effect(x)
-                case (.sticker(var s), .sticker(let o)): s.width = min(3000, max(12, o.width * k)); e = .sticker(s)
                 default: break
                 }
             }
@@ -420,10 +418,10 @@ final class CanvasView: NSView {
             var t = atan2(p.y - c.y, p.x - c.x) + .pi / 2
             if t > .pi { t -= 2 * .pi }
             if shift { t = (t / (.pi / 12)).rounded() * .pi / 12 } else if abs(t) < 0.03 { t = 0 }
+            if case .sticker = original { editor.editSticker("Turn", merge: key) { $0.rotation = t }; return }
             editor.editElements("Turn", merge: key) { e in
                 switch e {
                 case .effect(var x): x.rotation = t; e = .effect(x)
-                case .sticker(var s): s.rotation = t; e = .sticker(s)
                 default: break
                 }
             }
@@ -634,6 +632,9 @@ final class CanvasView: NSView {
     @objc func delete(_ sender: Any?) { editor.deleteSelection() }
     @objc override func selectAll(_ sender: Any?) { editor.selection = editor.page.elements.isEmpty ? .panels(editor.page.root.panels.map(\.id)) : .elements(editor.page.elements.map(\.id)) }
 
+    /// Whose card is being dragged in from the cast.
+    static func member(on p: NSPasteboard) -> String? { p.string(forType: .string).flatMap { $0.hasPrefix("cast:") ? String($0.dropFirst(5)) : nil } }
+
     static func pictures(on p: NSPasteboard) -> [PictureSource]? {
         if let urls = p.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty { return urls.flatMap(expand).map { .file($0) } }
         for t in [UTType.png, .jpeg, .heic, .tiff] { if let d = p.data(forType: NSPasteboard.PasteboardType(t.identifier)) { return [.data(d)] } }
@@ -652,6 +653,8 @@ final class CanvasView: NSView {
     override func draggingEntered(_ s: NSDraggingInfo) -> NSDragOperation { draggingUpdated(s) }
     override func draggingUpdated(_ s: NSDraggingInfo) -> NSDragOperation {
         let p = convert(s.draggingLocation, from: nil)
+        // Of words, only the ones that stand for somebody in the cast.
+        if s.draggingPasteboard.availableType(from: [.string]) != nil, Self.member(on: s.draggingPasteboard) == nil, Self.pictures(on: s.draggingPasteboard) == nil { return [] }
         dropTarget = NSEvent.modifierFlags.contains(.option) ? nil : editor.layout.panel(at: CGPoint(x: p.x - Self.margin, y: p.y - Self.margin))?.id
         return .copy
     }
@@ -660,6 +663,7 @@ final class CanvasView: NSView {
 
     override func performDragOperation(_ s: NSDraggingInfo) -> Bool {
         let v = convert(s.draggingLocation, from: nil), p = CGPoint(x: v.x - Self.margin, y: v.y - Self.margin), target = dropTarget
+        if let name = Self.member(on: s.draggingPasteboard) { dropTarget = nil; editor.enter(name, at: p); return true }
         // Holding Option drops the subject on top of the page, cut out of its background.
         let asSticker = NSEvent.modifierFlags.contains(.option)
         dropTarget = nil
@@ -708,6 +712,10 @@ final class CanvasView: NSView {
                 if !b.tails.isEmpty { add("Remove Tail") { [editor] in editor.editBalloon("Remove Tail") { _ = $0.tails.popLast() } } }
             }
             if case .effect = e { add("Edit Words") { [self] in startTyping(e) } }
+            if case .sticker(let s) = e {
+                add("Flip") { [editor] in editor.editSticker("Flip") { $0.flipped.toggle() } }
+                add("Stands in the Panel", on: s.within != nil) { [editor] in editor.stand(s.within == nil) }
+            }
             if editor.canJoin { add("Join Balloons") { [editor] in editor.joinSelection() } }
             if editor.isJoined { add("Separate Balloons") { [editor] in editor.separateSelection() } }
             menu.addItem(.separator())
@@ -719,6 +727,11 @@ final class CanvasView: NSView {
         } else if let q = editor.layout.panel(at: p) {
             if !editor.selectedPanels.contains(where: { $0.id == q.id }) { editor.selection = .panels([q.id]) }
             add(q.panel.picture == nil ? "Choose Picture…" : "Replace Picture…") { [self] in choosePicture(for: q.id) }
+            if !editor.comic.cast.isEmpty {
+                let who = NSMenu(), there = editor.page.figures(in: q.id).compactMap(\.who)
+                for m in editor.comic.cast { add(m.name.asName, who, on: there.contains(m.name)) { [editor] in editor.direct(who: there.contains(m.name) ? there.filter { $0 != m.name } : there + [m.name]) } }
+                let item = NSMenuItem(title: "Who’s Here", action: nil, keyEquivalent: ""); item.submenu = who; menu.addItem(item)
+            }
             if q.panel.picture != nil {
                 add("Flip Picture") { [editor] in editor.editPanels("Flip Picture") { $0.picture?.flipped.toggle() } }
                 add("Let the Subject Break the Border", on: q.panel.popsOut) { [editor] in editor.editPanels("Break the Border") { $0.popsOut.toggle() } }
@@ -755,7 +768,7 @@ final class CanvasView: NSView {
             switch e {
             case .balloon(let b): return item(body(b), "\(b.kind.name): \(b.text.replacingOccurrences(of: "*", with: ""))", on, .staticText)
             case .effect(let x): return item(frame(of: e).boundingBoxOfPath, "Sound effect: \(x.text)", on, .staticText)
-            case .sticker: return item(frame(of: e).boundingBoxOfPath, "Cut-out picture", on, .image)
+            case .sticker(let s): return item(frame(of: e).boundingBoxOfPath, s.who?.asName ?? "Cut-out picture", on, .image)
             }
         }
         return panels + rest

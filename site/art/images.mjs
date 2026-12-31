@@ -40,6 +40,8 @@ for (const name of ['holiday', 'birthday', 'homework', 'space', 'strip', 'storyb
 // The app, whole and up close.
 for (const name of ['keeper-looks', 'keeper-script', 'holiday-page', 'holiday-balloon', 'birthday-look', 'birthday-noise', 'space-dark']) add(path.join(windows, `${name}.png`), `windows/${name}`, [1100, 2200], { avif: 56, webp: 80 })
 for (const n of [1, 2, 3, 4]) add(path.join(windows, `read-${n}.png`), `windows/read-${n}`, [1100, 2200], { avif: 48, webp: 72 })
+add(path.join(windows, 'guide-cast.png'), 'windows/guide-cast', [1000, 2000], { avif: 56, webp: 80 })
+add(path.join(windows, 'guide-story.png'), 'windows/close-guide', [1040], { avif: 60, webp: 84, crop: { left: 924, top: 264, width: 1052, height: 612 } })
 const closeups = { 'holiday-page': [2040, 120, 504, 680], 'keeper-script': [24, 300, 384, 712], 'birthday-look': [2040, 408, 504, 436], 'holiday-balloon': [2040, 118, 504, 380], 'birthday-noise': [2040, 112, 504, 610], 'space-dark': [2040, 408, 504, 436] }
 for (const [name, [left, top, width, height]] of Object.entries(closeups)) add(path.join(windows, `${name}.png`), `windows/close-${name}`, [width], { avif: 62, webp: 86, crop: { left, top, width, height } })
 // The film's poster. The cat looks up from the book, and blinks, when someone points at the button.

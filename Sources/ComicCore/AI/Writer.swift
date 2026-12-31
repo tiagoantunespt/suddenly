@@ -9,7 +9,31 @@ public struct Writer: Sendable {
         public var tone: String
         /// An existing script to rework instead of starting fresh.
         public var draft: String?
-        public init(idea: String, pages: Int = 2, panels: Int = 5, tone: String = "Funny", draft: String? = nil) { self.idea = idea; self.pages = pages; self.panels = panels; self.tone = tone; self.draft = draft }
+        /// Who has to be in it.
+        public var cast: [CastMember]
+        /// What kind of story it is, in a template's words.
+        public var guidance: String
+        /// The pictures will be people cut out of their photos in front of simple places, so it has to be a story that can be told that way.
+        public var staged: Bool
+        public init(idea: String, pages: Int = 2, panels: Int = 5, tone: String = "Funny", draft: String? = nil, cast: [CastMember] = [], guidance: String = "", staged: Bool = false) {
+            self.idea = idea; self.pages = pages; self.panels = panels; self.tone = tone; self.draft = draft; self.cast = cast; self.guidance = guidance; self.staged = staged
+        }
+
+        /// What the story has to go by, for a model or an agent.
+        public var facts: String {
+            var out: [String] = []
+            if !guidance.isEmpty { out.append("What kind of story it is: \(guidance)") }
+            if !cast.isEmpty {
+                out.append("Who is in it. Use exactly these names, and give everybody something to do:\n" + cast.map { m in
+                    let about = [m.role, m.look].filter { !$0.isEmpty }.joined(separator: "; ")
+                    return "- \(m.name)" + (about.isEmpty ? "" : ": \(about)") + (m.photos.isEmpty ? "" : " (a real person or animal, drawn from a photo, so don’t make up what they look like)")
+                }.joined(separator: "\n"))
+            }
+            if staged {
+                out.append("The pictures will be photos of these people, cut out and placed in front of simple drawn places. So start every description with where it is, one of: \(Place.allCases.map { $0.name.lowercased() }.joined(separator: ", ")), and whether it is night. Then say by name who can be seen, and write “Close on” for a close-up. Things and actions can’t be shown, so let the words and the sound effects tell about them.")
+            }
+            return out.joined(separator: "\n\n")
+        }
     }
 
     public var ai: OpenRouter
@@ -51,10 +75,21 @@ public struct Writer: Sendable {
 
     public func write(_ b: Brief) async throws -> (script: Script, cast: [CastMember]) {
         var ask = "Write a comic of \(b.pages) page\(b.pages == 1 ? "" : "s"), with about \(b.panels) panels on each page. Tone: \(b.tone.lowercased()).\n\n"
+        if !b.facts.isEmpty { ask += b.facts + "\n\n" }
         ask += b.draft.map { "Rework this script rather than starting again:\n\n\($0)\n\nWhat to change: \(b.idea.isEmpty ? "make it tighter and funnier." : b.idea)" } ?? "The idea: \(b.idea)"
         let data = try await ai.structured(system: Self.system, user: ask, name: "comic_script", schema: Self.schema)
         guard let a = try? JSONDecoder().decode(Answer.self, from: data), !a.pages.isEmpty else { throw AIFailure.garbled(ai.wire.service) }
-        return (Self.script(a), a.characters.map { CastMember(name: $0.name.uppercased(), look: $0.look) })
+        return (Self.script(a), Self.cast(b.cast, met: a.characters.map { CastMember(name: $0.name.uppercased(), look: $0.look) }))
+    }
+
+    /// The people who had to be in it, then whoever else turned up. How somebody with a photo looks is not for a writer to say.
+    static func cast(_ given: [CastMember], met: [CastMember]) -> [CastMember] {
+        given.map { m in
+            guard m.look.isEmpty, m.photos.isEmpty, let found = met.first(where: { $0.name == m.name }) else { return m }
+            var m = m
+            m.look = found.look
+            return m
+        } + met.filter { n in !given.contains { $0.name == n.name } }
     }
 
     static func script(_ a: Answer) -> Script {

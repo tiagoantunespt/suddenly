@@ -44,6 +44,8 @@ enum Rehearsal {
 
     private static var controller: ComicWindowController? { NSDocumentController.shared.documents.last?.windowControllers.first as? ComicWindowController }
     private static func front() throws -> ComicWindowController { guard let c = controller else { throw Problem("no comic is open") }; return c }
+    /// The comic somebody would be looking at: the one being planned, or the one in the last window.
+    private static func now() -> Editor { if let w = try? top(), w !== Welcome.window, let c = controller { return c.editor }; return Guide.shared.editor }
     private static func settle(_ s: Double = 0.12) async { try? await Task.sleep(for: .seconds(s)) }
 
     private static func perform(_ line: String) async throws {
@@ -62,7 +64,7 @@ enum Rehearsal {
             print(String(format: "      took %.0f ms", (CACurrentMediaTime() - start) * 1000))
         case "wait": await settle(numbers.first ?? 0.5)
         case "idle":
-            for _ in 0..<200 { await settle(0.05); if let e = controller?.editor, !e.isWorking, !e.pictures.isBusy { await settle(0.2); if !e.isWorking, !e.pictures.isBusy { return } } }
+            for _ in 0..<200 { await settle(0.05); if let e = controller?.editor, !e.isWorking, e.beingDressed == 0, !e.pictures.isBusy { await settle(0.2); if !e.isWorking, e.beingDressed == 0, !e.pictures.isBusy { return } } }
             throw Problem("still busy after ten seconds")
         case "size": let w = try front().window!; w.setContentSize(NSSize(width: numbers[0], height: numbers[1]))
         case "click", "drag": try await pointer(verb, numbers, Set(parts))
@@ -75,25 +77,42 @@ enum Rehearsal {
         case "write": try front().editor.write(.init(idea: rest))
         case "draw": try front().editor.draw(.allEmpty, style: .clear, reletter: true)
         case "match": try front().editor.matchPictures()
-        case "script": try front().editor.change("Script") { $0.script = rest.replacingOccurrences(of: "\\n", with: "\n") }
+        case "script": now().change("Script") { $0.script = rest.replacingOccurrences(of: "\\n", with: "\n") }
         case "appearance": NSApp.appearance = NSAppearance(named: rest == "light" ? .aqua : .darkAqua)
         case "awake": awaken()
         case "settings": SettingsWindow.show(SettingsWindow.Pane(rawValue: rest))
         case "tap": try tap(numbers); await settle(0.3)
-        case "windows": for w in NSApp.orderedWindows where w.isVisible { print("      \(type(of: w)) “\(w.title)” \(Int(w.frame.width))×\(Int(w.frame.height)) level \(w.level.rawValue)") }
+        case "windows": for w in NSApp.windows where w.isVisible { print("      \(type(of: w)) “\(w.title)” \(Int(w.frame.width))×\(Int(w.frame.height)) level \(w.level.rawValue)") }
         case "export":
             let o = ExportPanel.Options(), url = URL(fileURLWithPath: rest)
             o.format = Exporter.Format.allCases.first { $0.rawValue == url.pathExtension } ?? .png; o.fine = 0; o.reveal = false
             ExportPanel.export(try front().editor, o, to: url)
         case "link": Links.open(URL(string: rest)!)
         case "agent": print("      " + (try await agent(parts[1], parts.dropFirst(2).joined(separator: " "))).replacingOccurrences(of: "\n", with: "\n      "))
-        case "undo": try front().editor.undo?.undo()
-        case "redo": try front().editor.undo?.redo()
+        case "undo": now().undo?.undo()
+        case "redo": now().undo?.redo()
+        case "story": guard let t = StoryTemplate.named(parts[1]) else { throw Problem("no such story") }; Guide.shared.pick(t)
+        case "step": guard let s = Guide.Step.allCases.first(where: { "\($0)" == rest }) else { throw Problem("no such step") }; Guide.shared.go(s)
+        case "idea": Guide.shared.change("Change Idea", merge: "idea") { $1.idea = rest }
+        case "stage":
+            let start = CACurrentMediaTime()
+            while Guide.shared.onStage != Guide.shared.scene { guard CACurrentMediaTime() - start < 5 else { throw Problem("nothing on the stage after five seconds") }; await settle(0.02) }
+            print(String(format: "      on the stage after %.0f ms", (CACurrentMediaTime() - start) * 1000))
+        case "actor":
+            // “actor man dad.png” writes one of the drawn actors to a file, as a photo of somebody whose background is gone.
+            guard let who = Player(rawValue: parts[1]), let data = Exporter.png(who.picture(height: 900)) else { throw Problem("no such actor") }
+            try data.write(to: URL(fileURLWithPath: parts.dropFirst(2).joined(separator: " ")))
+        case "faces":
+            // “faces DAD: a.jpg|b.jpg” is for him, without a name they are for whoever they suit.
+            let to = rest.firstIndex(of: ":").map { String(rest[..<$0]) }, files = rest.dropFirst(to.map { $0.count + 1 } ?? 0).trimmingCharacters(in: .whitespaces)
+            let casting = now().plan == nil ? try front().casting : Guide.shared.casting
+            casting.take(files.components(separatedBy: "|").map { .file(URL(fileURLWithPath: $0)) }, for: to)
+            for _ in 0..<400 { await settle(0.05); if casting.reading.isEmpty { break } }
         case "close": let d = try front().document as! NSDocument; d.updateChangeCount(.changeCleared); d.close()
         case "drop":
             // Positions are on the page, like clicks. Uses a pasteboard of its own, never the person’s.
             let w = try front().window!, canvas = try canvas(in: w), board = NSPasteboard.withUniqueName(), names = rest.components(separatedBy: " ").dropFirst(2).joined(separator: " ")
-            board.writeObjects(names.components(separatedBy: "|").map { URL(fileURLWithPath: $0) as NSURL })
+            board.writeObjects(names.hasPrefix("cast:") ? [names as NSString] : names.components(separatedBy: "|").map { URL(fileURLWithPath: $0) as NSURL })
             let drag = Drag(board, canvas.convert(NSPoint(x: numbers[0] + CanvasView.margin, y: numbers[1] + CanvasView.margin), to: nil), w)
             guard canvas.draggingEntered(drag) == .copy, canvas.performDragOperation(drag) else { throw Problem("the drop was refused") }
             canvas.draggingEnded(drag); board.releaseGlobally()
@@ -104,7 +123,13 @@ enum Rehearsal {
             guard op.run() else { throw Problem("printing failed") }
         case "tool": try front().editor.tool = Tool(rawValue: rest) ?? .select
         case "menu": try menu(rest)
-        case "shot": try shoot(rest)
+        case "direct":
+            // “direct close”, “direct beach night” or “direct DAD+MIA”, for the selected panels.
+            if let shot = Staging.Shot(rawValue: rest) { try front().editor.direct(shot: shot) }
+            else if let place = Place(rawValue: parts[1]) { try front().editor.direct(setting: .init(place, night: parts.contains("night"))) }
+            else { try front().editor.direct(who: rest == "nobody" ? [] : rest.components(separatedBy: "+")) }
+        case "shot": try shoot(rest, of: top())
+        case "shot-popover": try shoot(rest, of: popover())
         case "expect": try expect(parts[1], parts.dropFirst(2).joined(separator: " "))
         case "monkey": try await monkey(UInt64(numbers[0]), Int(numbers[1]))
         case "print": print(rest)
@@ -112,7 +137,7 @@ enum Rehearsal {
         default: throw Problem("unknown step")
         }
         await settle()
-        if verb != "shot" && verb != "print" { print("ok    \(line)") }
+        if !verb.hasPrefix("shot") && verb != "print" { print("ok    \(line)") }
     }
 
     /// Does what an agent would: starts the helper inside the app, asks it for one thing and waits. Meanwhile the app goes on, as it has to.
@@ -172,10 +197,10 @@ enum Rehearsal {
     /// undoing everything gives back the comic it started with, redoing everything gives back the result, and saving keeps all of it.
     private static func monkey(_ seed: UInt64, _ count: Int) async throws {
         var dice = Dice(seed), recent: [String] = []
-        let e = try front().editor, first = e.comic, canvas = try canvas(in: front().window!)
+        let e = try front().editor, first = e.comic, canvas = try canvas(in: front().window!), casting = try front().casting
         let commands = ["Edit>Duplicate", "Edit>Delete", "Edit>Select All", "Page>Add Page", "Page>Duplicate Page", "Page>Delete Page", "Page>Next Page", "Page>Previous Page", "Page>Fit Layout to Pictures",
             "Page>Fit Layout, Slanted", "Page>Split Panel Top and Bottom", "Page>Split Panel Left and Right", "Page>Remove Panel", "Arrange>Bring to Front", "Arrange>Send to Back", "Arrange>Join Balloons",
-            "Arrange>Separate Balloons", "Tools>Letter This Page from Script", "Tools>Letter All Pages from Script", "Tools>Build Pages from Script", "View>Zoom In", "View>Zoom Out", "View>Fit Page in Window", "View>Pages", "View>Script"]
+            "Arrange>Separate Balloons", "Tools>Letter This Page from Script", "Tools>Letter All Pages from Script", "Tools>Build Pages from Script", "View>Zoom In", "View>Zoom Out", "View>Fit Page in Window", "View>Pages", "View>Script", "View>Cast"]
         let keys: [(String, UInt16)] = [("\t", 48), ("\u{19}", 48), ("\u{7f}", 51), ("\r", 36), ("\u{1b}", 53), ("\u{F702}", 123), ("\u{F703}", 124), ("\u{F700}", 126), ("\u{F701}", 125), ("\u{F72C}", 116), ("\u{F72D}", 121)]
         let words = ["Zap", "What now?", "I…", "no NO *no*", "Åh, señor!", "🙂", " ", "supercalifragilisticexpialidocious", "10%"]
         func roll(_ n: Int) -> Int { Int(dice.next() * Double(n)) }
@@ -212,8 +237,32 @@ enum Rehearsal {
             default: guard e.comic.pages.count > 1 else { return "nothing" }; let a = roll(e.comic.pages.count), b = roll(e.comic.pages.count + 1); e.movePage(a, before: b); return "move page \(a) before \(b)"
             }
         }
+        func people() -> String {
+            let cast = e.comic.cast.map(\.name)
+            guard cast.count > 1 else { if roll(2) == 0 { casting.introduce(); return "whoever talks joins" }; let r = pick(["dad", "daughter", "dog", "robot"]); casting.add(r); return "add a \(r)" }
+            let who = pick(cast), other = pick(cast)
+            switch roll(16) {
+            case 0: casting.remove(who); return "remove \(who)"
+            case 1: let p = pick(Player.allCases); casting.play(who, p); return "\(p) plays \(who)"
+            case 2: let n = pick(["Zoë", "Mr. O’Neil", "Bo", other]); casting.rename(who, to: n); return "rename \(who) \(n)"
+            case 3: casting.swap(who, other); return "swap \(who) and \(other)"
+            case 4: casting.describe(who, pick(words)); return "describe \(who)"
+            case 5, 6: let s = pick(Staging.Shot.allCases); e.direct(shot: s); return "direct \(s)"
+            case 7, 8: let p = pick(Place.allCases), n = roll(2) == 0; e.direct(setting: .init(p, night: n)); return "direct \(p)\(n ? " by night" : "")"
+            case 9, 10: let all = Array(Set([who, other])); e.direct(who: roll(4) == 0 ? [] : all); return "direct \(all.joined(separator: "+"))"
+            case 11, 12, 13: e.stageCast(); return "place the cast"
+            default:
+                let at = spot(), board = NSPasteboard.withUniqueName(); defer { board.releaseGlobally() }
+                board.writeObjects(["cast:\(who)" as NSString])
+                let drag = Drag(board, canvas.convert(NSPoint(x: at[0] + CanvasView.margin, y: at[1] + CanvasView.margin), to: nil), canvas.window!)
+                if canvas.draggingEntered(drag) == .copy { _ = canvas.performDragOperation(drag) }
+                canvas.draggingEnded(drag); return "drop \(who) at \(at)"
+            }
+        }
         func check() throws {
             for (i, page) in e.comic.pages.enumerated() {
+                let homes = Set(page.root.panels.map(\.id))
+                for case .sticker(let s) in page.elements { if let h = s.within, !homes.contains(h) { throw Problem("\(s.who ?? "somebody") on page \(i + 1) stands in a panel that is gone") } }
                 let l = e.comic.layout(page)
                 guard !l.panels.isEmpty || page.root.panels.isEmpty else { throw Problem("page \(i + 1) lost its panels") }
                 for p in l.panels { let b = p.bounds; guard b.width.isFinite, b.height.isFinite, b.minX.isFinite, b.minY.isFinite, b.width > 0, b.height > 0 else { throw Problem("page \(i + 1) has a panel at \(b)") } }
@@ -228,13 +277,14 @@ enum Rehearsal {
             let before = e.comic, page = e.pageIndex
             do {
                 switch roll(100) {
-                case 0..<20: let p = spot(), how = pick(["", "", "", "shift", "twice", "twice"]); did = "click \(p) \(how)"; try await pointer("click", p, [how])
-                case 20..<42: let p = spot() + spot() + [5], how = pick(["", "", "shift", "option"]); did = "drag \(p) \(how)"; try await pointer("drag", p, [how, "quietly"])
-                case 42..<50: e.tool = pick(Tool.allCases); did = "tool \(e.tool)"
-                case 50..<62: let k = pick(keys); did = "key \(k.1)"; try key(k.0, k.1, roll(4) == 0 ? .shift : [])
-                case 62..<67: if e.typing != nil { let w = pick(words); did = "type \(w)"; for c in w { try key(String(c), 0) } }
-                case 67..<79: did = tweak()
-                case 79..<91: did = pick(commands); try menu(did)
+                case 0..<17: let p = spot(), how = pick(["", "", "", "shift", "twice", "twice"]); did = "click \(p) \(how)"; try await pointer("click", p, [how])
+                case 17..<35: let p = spot() + spot() + [5], how = pick(["", "", "shift", "option"]); did = "drag \(p) \(how)"; try await pointer("drag", p, [how, "quietly"])
+                case 35..<42: e.tool = pick(Tool.allCases); did = "tool \(e.tool)"
+                case 42..<53: let k = pick(keys); did = "key \(k.1)"; try key(k.0, k.1, roll(4) == 0 ? .shift : [])
+                case 53..<57: if e.typing != nil { let w = pick(words); did = "type \(w)"; for c in w { try key(String(c), 0) } }
+                case 57..<68: did = tweak()
+                case 68..<80: did = people()
+                case 80..<91: did = pick(commands); try menu(did)
                 case 91..<97: did = "undo"; if e.undo?.canUndo == true { e.undo?.undo() }
                 default: did = "redo"; if e.undo?.canRedo == true { e.undo?.redo() }
                 }
@@ -247,7 +297,7 @@ enum Rehearsal {
             if i % 25 == 0 { canvas.displayIfNeeded() }
             // Now and then, one step back and one forth. Work in the background would get in between, so not then.
             let after = e.comic
-            if after != before, !e.isWorking, roll(3) == 0, !did.hasPrefix("undo"), !did.hasPrefix("redo") {
+            if after != before, !e.isWorking, e.beingDressed == 0, roll(3) == 0, !did.hasPrefix("undo"), !did.hasPrefix("redo") {
                 e.undo?.undo(); await pause(); let undone = e.comic
                 e.undo?.redo(); await pause()
                 guard e.comic == after else { throw Problem("after \(i + 1) actions, undo and redo of “\(did)” on page \(page + 1) don’t give the same comic back\(difference(after, e.comic))") }
@@ -256,7 +306,7 @@ enum Rehearsal {
             do { try check() } catch { throw Problem("after \(i + 1) actions, \(error.localizedDescription). The last ones: \(recent.joined(separator: ", "))") }
         }
         e.typing = nil
-        for _ in 0..<100 { await settle(0.05); if !e.isWorking { break } }
+        for _ in 0..<100 { await settle(0.05); if !e.isWorking, e.beingDressed == 0 { break } }
         await pause()
         let last = e.comic
         var back = 0, forth = 0
@@ -350,8 +400,13 @@ enum Rehearsal {
         }
     }
 
-    private static func shoot(_ path: String) throws {
-        let w = try top()
+    /// What has popped up over the window, if anything has.
+    private static func popover() throws -> NSWindow {
+        guard let w = NSApp.windows.first(where: { $0.isVisible && "\(type(of: $0))".contains("Popover") }) else { throw Problem("nothing has popped up") }
+        return w
+    }
+
+    private static func shoot(_ path: String, of w: NSWindow) throws {
         w.displayIfNeeded()
         // With the display asleep nothing reaches the screen, so the window draws itself into a picture. Glass and shadows are missing from those.
         if CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
@@ -389,13 +444,21 @@ enum Rehearsal {
             guard let v = NSApp.windows.compactMap({ $0.contentView as? ReaderView }).first(where: { $0.window?.isVisible == true }) else { throw Problem("the reader isn’t open") }
             let r = v.inView; guard "\(Int(r.midX / v.pageSize.width * 3)),\(Int(r.midY / v.pageSize.height * 3))" == value else { throw Problem("the reader shows \(r)") }; return
         }
-        let e = try front().editor, page = e.page
+        let e = now(), page = e.page
         let found: String = switch what {
+        case "step": "\(Guide.shared.step)"
+        case "story": Guide.shared.plan.isChosen ? Guide.shared.plan.template.id : "none"
+        case "cast": e.comic.cast.isEmpty ? "nobody" : e.comic.cast.map(\.name).joined(separator: " ")
+        case "faces": "\(e.comic.cast.filter { !$0.photos.isEmpty }.count)"
+        case "figures": "\(page.root.panels.reduce(0) { $0 + page.figures(in: $1.id).count })"
         case "pages": "\(e.comic.pages.count)"
         case "page": "\(e.pageIndex + 1)"
         case "panels": "\(page.root.panels.count)"
         case "pictures": "\(page.root.panels.filter { $0.picture != nil }.count)"
         case "elements": "\(page.elements.count)"
+        case "who": e.selectedSticker?.who ?? "nobody"
+        // From left to right.
+        case "standing": page.root.panels.map { p in page.figures(in: p.id).sorted { $0.center.x < $1.center.x }.compactMap(\.who).joined(separator: "+") }.map { $0.isEmpty ? "-" : $0 }.joined(separator: " ")
         case "selection": switch e.selection { case .none: "none"; case .panels(let i): "panels \(i.count)"; case .elements(let i): "elements \(i.count)" }
         case "words": e.selectedBalloon?.text ?? e.selectedEffect?.text ?? "nothing selected"
         case "typing": e.typing == nil ? "no" : "yes"
@@ -406,7 +469,7 @@ enum Rehearsal {
         case "window": try front().window?.title ?? ""
         case "look": e.comic.style.look.rawValue
         case "script": e.comic.script.components(separatedBy: "\n").first ?? ""
-        case "sidebar": e.sidebar == .pages ? "pages" : "script"
+        case "sidebar": "\(e.sidebar)"
         case "asset": e.selectedPanels.first?.picture == nil ? "no" : "yes"
         default: "?"
         }

@@ -58,13 +58,48 @@ final class AITests: XCTestCase {
         let png = Exporter.png(TestArt.plain(width: 32, height: 20))!
         FakeServer.answer = { _, _ in (200, [:], ["data": [["b64_json": png.base64EncodedString()]], "usage": ["cost": 0.04]]) }
         let cast = [CastMember(name: "OLGA", look: "a gray cat"), CastMember(name: "REX", look: "a red robot")]
-        let d = try await Illustrator(router).draw("Olga on a pier", style: .clear, cast: cast, aspect: 1.7, references: [png])
+        let d = try await Illustrator(router).draw("Olga on a pier", style: .clear, cast: cast, aspect: 1.7, references: [.init(png, .panel)])
         XCTAssertEqual(d.data, png); XCTAssertEqual(d.cost, 0.04)
         let call = try XCTUnwrap(FakeServer.calls.first), prompt = call.body["prompt"] as! String
         XCTAssertEqual(call.url.absoluteString, "https://openrouter.ai/api/v1/images")
         XCTAssertEqual(call.body["aspect_ratio"] as? String, "16:9")
         XCTAssertTrue(prompt.contains("a gray cat")); XCTAssertFalse(prompt.contains("red robot"), "only characters in the scene")
         XCTAssertTrue(((call.body["input_references"] as? [[String: Any]])?.first?["image_url"] as? [String: String])?["url"]?.hasPrefix("data:image/jpeg;base64,") ?? false)
+    }
+
+    /// Photos go along with whoever is in the panel, and with nobody else.
+    func testTheStorySaysWhoIsInIt() async throws {
+        let facts = Writer.Brief(idea: "a lost shoe", cast: [CastMember(name: "DAD", look: "a beard", role: "the dad", photos: ["x"]), CastMember(name: "MIA")], guidance: "Keep it short.", staged: true).facts
+        for part in ["Keep it short.", "- DAD: the dad; a beard (a real person", "\n- MIA\n", "kitchen", "rooftops"] { XCTAssertTrue(facts.contains(part), "\(part) is missing from:\n\(facts)") }
+        XCTAssertEqual(Writer.Brief(idea: "x").facts, "")
+        // A writer who makes up what somebody with a photo looks like isn’t believed, and nobody gets lost.
+        let given = [CastMember(name: "DAD", role: "the dad", photos: ["x"]), CastMember(name: "MIA", role: "the daughter"), CastMember(name: "ZOE", look: "red hair")]
+        let cast = Writer.cast(given, met: [CastMember(name: "MIA", look: "six, a yellow coat"), CastMember(name: "DAD", look: "bald"), CastMember(name: "THE MAILMAN", look: "tall")])
+        XCTAssertEqual(cast, [given[0], CastMember(name: "MIA", look: "six, a yellow coat", role: "the daughter"), given[2], CastMember(name: "THE MAILMAN", look: "tall")])
+    }
+
+    func testTheCastIsDrawnFirstAndThenGoneBy() async throws {
+        let png = Exporter.png(TestArt.plain(width: 60, height: 40))!, store = AssetStore()
+        FakeServer.answer = { _, _ in (200, [:], ["data": [["b64_json": png.base64EncodedString()]], "usage": ["cost": 0.04]]) }
+        let photo = store.add(TestArt.cutOut(.man, height: 200))!
+        var c = Comic(script: "PAGE 1\n" + (1...4).map { "PANEL \($0): Dad and Mia." }.joined(separator: "\n"), cast: [CastMember(name: "MIA", look: "a yellow coat"), CastMember(name: "DAD", photos: [photo]), CastMember(name: "SAM")])
+        c = c.laidOut(staged: false, store: store)
+        let jobs = c.jobs(); XCTAssertEqual(jobs.count, 4)
+        // It takes photos, and more than a panel or two, for it to be worth a picture of its own.
+        XCTAssertTrue(c.wantsSheet(in: .clear, for: 4)); XCTAssertFalse(c.wantsSheet(in: .clear, for: 2)); XCTAssertFalse(Comic(cast: [CastMember(name: "MIA", look: "a coat")]).wantsSheet(in: .clear, for: 9))
+
+        var studio = Studio(router, style: .clear, going: c, store)
+        XCTAssertEqual(studio.references(for: jobs[0], of: c, store).map(\.kind), [.photo("DAD")])
+        let sheet = try await studio.drawSheet(c, store); c.sheet = sheet
+        XCTAssertEqual(sheet.names, ["DAD", "MIA"], "photos first, and nobody we know nothing about"); XCTAssertEqual(sheet.style, .clear); XCTAssertEqual(studio.cost, 0.04)
+        let asked = try XCTUnwrap(FakeServer.calls.first?.body); XCTAssertEqual((asked["input_references"] as? [Any])?.count, 1); XCTAssertTrue((asked["prompt"] as! String).contains("1. DAD"))
+        XCTAssertFalse(c.wantsSheet(in: .clear, for: 4)); XCTAssertTrue(c.wantsSheet(in: .noir, for: 4), "in another style they look different")
+
+        // From now on they are drawn after the sheet, and later panels after earlier ones, too.
+        XCTAssertEqual(studio.references(for: jobs[0], of: c, store).map(\.kind), [.sheet(["DAD", "MIA"])])
+        for j in jobs.prefix(3) { let id = try await studio.draw(j, of: c, store); XCTAssertNotNil(id) }
+        XCTAssertEqual(studio.references(for: jobs[3], of: c, store).map(\.kind), [.sheet(["DAD", "MIA"]), .panel, .panel, .panel]); XCTAssertEqual(studio.cost, 0.16, accuracy: 0.0001)
+        XCTAssertTrue(try FileTests.saved(c).contains(sheet.asset), "it is kept with the comic")
     }
 
     func testRetriesThenGivesUpPolitely() async throws {

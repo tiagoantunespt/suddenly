@@ -156,11 +156,10 @@ struct LookThumb: View {
     private static let stock: (AssetStore, String) = { let s = AssetStore(); return (s, s.add(SampleComic.swatch())!) }()
 
     var body: some View {
-        ZStack {
-            Rectangle().fill(.quaternary)
-            if let image { Image(image, scale: 2, label: Text("")).resizable().aspectRatio(contentMode: .fill) }
-        }
-        .frame(height: Self.size.height).frame(maxWidth: .infinity).clipped()
+        // The picture lies over the tile, so it never makes the tile wider than its column.
+        Rectangle().fill(.quaternary)
+            .overlay { if let image { Image(image, scale: 2, label: Text("")).resizable().aspectRatio(contentMode: .fill) } }
+            .frame(height: Self.size.height).clipped()
         .task(id: "\(asset ?? "")\(look.rawValue)") {
             let key = "\(asset ?? "")|\(look.rawValue)"
             if let hit = Self.cache[key] { image = hit; return }
@@ -183,7 +182,7 @@ struct LookPicker: View {
     var current: Look?
     var pick: (Look) -> Void
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 8) {
             ForEach(Look.allCases, id: \.self) { l in Tile(name: l.name, on: current == l, action: { pick(l) }) { LookThumb(asset: asset, look: l, store: store) } }
         }
     }
@@ -286,6 +285,7 @@ struct PanelPane: View {
                     .help("Lifts whoever is in the picture out of the panel")
             }
         }
+        if !editor.comic.cast.isEmpty { ScenePart(editor: editor, panel: panel) }
         if let p = panel.picture {
             Part(title: "Look") {
                 LookPicker(asset: p.asset, store: editor.store, current: panel.look ?? editor.comic.style.look) { l in editor.editPanels("Change Look") { $0.look = l == editor.comic.style.look ? nil : l } }
@@ -431,13 +431,74 @@ struct EffectPane: View {
 
 // MARK: Cut-outs and groups
 
+/// Who is in a panel, how close they are and where it is, without drawing anything.
+struct ScenePart: View {
+    @ObservedObject var editor: Editor
+    var panel: Panel
+
+    var body: some View {
+        let there = editor.page.figures(in: panel.id).compactMap(\.who)
+        Part(title: "Who’s Here") {
+            Flow(spacing: 6) {
+                ForEach(editor.comic.cast, id: \.name) { m in
+                    Chip(m.name.asName, on: there.contains(m.name)) { editor.direct(who: there.contains(m.name) ? there.filter { $0 != m.name } : there + [m.name]) }
+                }
+            }
+            HStack {
+                Menu("Where") {
+                    ForEach(Place.allCases, id: \.self) { p in Button(p.name) { editor.direct(setting: .init(p)) } }
+                    Divider()
+                    Menu("At Night") { ForEach(Place.allCases, id: \.self) { p in Button(p.name) { editor.direct(setting: .init(p, night: true)) } } }
+                }
+                Menu("How Close") {
+                    Button("Close Up") { editor.direct(shot: .close) }; Button("From the Waist") { editor.direct(shot: .medium) }
+                    Button("Head to Toe") { editor.direct(shot: .full) }; Button("From Far Away") { editor.direct(shot: .wide) }
+                }.disabled(there.isEmpty)
+            }.fixedSize()
+        }
+    }
+}
+
 struct StickerPane: View {
     @ObservedObject var editor: Editor
     var sticker: Sticker
+
+    private func play(_ player: Player, _ mood: Player.Mood) { show(editor.store.drawing(of: player, mood)) }
+
+    /// Another picture of the same person, as tall as the one before and in the same place.
+    private func show(_ asset: String?) {
+        guard let asset, asset != sticker.asset else { return }
+        let store = editor.store, was = store.extent(sticker.asset).box, now = store.extent(asset).box, a = store.size(sticker.asset), b = store.size(asset)
+        let tall = sticker.width / a.width * a.height * was.height, wide = tall / max(b.height * now.height, 1) * b.width
+        let at = sticker.pagePoint(CGPoint(x: was.midX, y: was.midY), of: a)
+        editor.editSticker("Change Picture") { s in
+            s.asset = asset; s.width = wide; s.center = .zero
+            let off = s.pagePoint(CGPoint(x: now.midX, y: now.midY), of: b)
+            s.center = CGPoint(x: at.x - off.x, y: at.y - off.y)
+        }
+    }
+
     var body: some View {
-        Part(title: "Cut-out") {
-            Toggle("Cut the subject out", isOn: Binding(get: { sticker.cutout }, set: { v in editor.editSticker("Cut Out") { $0.cutout = v } }))
-            if sticker.cutout { Dial(label: "White edge", value: sticker.edge, range: 0...14) { v in editor.editSticker("Edge", merge: "edge") { $0.edge = v } } }
+        let who = sticker.who.flatMap(editor.comic.member)
+        Part(title: sticker.who?.asName ?? "Cut-out") {
+            if let who {
+                if who.photos.count > 1 {
+                    HStack(spacing: 6) {
+                        ForEach(Array(who.photos.enumerated()), id: \.element) { i, id in
+                            Button { show(id) } label: {
+                                Group { if let im = editor.store.image(id) { Image(decorative: im, scale: 1).resizable().scaledToFit() } }.padding(3).frame(width: 46, height: 56)
+                                    .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(id == sticker.asset ? Color(nsColor: .pencil) : .primary.opacity(0.16), lineWidth: id == sticker.asset ? 2.5 : 1) }.contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityLabel("Photo \(i + 1)")
+                        }
+                    }
+                } else if who.photos.isEmpty, let player = who.player {
+                    Menu("Expression") { ForEach(Player.Mood.allCases, id: \.self) { m in Button(m.rawValue.capitalized) { play(player, m) } } }.fixedSize()
+                }
+            }
+            Toggle("Stands in the panel", isOn: Binding(get: { sticker.within != nil }, set: { editor.stand($0) })).help("They are part of its picture and end where it ends")
+            Toggle("Flip left to right", isOn: Binding(get: { sticker.flipped }, set: { v in editor.editSticker("Flip") { $0.flipped = v } }))
+            if !editor.store.comesCutOut(sticker.asset) { Toggle("Cut the subject out", isOn: Binding(get: { sticker.cutout }, set: { v in editor.editSticker("Cut Out") { $0.cutout = v } })) }
+            if sticker.cutout, sticker.within == nil { Dial(label: "White edge", value: sticker.edge, range: 0...14) { v in editor.editSticker("Edge", merge: "edge") { $0.edge = v } } }
             Dial(label: "Size", value: log(sticker.width), range: log(20)...log(1200)) { v in editor.editSticker("Size", merge: "ssize") { $0.width = exp(v) } }
             Dial(label: "Angle", value: sticker.rotation, range: -.pi ... .pi) { v in editor.editSticker("Angle", merge: "sangle") { $0.rotation = abs(v) < 0.03 ? 0 : v } }
         }

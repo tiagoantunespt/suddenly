@@ -223,8 +223,8 @@ public enum SampleComic {
     }
 
     /// The picture on the welcome window: a page like any other, drawn by the app itself.
-    public static func splash(scale: CGFloat) -> CGImage? {
-        let size = PageSize(name: "Splash", width: 440, height: 540)
+    public static func splash(scale: CGFloat, height: CGFloat = 540) -> CGImage? {
+        let size = PageSize(name: "Splash", width: 440, height: height), k = height / 540
         var comic = Comic(size: size); comic.style.margin = 0; comic.style.borderWidth = 0; comic.style.balloonStroke = 1.8
         let store = AssetStore()
         let art = Sketch.picture(CGSize(width: size.width, height: size.height), scale: 3) { s, w, h in
@@ -237,8 +237,8 @@ public enum SampleComic {
         }
         guard let id = store.add(art) else { return nil }
         comic.pages = [Page(root: .panel(Panel(picture: Picture(asset: id), border: .none)), elements: [
-            .balloon(Balloon(kind: .caption, text: "Suddenly,", center: CGPoint(x: 122, y: 78), scale: 3.4)),
-            .balloon(Balloon(kind: .shout, text: "it’s a *comic!*", center: CGPoint(x: 322, y: 126), tails: [Tail(tip: CGPoint(x: 232, y: 232), bend: -0.2)], scale: 2)),
+            .balloon(Balloon(kind: .caption, text: "Suddenly,", center: CGPoint(x: 122, y: 78 * k), scale: 3.4)),
+            .balloon(Balloon(kind: .shout, text: "it’s a *comic!*", center: CGPoint(x: 322, y: 126 * k), tails: [Tail(tip: CGPoint(x: 232, y: 232 * k), bend: -0.2)], scale: 2)),
         ])]
         return Exporter(comic, store: store).bitmap(comic.pages[0], scale: scale)
     }

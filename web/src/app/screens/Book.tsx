@@ -10,7 +10,7 @@ import { Days } from '../../ui/Days'
 import { Icon } from '../../ui/icons'
 import { Button, Choice, Colors, complain, Copy, cx, Field, Loading, Nothing, say, Slider, Tabs, Typed } from '../../ui/kit'
 import { Top } from '../Shell'
-import { address, editBook, load, now, plural, put, use, useLoaded } from '../store'
+import { address, editBook, isFull, load, now, openTo, plural, put, use, useLoaded } from '../store'
 import { Remove, WHO } from './Shelf'
 
 type Tab = 'cover' | 'binding' | 'details' | 'sharing' | 'numbers'
@@ -112,7 +112,7 @@ function Editor({ book }: { book: OwnBook }) {
             <Address book={book} />
           </>}
           {tab === 'sharing' && <>
-            <Part title="Who can read it"><div className="who" role="radiogroup" aria-label="Who can read it">{(['public', 'link', 'private'] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={book.visibility === v} onClick={() => editBook(book.id, { visibility: v })}><Icon name={WHO[v].icon} /><span><b>{WHO[v].name}</b>{WHO[v].words}</span></button>)}</div></Part>
+            <Part title="Who can read it"><div className="who" role="radiogroup" aria-label="Who can read it">{(['public', 'link', 'private'] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={book.visibility === v} disabled={book.visibility === 'private' && v !== 'private' && isFull(me)} onClick={() => v !== book.visibility && openTo(book.id, v)}><Icon name={WHO[v].icon} /><span><b>{WHO[v].name}</b>{WHO[v].words}</span></button>)}</div>{book.visibility === 'private' && isFull(me) && <div className="full"><p>On {me.allowance.plan.name}, others can read {plural(me.sharing.most!, 'comic')}. Make another one private to open this one, or let them read all of them.</p><Button size="s" kind="main" href="/app/plan">See the plans</Button></div>}</Part>
             {book.visibility !== 'private' && <>
               <Part title="Link"><div className="copyable"><code>{link.replace(/^https?:\/\//, '')}</code><Copy text={link} size="s">Copy</Copy></div><img className="link-card" src={`/@${me.profile!.handle}/${book.slug}/card.png?${book.visibility === 'link' ? `k=${book.key}&` : ''}v=${encodeURIComponent(book.updated)}${saving}`} width="1200" height="630" alt="What people see when you send the link" /></Part>
               <Part title="Put it on another site"><div className="copyable"><code>{embed(link, look.aspect, book.title)}</code><Copy text={embed(link, look.aspect, book.title)} size="s">Copy</Copy></div></Part>
@@ -122,7 +122,7 @@ function Editor({ book }: { book: OwnBook }) {
           {tab === 'numbers' && <Part title="Last 30 days"><p className="sum">{total ? <><b>{plural(total, 'reader')}</b>{done > 0 && <>, {done} of them to the last panel</>}.</> : 'No readers yet.'}</p><Days rows={mine} /><p className="soft small">Counted without cookies. The same person on the same day counts once, and your own visits don’t.</p></Part>}
         </div>
       </aside>
-      <Remove book={gone ? book : null} close={() => remove(false)} done={() => { load('books'); go('/app/shelf') }} />
+      <Remove book={gone ? book : null} close={() => remove(false)} done={() => { load('books'); load('me'); go('/app/shelf') }} />
     </div>
   )
 }

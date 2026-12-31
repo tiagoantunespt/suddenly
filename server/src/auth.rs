@@ -19,7 +19,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::{
-    App, Ctx, Reply, admin, billing, counting, files, passwords,
+    App, Ctx, Reply, admin, billing, books, counting, files, passwords,
     problem::{Body, Problem, missing, problem},
     visitor,
 };
@@ -254,6 +254,7 @@ pub async fn me(State(app): Ctx, member: Member) -> Reply<Json<Value>> {
         "profile": profile.map(|(handle, name)| json!({ "handle": handle, "name": name, "url": format!("{}/@{handle}", app.config.public_url) })),
         "allowance": allowance,
         "storage": { "used": used, "most": allowance.plan.storage_mb * 1_000_000 },
+        "sharing": { "used": books::shared(&app.db, member.id).await?, "most": allowance.plan.published },
         "drawing": app.config.openrouter_key.is_some(),
         "selling": app.config.stripe_key.is_some(),
         "admin": admin::is_admin(&app, &member).await?,

@@ -1,0 +1,14 @@
+# Random use of a comic with people standing in it, who can be moved, recast, renamed and sent elsewhere all the while.
+welcome
+story family
+awake
+step pictures
+stage
+tap 722 165
+wait 0.2
+tap -60 -30
+wait 0.5
+idle
+expect figures 7
+monkey 7 110
+idle

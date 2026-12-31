@@ -99,49 +99,26 @@ The free plan includes 6 pictures and 5 scripts for each account, so every new a
 
 ## 8. Stripe
 
-Do all of this in a **sandbox** first, then once more in live mode. Expect nothing to carry over.
+`scripts/stripe.sh` makes the products, the prices, the customer portal and the webhook from `server/plans.toml`, through the [Stripe CLI](https://docs.stripe.com/stripe-cli). Run `stripe login` once, and `stripe whoami` for the accounts' IDs. It can be run again at any time and only changes what differs.
 
-1. **Key:** at [dashboard.stripe.com/apikeys](https://dashboard.stripe.com/apikeys), create a secret key with custom permissions, not full access. It starts with `rk_`.
+1. **Sandbox**, for trying things on your own computer: [the server's README](../server/README.md#keys) says how.
+2. **Live:**
+
+   ```bash
+   scripts/stripe.sh acct_… live https://comics.example.com
+   ```
+
+3. **Key:** in live mode, at [dashboard.stripe.com/apikeys](https://dashboard.stripe.com/apikeys), create a restricted key. It starts with `rk_live_`. Put it into `STRIPE_KEY`.
 
    | Resource | Permission |
    | --- | --- |
-   | Customers, Checkout Sessions, Customer portal, Subscriptions, Products, Prices | Write |
-   | Charges | Read |
+   | Customers, Checkout Sessions, Customer portal, Subscriptions | Write |
+   | Prices, Charges | Read |
 
-   Prices may be listed under Plans. Put the key into `STRIPE_KEY` and deploy.
-2. **Products and prices:** in Coolify, open the application's **Terminal**, choose the `server` container and run
-
-   ```bash
-   cd /app && suddenly-server stripe-setup
-   ```
-
-   It makes Inks ($12 a month, $120 a year) and Colors ($29, $290) from `plans.toml`. It can be run again at any time.
-3. **Webhook:** at [dashboard.stripe.com/webhooks](https://dashboard.stripe.com/webhooks), create an event destination.
-   - Events from: your account
-   - Payload: **Snapshot**, not Thin
-   - API version: `2026-09-30.endive`
-   - Type: webhook endpoint, at `https://comics.example.com/api/stripe/webhook`
-   - Events:
-
-     ```
-     checkout.session.completed
-     checkout.session.async_payment_succeeded
-     checkout.session.async_payment_failed
-     customer.subscription.created
-     customer.subscription.updated
-     customer.subscription.deleted
-     invoice.paid
-     invoice.payment_failed
-     charge.refunded
-     charge.dispute.created
-     charge.dispute.closed
-     radar.early_fraud_warning.created
-     ```
-
-   Reveal its secret (`whsec_…`), put it into `STRIPE_WEBHOOK_SECRET` and deploy.
-4. **Customer portal:** in Settings, Billing, Customer portal, turn on switching plans, with the Inks and Colors prices, and leave cancelling on. Save, even if nothing changed.
-5. **Try it:** sign in with an address you won't use later, choose a plan and pay with `4242 4242 4242 4242`, any future date and any three digits. The plan should show up in the web app within seconds, and the webhook's deliveries in Stripe should all say 200.
-6. **Live:** repeat 1 to 4 in live mode and replace both values. The account from step 5 above stays tied to the sandbox, which is why it should be a throwaway.
+   Prices may be listed under Plans.
+4. **Webhook secret:** at [dashboard.stripe.com/webhooks](https://dashboard.stripe.com/webhooks), open the one for your address and reveal its signing secret (`whsec_…`). Put it into `STRIPE_WEBHOOK_SECRET`.
+5. **Redeploy.** Until both are there, the plans can be seen but not bought.
+6. **What people see on their card:** set the statement descriptor under Settings, Business, Public details. People dispute charges they don't recognize.
 
 `STRIPE_TAX=1` has Stripe work out tax. It collects nothing until you have registered in Stripe for the places where you owe it.
 
@@ -170,5 +147,5 @@ The app has to know the address of the server, which is trysuddenly.com unless `
 | "R2 refuses the key" | The token needs Object Read & Write for this bucket, the name has to be right, and the secret is the S3 one, not the token itself |
 | "There is no R2 bucket" | The name, and `.eu.` in `R2_ENDPOINT` for a bucket in the EU |
 | Google says `redirect_uri_mismatch` | The redirect URI in Google's console has to match `PUBLIC_URL` letter for letter |
-| Paid, but no plan | The webhook's deliveries in Stripe. 400 means the wrong `STRIPE_WEBHOOK_SECRET`. All 200 and still no plan: the payload may be Thin instead of Snapshot |
+| Paid, but no plan | The webhook's deliveries in Stripe. 400 means the wrong `STRIPE_WEBHOOK_SECRET`. All 200 and still no plan: look for "a price we don't know" in the server's log |
 | "password authentication failed" | The Postgres password was changed after the first deploy |

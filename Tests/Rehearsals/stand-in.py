@@ -49,7 +49,8 @@ class Stand(BaseHTTPRequestHandler):
         if path == "api/me":
             plan = {"id": "pencils", "name": "Pencils", "pictures": 6, "scripts": 5}
             return self.answer({"id": BOOK, "session": BOOK, "email": "ada@example.com", "profile": {"handle": "ada", "name": "Ada", "url": f"{here}/@ada"}, "drawing": True,
-                "allowance": {"plan": plan, "status": "none", "renews": None, "pictures_used": a["used"], "scripts_used": 0}})
+                "allowance": {"plan": plan, "status": "none", "renews": None, "pictures_used": a["used"], "scripts_used": 0},
+                "sharing": {"used": int(a["edition"] > 0 and a["visibility"] != "private"), "most": 1}})
         if path.startswith("rest/books"): return self.answer([{"id": BOOK, "title": "On the Shelf", "edition": a["edition"], "visibility": a["visibility"]}] if a["edition"] else [])
         if path == "api/editions":
             a["pages"] = json.loads(raw)["pages"]; print("edition:", len(a["pages"]), "pages of", json.loads(raw)["title"], flush=True)

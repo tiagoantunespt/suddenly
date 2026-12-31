@@ -23,7 +23,14 @@ use suddenly_server::{
 const SECRET: &str = "whsec_test";
 
 fn port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    // Each only once: a port is free again until its program listens, so another test could get the same one.
+    static GIVEN: std::sync::Mutex<std::collections::BTreeSet<u16>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+    loop {
+        let p = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        if GIVEN.lock().unwrap().insert(p) {
+            return p;
+        }
+    }
 }
 
 fn postgres_bin() -> PathBuf {
@@ -248,7 +255,17 @@ impl Person<'_> {
         self.send(self.ask(Method::DELETE, path)).await
     }
 
+    async fn open_to(&self, book: &str, visibility: &str) {
+        let (s, v) = self.post(&format!("/api/books/{book}/visibility"), json!({ "visibility": visibility })).await;
+        assert_eq!(s, 200, "{v}");
+    }
+
     async fn publish(&self, book: Option<&Value>, title: &str, pictures: &[Vec<u8>], visibility: &str) -> Value {
+        let (s, v) = self.try_publish(book, title, pictures, visibility).await;
+        assert_eq!(s, 200, "{v}");
+        v
+    }
+    async fn try_publish(&self, book: Option<&Value>, title: &str, pictures: &[Vec<u8>], visibility: &str) -> (StatusCode, Value) {
         let pages: Vec<Value> = pictures.iter().map(|p| json!({ "w": 477, "h": 738, "image": hash(p), "panels": [{ "points": [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9]], "box": [0.1, 0.1, 0.8, 0.8], "words": "Hello" }], "letters": [{ "image": hash(p), "box": [0.1, 0.1, 0.2, 0.1], "panel": 0, "kind": "speech", "text": "WARN a <cat>!" }] })).collect();
         let (s, e) = self.post("/api/editions", json!({ "book": book, "title": title, "pages": pages })).await;
         assert_eq!(s, 200, "{e}");
@@ -257,9 +274,7 @@ impl Person<'_> {
             let (s, v) = self.send(self.ask(Method::PUT, &format!("/api/files/{}", h.as_str().unwrap())).body(p.clone())).await;
             assert_eq!(s, 200, "{v}");
         }
-        let (s, v) = self.post(&format!("/api/editions/{}/publish", e["id"].as_str().unwrap()), json!({ "visibility": visibility })).await;
-        assert_eq!(s, 200, "{v}");
-        v
+        self.post(&format!("/api/editions/{}/publish", e["id"].as_str().unwrap()), json!({ "visibility": visibility })).await
     }
 }
 
@@ -317,12 +332,13 @@ async fn signing_in_and_keeping_others_out() {
     assert_eq!(rat.get("/rest/books").await.1, json!([]));
     assert_eq!(rat.patch(&format!("/rest/books?id=eq.{id}"), json!({ "title": "Rats" })).await.1, json!([]));
     assert_eq!(rat.delete(&format!("/api/books/{id}")).await.0, 404);
-    let (s, v) = cat.patch(&format!("/rest/books?id=eq.{id}&select=title,visibility"), json!({ "title": "Still mine", "visibility": "link" })).await;
-    assert_eq!((s.as_u16(), v), (200, json!([{ "title": "Still mine", "visibility": "link" }])));
-    for change in [json!({ "pages": [] }), json!({ "owner": id }), json!({ "key": "x" }), json!({ "edition": 9 })] {
+    let (s, v) = cat.patch(&format!("/rest/books?id=eq.{id}&select=title"), json!({ "title": "Still mine" })).await;
+    assert_eq!((s.as_u16(), v), (200, json!([{ "title": "Still mine" }])));
+    for change in [json!({ "pages": [] }), json!({ "owner": id }), json!({ "key": "x" }), json!({ "edition": 9 }), json!({ "visibility": "public" })] {
         assert_eq!(cat.patch(&format!("/rest/books?id=eq.{id}"), change.clone()).await.0, 403, "{change}");
     }
-    assert_eq!(cat.patch(&format!("/rest/books?id=eq.{id}"), json!({ "visibility": "everyone" })).await.0, 400);
+    assert_eq!(rat.post(&format!("/api/books/{id}/visibility"), json!({ "visibility": "public" })).await.0, 404);
+    assert_eq!(cat.post(&format!("/api/books/{id}/visibility"), json!({ "visibility": "everyone" })).await.0, 400);
     assert_eq!(cat.post("/rest/books", json!({ "title": "x" })).await.0, 403);
     assert_eq!(cat.patch("/rest/profiles?id=not.is.null", json!({ "handle": "new" })).await.0, 403, "addresses go through the server");
     assert_eq!(cat.get("/rest/users").await.0, 404);
@@ -333,6 +349,50 @@ async fn signing_in_and_keeping_others_out() {
     let old = cat.cookie.clone();
     cat.post("/api/auth/out", json!({})).await;
     assert_eq!(Person { cookie: old, ..t.stranger() }.get("/api/me").await.0, 401);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_plan_lets_others_read() {
+    let t = town().await;
+    let (cat, rat) = (t.member("the-cat").await, t.member("a-rat").await);
+    let sharing = async || cat.get("/api/me").await.1["sharing"].clone();
+    let one = cat.publish(None, "One", &[picture(1)], "public").await;
+    let two = cat.publish(None, "Two", &[picture(1)], "link").await;
+    let hidden = cat.publish(None, "Hidden", &[picture(1)], "private").await;
+    let id = |b: &Value| b["id"].as_str().unwrap().to_owned();
+    assert_eq!(sharing().await, json!({ "used": 2, "most": 2 }), "private ones don’t count");
+
+    // A third is refused, however it is tried, and nothing half-done stays behind.
+    for how in ["public", "link"] {
+        let (s, v) = cat.try_publish(None, "Three", &[picture(1)], how).await;
+        assert_eq!((s.as_u16(), v["error"]["code"].as_str()), (402, Some("too_many")), "{v}");
+        assert_eq!(cat.post(&format!("/api/books/{}/visibility", id(&hidden)), json!({ "visibility": how })).await.0, 402);
+    }
+    assert_eq!(cat.get("/rest/books?select=title").await.1.as_array().unwrap().len(), 3);
+    rat.publish(None, "Loot", &[picture(1)], "public").await;
+
+    // What is out can get new editions, and change between public and link.
+    assert_eq!(cat.publish(Some(&one["id"]), "One", &[picture(2)], "public").await["edition"], 2);
+    cat.open_to(&id(&one), "link").await;
+    cat.open_to(&id(&one), "public").await;
+    // Making room.
+    cat.open_to(&id(&two), "private").await;
+    // Two at the same time don’t both get the last place.
+    let race = async |b: &Value| cat.post(&format!("/api/books/{}/visibility", id(b)), json!({ "visibility": "public" })).await;
+    let (a, b) = tokio::join!(race(&two), race(&hidden));
+    let mut both = [a.0.as_u16(), b.0.as_u16()];
+    both.sort();
+    assert_eq!(both, [200, 402]);
+
+    // With a plan there is no limit. When it ends everything stays out, but nothing is added.
+    t.sql("insert into private.subscriptions (user_id, plan, every, status, starts_at, ends_at) select id, 'inks', 'month', 'active', now(), now() + interval '1 month' from api.profiles where handle = 'the-cat'").await;
+    assert_eq!(sharing().await, json!({ "used": 2, "most": null }));
+    let four = cat.publish(None, "Four", &[picture(1)], "public").await;
+    t.sql("update private.subscriptions set status = 'canceled'").await;
+    assert_eq!(sharing().await, json!({ "used": 3, "most": 2 }));
+    assert_eq!(cat.publish(Some(&four["id"]), "Four", &[picture(3)], "public").await["edition"], 2);
+    assert_eq!(cat.try_publish(None, "Five", &[picture(1)], "public").await.0, 402);
+    assert_eq!(t.stranger().get("/api/public/pages/the-cat").await.1["books"].as_array().unwrap().len(), 3);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -652,9 +712,9 @@ async fn pictures_stay_with_their_readers(t: &Town, kept: &dyn Fn(&str) -> bool)
     assert_eq!((look(&world, &at(&shut_pic, "")).await.0, look(&rat, &at(&shut_pic, "")).await.0), (404, 404));
 
     // Hiding a book hides its pictures at once, also from those who have them already.
-    cat.patch(&format!("/rest/books?id=eq.{open}"), json!({ "visibility": "private" })).await;
+    cat.open_to(&open, "private").await;
     assert_eq!((look(&world, &at(&open_pic, "")).await.0, again(&open_pic, &world).await, again(&open_pic, &cat).await), (404, 404, 304));
-    cat.patch(&format!("/rest/books?id=eq.{shut}"), json!({ "visibility": "public" })).await;
+    cat.open_to(&shut, "public").await;
     assert_eq!(look(&world, &at(&shut_pic, "")).await.0, 200);
 
     // A picture for a page: seen once the page shows it, and only while the page is open.
@@ -758,7 +818,8 @@ async fn what_the_world_sees() {
     let link = cat.publish(None, "For friends", &[picture(2)], "link").await;
     let shut = cat.publish(None, "Secret", &[picture(3)], "private").await;
     let nasty = "</script><script>alert(1)</script>";
-    cat.publish(None, nasty, &[picture(4)], "public").await;
+    cat.publish(None, nasty, &[picture(4)], "private").await;
+    t.sql("update api.books set visibility = 'public' where title like '%script%'").await; // one more than the free plan has room for
 
     // Only public books are listed. The others need the key, or to be the owner.
     let titles = |v: &Value| v["books"].as_array().unwrap().iter().map(|b| b["title"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
@@ -889,6 +950,11 @@ async fn drawing_and_paying() {
     let (s, v) = cat.post("/ai/v1/images", draw.clone()).await;
     assert!(s == 402 && v["error"]["message"].as_str().unwrap().contains("Update your card"), "{v}");
     assert_eq!(change("mend").await["plan"]["id"], "colors");
+    // The price goes up for new people. Those who pay the old one can still leave.
+    let dearer = [("product", "suddenly_colors"), ("currency", "usd"), ("unit_amount", "99900"), ("recurring[interval]", "year"), ("lookup_key", "suddenly_colors_year"), ("transfer_lookup_key", "true")];
+    p_ok(cat.http.post(format!("{}/v1/prices", t.standins)).bearer_auth("k").form(&dearer)).await;
+    assert_eq!(change("leave").await["ending"], true);
+    assert_eq!(change("stay").await["ending"], false);
     assert_eq!(change("dispute").await["frozen"], true);
     let (s, v) = cat.post("/ai/v1/images", draw.clone()).await;
     assert!(s == 402 && v["error"]["message"].as_str().unwrap().contains("disputed"), "{v}");

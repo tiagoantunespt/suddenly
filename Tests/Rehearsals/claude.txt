@@ -1,0 +1,20 @@
+# Claude gets its add-on, and is asked for a comic. There are two Claudes on this Mac, and one of them has it.
+appearance light
+expect agents none
+settings agents
+wait 0.8
+shot $OUT/k1.png
+tap 467 156
+wait 2.5
+expect agents claude
+shot $OUT/k2.png
+# Ask for a Comic
+tap 372 156
+wait 0.6
+expect visited claude://claude.ai/new?q=Make%20a%20comic%20with%20me%20in%20Suddenly.%20Ask%20me
+shot $OUT/k3.png
+# Claude keeps it until somebody takes it out there
+tap 472 156
+wait 0.8
+expect agents claude
+shot $OUT/k4.png

@@ -169,20 +169,35 @@ public struct Sticker: Codable, Equatable, Identifiable, Sendable {
     /// Width on the page, in points.
     public var width: Double
     public var rotation: Double
+    public var flipped: Bool
     /// Cut the subject out of its background.
     public var cutout: Bool
     /// White die-cut edge, in points.
     public var edge: Double
     public var look: Look?
+    /// The panel somebody stands in. They are part of its picture and end where it ends. nil for what is stuck on top of the page.
+    public var within: UUID?
+    /// Who it is, by their name in the cast.
+    public var who: String?
 
-    public init(id: UUID = UUID(), asset: String, center: CGPoint, width: Double, rotation: Double = 0, cutout: Bool = true, edge: Double = 4, look: Look? = nil) {
+    public init(id: UUID = UUID(), asset: String, center: CGPoint, width: Double, rotation: Double = 0, flipped: Bool = false, cutout: Bool = true, edge: Double = 4, look: Look? = nil, within: UUID? = nil, who: String? = nil) {
         self.id = id
         self.asset = asset
         self.center = center
         self.width = width
         self.rotation = rotation
+        self.flipped = flipped
         self.cutout = cutout
         self.edge = edge
         self.look = look
+        self.within = within
+        self.who = who
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UUID.self, forKey: .id), asset: try c.decode(String.self, forKey: .asset), center: try c.decode(CGPoint.self, forKey: .center), width: try c.decode(Double.self, forKey: .width),
+                  rotation: try c.decode(Double.self, forKey: .rotation), flipped: try c.decodeIfPresent(Bool.self, forKey: .flipped) ?? false, cutout: try c.decode(Bool.self, forKey: .cutout), edge: try c.decode(Double.self, forKey: .edge),
+                  look: try c.decodeIfPresent(Look.self, forKey: .look), within: try c.decodeIfPresent(UUID.self, forKey: .within), who: try c.decodeIfPresent(String.self, forKey: .who))
     }
 }

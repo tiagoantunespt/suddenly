@@ -1,152 +1,83 @@
 import AppKit
 import ComicCore
-import SwiftUI
 
-/// What somebody asks for on the way to a whole comic.
-struct Order: Equatable {
-    var idea = "", pages = 2, style = Illustrator.Style.clear, size = PageSize.comicBook
-    /// About as many as a page can hold and still be read.
-    static let panels = 5
-    var pictures: Int { pages * Self.panels }
+/// What is still to be done once a comic is open.
+struct Order {
+    /// What to write first. nil when there is a script already.
+    var brief: Writer.Brief?
+    var style = Illustrator.Style.clear, way = Guide.Way.drawn
+    var usual = Staging.Setting(.home), tone = ""
 
-    /// The same, for somebody’s agent.
-    var request: String {
-        """
-        Make a comic with Suddenly, \(pages) page\(pages == 1 ? "" : "s") long\(size == .comicBook ? "" : ", in the size “\(size.name)”"). Draw every panel yourself as vector art, in this style: \(style.name.lowercased()). Look at the finished pages and fix what isn’t right.
-
-        What happens in it: \(idea)
-        """
+    /// The same for somebody’s agent, who goes on with a comic that is open in Suddenly.
+    static func request(for file: URL, to a: KnownAgent, _ b: Writer.Brief, style: Illustrator.Style, writing: Bool, hasPhotos: Bool) -> String {
+        let known = "Look at them first (look_at, with cast), and keep them recognizable."
+        var out = writing ? "Make a comic with Suddenly. The file is open there already, with its cast in it: \(file.path)\n\n" : "Draw the pictures for a comic in Suddenly. The file is open there already, with its script, its words and a note in every panel of what goes there: \(file.path)\n\n"
+        out += AgentSetup.standard.means(for: a) + "\n\n"
+        if writing {
+            out += "If you have to know more about the story to make it good, ask me first, all at once.\n\n"
+            out += "What happens in it: \(b.idea)\n\n" + (b.guidance.isEmpty ? "" : "What kind of story it is: \(b.guidance)\n\n")
+            out += "Write the script first, \(b.pages) page\(b.pages == 1 ? "" : "s") with about \(b.panels) panels on each. Tone: \(b.tone.lowercased()). Give everybody in the cast something to do.\n\n"
+        }
+        if writing && hasPhotos { out += "Some of the cast have photos. \(known) Then put them into the panels with stage_cast, and draw something yourself only where that can’t show what happens." }
+        else { out += "Draw every panel yourself as vector art, in this style: \(style.name.lowercased())." + (hasPhotos ? " Some of the cast have photos. \(known)" : "") }
+        return out + " Look at the finished pages and fix what isn’t right."
     }
 }
 
 extension Editor {
-    /// Writes a comic from an idea and draws it, filling the pages as it goes. It all undoes in one step.
+    /// Writes a comic if that is still to be done, then fills its panels. It all undoes in one step.
     func make(_ order: Order) {
-        let step = "Make Comic", merge = "drag-make-\(UUID().uuidString)", writer = Writer(AI.shared.router)
-        run("Writing") { [self] report in
-            let (script, cast) = try await writer.write(.init(idea: order.idea, pages: order.pages, panels: Order.panels))
-            try Task.checkCancellation()
-            change(step, merge: merge) { c in c.cast = cast; c.follow(script, store: store) }
+        guard order.brief != nil || order.way == .drawn else { return }
+        let step = "Make Comic", merge = "drag-make-\(UUID().uuidString)"
+        run(order.brief == nil ? "Drawing" : "Writing") { [self] report in
+            if let brief = order.brief {
+                let (script, cast) = try await Writer(AI.shared.router).write(brief)
+                try Task.checkCancellation()
+                change(step, merge: merge) { c in c.recast(cast); c.follow(script, store: store) }
+                if order.way == .cast { doing("Placing the cast"); await putCast(in: Set(comic.pages.flatMap { $0.root.panels.map(\.id) }), usual: order.usual, tone: order.tone, step: step, merge: merge) }
+            }
+            guard order.way == .drawn else { return }
             let plan = drawPlan(.allEmpty)
             guard !plan.isEmpty else { return }
             say(try await draw(plan, style: order.style, reletter: true, step: step, merge: merge, report: report))
         }
     }
-}
 
-/// A comic from one sentence. It sits beside the splash, whose robot is the one asking.
-struct MakeView: View {
-    @Binding var order: Order
-    var back: () -> Void
-    @ObservedObject private var ai = AI.shared
-    @ObservedObject private var account = Account.shared
-    @AppStorage("handover") private var agent = ""
-    @State private var key = ""
-    @State private var agents: [KnownAgent] = []
-    @State private var copied = false
-    @FocusState private var typing: Bool
+    /// Puts the cast into panels, the way the script has it, and places the words again to suit.
+    func putCast(in panels: Set<UUID>, usual: Staging.Setting = .init(.home), tone: String = "", step: String, merge: String? = nil) async {
+        let before = comic, store = store
+        let after = await Task.detached(priority: .userInitiated) { var c = before; c.stage(panels, usual: usual, tone: tone, store: store); return c }.value
+        if !Task.isCancelled { take(after, since: before, step, merge) }
+    }
 
-    /// With neither an account nor a key, a connected agent is who does it.
-    private var chosen: KnownAgent? { agents.first { $0.rawValue == agent } ?? (ai.canGenerate ? nil : agents.first) }
-    private var isSaid: Bool { !order.idea.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button(action: back) { Label("Other ways to start", systemImage: "chevron.left") }.buttonStyle(.plain).foregroundStyle(.secondary).padding(.bottom, 12)
-            Text("What happens?").font(.title2.weight(.semibold)).padding(.bottom, 12)
-            balloon
-            if chosen != nil || ai.canGenerate { choices } else { ScrollView { MakerSetup(key: $key).padding(.top, 18) }.scrollBounceBehavior(.basedOnSize) }
+    /// Takes over pages that were worked on in the background. One that somebody has changed in the meantime stays the way they have it.
+    func take(_ new: Comic, since old: Comic, _ step: String, _ merge: String? = nil) {
+        change(step, merge: merge) { c in
+            for (i, p) in new.pages.enumerated() where c.pages.indices.contains(i) && c.pages[i] == old.pages[i] { c.pages[i] = p }
+            for m in new.cast { if let k = c.cast.firstIndex(where: { $0.name == m.name }), c.cast[k].player == nil { c.cast[k].player = m.player } }
         }
-        .padding(.leading, 30).padding(.trailing, 28).padding(.top, 40).padding(.bottom, 22)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear { typing = true; look(); if let left = account.me?.allowance.picturesLeft, ai.maker == .account, left > 0 { order.pages = min(order.pages, max(1, left / Order.panels)) } }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in look() }
-        .onReceive(NotificationCenter.default.publisher(for: .agentsChanged)) { _ in look() }
     }
 
-    private func look() { agents = KnownAgent.allCases.filter(AgentSetup.standard.isConnected) }
+    /// The cast goes into the panels that are selected, or into all that are empty.
+    func stageCast() {
+        let chosen = Set(selectedPanels.map(\.id)), to = chosen.isEmpty ? Set(comic.pages.flatMap { p in p.root.panels.filter(p.isEmpty).map(\.id) }) : chosen
+        guard !to.isEmpty else { say("Every panel has a picture already. Select the ones the cast should be in."); return }
+        guard isFree() else { return }
+        run("Placing the cast") { [self] _ in await putCast(in: to, step: "Place Cast") }
+    }
 
-    /// Whatever is written here, the robot says it.
-    private var balloon: some View {
-        let ink = Color(cgColor: Ink.black.cgColor), font = Font.custom(LetteringFonts.defaultFamily, size: 17)
-        return ZStack(alignment: .topLeading) {
-            if order.idea.isEmpty { Text("A bored cat finds out who turns the lighthouse on every night.").font(font).foregroundStyle(ink.opacity(0.42)).padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true) }
-            TextEditor(text: $order.idea).font(font).foregroundStyle(ink).tint(Color(nsColor: .pencil)).scrollContentBackground(.hidden).focused($typing).accessibilityLabel("What happens in the comic")
+    /// Arranges the selected panels anew: who is in them, how close we are, or where it is. Whatever isn’t said stays.
+    func direct(who: [String]? = nil, shot: Staging.Shot? = nil, setting: Staging.Setting? = nil) {
+        let ids = selectedPanels.map(\.id), before = comic, on = page, store = store
+        guard !ids.isEmpty, isFree() else { return }
+        run("Placing the cast") { [self] _ in
+            let after = await Task.detached(priority: .userInitiated) {
+                var c = before
+                for id in ids { let there = on.who(in: id); c.stage([id], .init(who: who ?? (there.isEmpty ? nil : there), shot: shot, setting: setting, keeps: setting == nil), store: store) }
+                return c
+            }.value
+            if !Task.isCancelled { take(after, since: before, "Arrange Panel") }
         }
-        .environment(\.colorScheme, .light)
-        .padding(.horizontal, 15).padding(.top, 14).padding(.bottom, 10)
-        .frame(height: 132)
-        .background(Speech().fill(.white)).overlay(Speech().stroke(ink, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round)).allowsHitTesting(false))
-    }
-
-    private var choices: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 10) {
-                GridRow { Text("Length").foregroundStyle(.secondary); Stepper(order.pages == 1 ? "1 page" : "\(order.pages) pages", value: $order.pages, in: 1...12) }
-                GridRow { Text("Page").foregroundStyle(.secondary); Picker("Page", selection: $order.size) { ForEach(PageSize.all, id: \.self) { Text($0.name).tag($0) } }.labelsHidden().fixedSize() }
-                GridRow { Text("Drawn as").foregroundStyle(.secondary); Picker("Drawn as", selection: $order.style) { ForEach(Illustrator.Style.allCases, id: \.self) { Text($0.name).tag($0) } }.labelsHidden().fixedSize() }
-                GridRow { Text("By").foregroundStyle(.secondary); who }
-            }
-            Text(chosen.map(handover) ?? ai.price(pictures: order.pictures)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            HStack {
-                if copied { Text("Copied").foregroundStyle(.secondary) }
-                Spacer()
-                Button(action: go) { Text(label).padding(.horizontal, 6) }.controlSize(.large).keyboardShortcut(.return, modifiers: .command).buttonStyle(.borderedProminent).disabled(!isSaid)
-            }
-        }
-        .padding(.top, 20)
-    }
-
-    private var who: some View {
-        Menu(chosen?.name ?? ai.name(of: ai.maker)) {
-            ForEach(Maker.allCases.filter(ai.isReady), id: \.self) { m in Button(ai.name(of: m)) { agent = ""; ai.maker = m } }
-            if !agents.isEmpty { Divider(); ForEach(agents) { a in Button(a.name) { agent = a.rawValue; copied = false } } }
-            Divider()
-            if !ai.isReady(.account), account.connection == nil { Button("Connect an Account…") { SettingsWindow.show(.web) } }
-            Button("Connect an Agent…") { SettingsWindow.show(.agents) }
-        }.fixedSize()
-    }
-
-    private func handover(_ a: KnownAgent) -> String {
-        a.link(asking: order.request) == nil ? "Copy your request and paste it into \(a.name). The comic appears here while it works." : "\(a.name) opens with your request in it. You send it, and the comic appears here while it works."
-    }
-
-    private var label: String {
-        guard let chosen else { return "Make Comic" }
-        return chosen.link(asking: order.request) == nil ? "Copy the Request" : "Open \(chosen.name)"
-    }
-
-    private func go() {
-        guard isSaid else { return }
-        if let chosen {
-            if let link = chosen.link(asking: order.request) { Browser.open(link) }
-            else { NSPasteboard.app.put(order.request); copied = true }
-            return
-        }
-        Welcome.make(order)
-    }
-}
-
-/// A speech balloon whose tail reaches over the edge of its half of the window, to the robot on the other side.
-private struct Speech: Shape {
-    func path(in r: CGRect) -> Path {
-        let k: CGFloat = 20, tip = CGPoint(x: r.minX - 94, y: r.maxY + 34)
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX + k, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX - k, y: r.minY))
-        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY + k), control: CGPoint(x: r.maxX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - k))
-        p.addQuadCurve(to: CGPoint(x: r.maxX - k, y: r.maxY), control: CGPoint(x: r.maxX, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX + k, y: r.maxY))
-        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - k), control: CGPoint(x: r.minX, y: r.maxY))
-        p.addQuadCurve(to: tip, control: CGPoint(x: r.minX - 34, y: r.maxY + 16))
-        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - k - 26), control: CGPoint(x: r.minX - 48, y: r.maxY - 8))
-        p.addLine(to: CGPoint(x: r.minX, y: r.minY + k))
-        p.addQuadCurve(to: CGPoint(x: r.minX + k, y: r.minY), control: CGPoint(x: r.minX, y: r.minY))
-        p.closeSubpath()
-        return p
     }
 }
 
@@ -159,11 +90,11 @@ enum Links {
         for i in URLComponents(string: url.absoluteString.replacingOccurrences(of: "+", with: "%20"))?.queryItems ?? [] { q[i.name] = i.value }
         switch url.host() {
         case "make":
-            var o = Order()
-            o.idea = String((q["idea"] ?? "").prefix(2000))
-            if let n = q["pages"].flatMap(Int.init) { o.pages = min(12, max(1, n)) }
-            if let s = q["style"].flatMap(Illustrator.Style.init(rawValue:)) { o.style = s }
-            Welcome.show(o)
+            let template = q["template"].flatMap(StoryTemplate.named), idea = String((q["idea"] ?? "").prefix(2000))
+            if let template, idea.isEmpty { Guide.shared.go(.story); Guide.shared.pick(template) } else {
+                Guide.shared.begin(template ?? .idea, idea: idea, pages: q["pages"].flatMap(Int.init).map { min(12, max(1, $0)) }, style: q["style"].flatMap(Illustrator.Style.init(rawValue:)))
+            }
+            Welcome.show()
         case "agents": SettingsWindow.show(.agents)
         case "connect": SettingsWindow.show(.web)
         case "publish":

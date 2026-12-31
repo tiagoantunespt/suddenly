@@ -32,13 +32,17 @@ The landing page's download link only works if `scripts/download.sh` made `site/
 They go into `server/.env`: copy [.env.example](.env.example). Run `docker compose up --build` again afterwards.
 
 - **OpenRouter:** `OPENROUTER_API_KEY`, from [openrouter.ai/keys](https://openrouter.ai/keys). Set a spending limit on it there. The models are in [plans.toml](plans.toml).
-- **Stripe:** `STRIPE_KEY`, a restricted key from the dashboard. The permissions it needs are listed in [.env.example](.env.example). Start with a sandbox. Then make the products and prices from `plans.toml`:
+- **Stripe:** `STRIPE_KEY`, a restricted key from the dashboard. The permissions it needs are listed in [.env.example](.env.example). Use a sandbox. Then make the products, prices and customer portal from `plans.toml`, with the account's ID from `stripe whoami`:
 
   ```bash
-  docker compose run --rm server stripe-setup
+  scripts/stripe.sh acct_… test
   ```
 
-  It prints the webhook to add and the events it needs. Put the webhook's signing secret into `STRIPE_WEBHOOK_SECRET`. In the customer portal's settings, let people switch plans and cancel.
+  Stripe can't reach this computer, so the CLI has to pass its events on while you try paying. `stripe listen --print-secret` shows the value for `STRIPE_WEBHOOK_SECRET`.
+
+  ```bash
+  stripe listen --all-snapshot --forward-to localhost:5400/api/stripe/webhook
+  ```
 - **Cloudflare R2:** `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, for pictures. Without them pictures stay on this disk, which is fine for trying things out. [docs/deploy.md](../docs/deploy.md#5-cloudflare-r2) says how to get them.
 - **Google:** `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, for "Continue with Google". [docs/deploy.md](../docs/deploy.md#6-google) says how to get them. For this computer, the redirect URI is `http://localhost:5400/api/auth/google/back`.
 - **Tax:** `STRIPE_TAX=1` has Stripe work it out. It collects nothing until you have registered in Stripe for the places where you owe tax.
@@ -79,7 +83,11 @@ Pages tell the server when somebody opens them and, while they stay, every 20 se
 
 ## Plans
 
-[plans.toml](plans.toml) holds names, prices and amounts. The web app, the landing page and Stripe all take them from there. After a change, restart the server, run `stripe-setup` again and rebuild the landing page. People who already pay go on paying what they did.
+[plans.toml](plans.toml) holds names, prices and amounts. The web app, the landing page and Stripe all take them from there. After a change, restart the server, run [scripts/stripe.sh](../scripts/stripe.sh) again for the sandbox and for live, and rebuild the landing page. People who already pay go on paying what they did.
+
+`published` is how many comics others can read, on the page or by link. Private ones don't count, and new editions are always fine. When a plan ends everything that is out stays out, but nothing can be added until there is room. The server checks this when a comic is published and when its readers change, so the database lets nobody change `visibility` directly.
+
+Moving up is paid at once. Moving down, and leaving, wait for the end of what is paid for.
 
 A picture or a script is counted when it arrives. One that fails goes back.
 

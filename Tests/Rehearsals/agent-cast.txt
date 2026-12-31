@@ -1,0 +1,37 @@
+# An agent puts people into an open comic: out of their photos where there are some, and wherever it likes.
+appearance light
+blank Comic book
+actor grandpa $OUT/dad.png
+actor hero $OUT/mia.png
+save $OUT/breakfast.suddenly
+wait 0.5
+agent write_script {"script":"TITLE: Breakfast\nPAGE 1\nPANEL 1: The kitchen. Dad and Mia stand there.\nMIA: Is it done?\nPANEL 2: Dad looks up.\nDAD: Nearly.\nPANEL 3: Biscuit waits.\nPANEL 4: Everybody laughs.\nBISCUIT: Woof.","characters":[{"name":"DAD","role":"the dad","photos":["$OUT/dad.png"]},{"name":"MIA","role":"the daughter"},{"name":"BISCUIT","role":"the dog"}]}
+wait 0.6
+expect cast DAD MIA BISCUIT
+expect faces 1
+expect standing - - - -
+agent stage_cast
+wait 0.6
+expect standing MIA+DAD DAD BISCUIT BISCUIT+DAD+MIA
+expect notice Codex changed page 1: Place Cast. You can undo it.
+agent stage_cast {"page":1,"panels":[1],"place":"beach","shot":"wide"}
+wait 0.6
+agent change_comic {"characters":[{"name":"MIA","photos":["$OUT/mia.png"]}]}
+wait 0.6
+expect faces 2
+agent look_at {"cast":true}
+menu View>Cast
+wait 0.3
+shot $OUT/y1.png
+undo
+expect faces 1
+undo
+undo
+expect standing - - - -
+undo
+expect cast nobody
+redo
+redo
+redo
+redo
+expect faces 2

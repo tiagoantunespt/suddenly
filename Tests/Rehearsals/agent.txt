@@ -16,3 +16,14 @@ expect pages 1
 expect panels 5
 redo
 expect pages 2
+# One change after another, with work here that isn't saved yet.
+agent write_script {"script":"PAGE 1\nPANEL 1: One.\nMIA: One."}
+wait 0.6
+agent write_script {"script":"PAGE 1\nPANEL 1: Two.\nMIA: Two."}
+wait 0.6
+agent write_script {"script":"PAGE 1\nPANEL 1: Three.\nMIA: Three."}
+wait 0.6
+agent write_script {"script":"PAGE 1\nPANEL 1: Four.\nMIA: Four."}
+wait 0.6
+expect script PAGE 1
+expect notice Codex changed page 1: Write Script. You can undo it.

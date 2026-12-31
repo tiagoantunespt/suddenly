@@ -107,16 +107,19 @@ public struct Backdrop: Codable, Equatable, Hashable, Sendable {
 
 /// How pictures are inked.
 public enum Look: String, Codable, CaseIterable, Sendable {
-    case original, ink, newsprint, pop, noir, manga
+    case original, ink, bold, newsprint, pop, noir, manga, storybook, cartoon
 
     public var name: String {
         switch self {
         case .original: "Untouched"
         case .ink: "Ink"
+        case .bold: "Bold"
         case .newsprint: "Newsprint"
         case .pop: "Pop"
         case .noir: "Noir"
         case .manga: "Manga"
+        case .storybook: "Storybook"
+        case .cartoon: "Cartoon"
         }
     }
 }

@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func showWelcome(_ s: Any?) { Welcome.show() }
     @objc func newComic(_ s: Any?) { Welcome.show() }
-    @objc func newFromIdea(_ s: Any?) { Welcome.show(Order()) }
+    @objc func newFromIdea(_ s: Any?) { Guide.shared.begin(); Welcome.show() }
     @objc func showSettings(_ s: Any?) { SettingsWindow.show() }
     @objc func openSample(_ s: Any?) { Welcome.openSample() }
 }
@@ -96,7 +96,7 @@ enum MainMenu {
         menu("View", [
             item("Zoom In", #selector(W.zoomIn(_:)), "+"), item("Zoom Out", #selector(W.zoomOut(_:)), "-"), item("Actual Size", #selector(W.actualSize(_:)), "0"), item("Fit Page in Window", #selector(W.zoomToFit(_:)), "9"), line(),
             item("Read Comic", #selector(W.readComic(_:)), "r"), line(),
-            item("Pages", #selector(W.showPages(_:)), "1"), item("Script", #selector(W.showScript(_:)), "2"),
+            item("Pages", #selector(W.showPages(_:)), "1"), item("Script", #selector(W.showScript(_:)), "2"), item("Cast", #selector(W.showCast(_:)), "3"),
             item("Show Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]), item("Show Inspector", #selector(NSSplitViewController.toggleInspector(_:)), "i", [.command, .option]),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])

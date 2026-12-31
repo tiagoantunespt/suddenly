@@ -58,9 +58,9 @@ export type Site = {
   css?: string
 }
 
-export type Plan = { id: string; name: string; words: string; month: number; year: number; pictures: number; scripts: number; storage_mb: number; credit: boolean }
+export type Plan = { id: string; name: string; words: string; month: number; year: number; pictures: number; scripts: number; storage_mb: number; credit: boolean; published: number | null }
 export type Allowance = { plan: Plan; status: string; every: 'month' | 'year' | null; until: string | null; renews: string | null; ending: boolean; frozen: boolean; pictures_used: number; scripts_used: number }
-export type Me = { id: string; session: string; email: string; password: boolean; google: string | null; profile: { handle: string; name: string; url: string } | null; allowance: Allowance; storage: { used: number; most: number }; drawing: boolean; selling: boolean; admin: boolean }
+export type Me = { id: string; session: string; email: string; password: boolean; google: string | null; profile: { handle: string; name: string; url: string } | null; allowance: Allowance; storage: { used: number; most: number }; sharing: { used: number; most: number | null }; drawing: boolean; selling: boolean; admin: boolean }
 export type Device = { id: string; kind: 'web' | 'mac'; name: string; created_at: string; seen_at: string }
 export type Use = { id: string; kind: 'picture' | 'script'; source: string; model: string; created_at: string }
 

@@ -87,7 +87,7 @@ final class ComicDocument: NSDocument {
 
     override func fileWrapper(ofType type: String) throws -> FileWrapper {
         var front = editor.comic
-        front.pages = Array(front.pages.prefix(1)); front.script = ""; front.cast = []
+        front.pages = Array(front.pages.prefix(1)); front.script = ""; front.cast = []; front.sheet = nil; front.drawn = nil
         if cover?.comic != front {
             cover = Exporter(front, store: editor.store).bitmap(front.pages[0], scale: 0.7).flatMap(Exporter.png).map { (front, $0) }
         }
@@ -96,12 +96,17 @@ final class ComicDocument: NSDocument {
         return new
     }
 
-    override func save(to url: URL, ofType type: String, for operation: NSDocument.SaveOperationType) async throws {
+    /// Not the async one: when somebody else wants to write to the file, this has to go on from where macOS asked for it, or it waits for itself.
+    override func save(to url: URL, ofType type: String, for operation: NSDocument.SaveOperationType, completionHandler: @escaping (Error?) -> Void) {
         // The comic takes its title from the file unless it was given one.
         if operation != .autosaveElsewhereOperation, editor.comic.title == "Untitled" || editor.comic.title.isEmpty { editor.retitle(url.deletingPathExtension().lastPathComponent) }
-        try await super.save(to: url, ofType: type, for: operation)
-        if operation != .autosaveElsewhereOperation, operation != .saveToOperation, let saving { base = saving }
-        Desk.tidy()
+        super.save(to: url, ofType: type, for: operation) { [weak self] problem in
+            if problem == nil, let self {
+                if operation != .autosaveElsewhereOperation, operation != .saveToOperation, let saving = self.saving { base = saving }
+                Desk.tidy()
+            }
+            completionHandler(problem)
+        }
     }
 
     /// Opened by an agent, a window stays behind the others and never comes to the front, so this is where it is heard of.
@@ -146,6 +151,7 @@ private final class PrintView: NSView {
 
 final class ComicWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation {
     private(set) var editor: Editor
+    private(set) var casting: Casting
     private var host: CanvasHost!
     private let split = NSSplitViewController()
     private var tools: NSToolbarItemGroup?
@@ -154,6 +160,7 @@ final class ComicWindowController: NSWindowController, NSToolbarDelegate, NSMenu
 
     init(_ editor: Editor) {
         self.editor = editor
+        casting = Casting(editor)
         let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1400, height: 900)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: min(1320, screen.width * 0.9), height: min(900, screen.height * 0.92)),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
@@ -174,12 +181,13 @@ final class ComicWindowController: NSWindowController, NSToolbarDelegate, NSMenu
     required init?(coder: NSCoder) { fatalError() }
 
     func show(_ editor: Editor) {
+        if editor !== self.editor { casting = Casting(editor) }
         self.editor = editor
         watching = []
         host = CanvasHost(editor)
         host.zoomed = { [zoom] in zoom.value = $0 }
 
-        let left = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: Sidebar(editor: editor)))
+        let left = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: Sidebar(editor: editor, casting: casting)))
         left.minimumThickness = 200; left.maximumThickness = 420; left.canCollapse = true
         let middle = NSViewController()
         let status = NSHostingView(rootView: StatusBar(editor: editor, zoom: zoom, fit: { [weak self] in self?.host.fit() }, step: { [weak self] in self?.host.zoom(by: $0) }))
@@ -265,12 +273,14 @@ final class ComicWindowController: NSWindowController, NSToolbarDelegate, NSMenu
     @objc func readComic(_ s: Any?) { Reader.show(editor) }
     @objc func showPages(_ s: Any?) { show(.pages) }
     @objc func showScript(_ s: Any?) { show(.script) }
+    @objc func showCast(_ s: Any?) { show(.cast) }
     private func show(_ tab: Sidebar.Tab) { editor.sidebar = tab; split.splitViewItems[0].animator().isCollapsed = false }
 
     func validateMenuItem(_ m: NSMenuItem) -> Bool {
         switch m.action {
         case #selector(showPages(_:)): m.state = editor.sidebar == .pages ? .on : .off; return true
         case #selector(showScript(_:)): m.state = editor.sidebar == .script ? .on : .off; return true
+        case #selector(showCast(_:)): m.state = editor.sidebar == .cast ? .on : .off; return true
         case #selector(useTool(_:)): m.state = Tool.allCases[m.tag] == editor.tool ? .on : .off; return true
         case #selector(nextPage(_:)): return editor.pageIndex < editor.comic.pages.count - 1
         case #selector(previousPage(_:)): return editor.pageIndex > 0

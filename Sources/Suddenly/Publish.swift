@@ -9,7 +9,10 @@ enum PublishPanel {
         guard window.attachedSheet == nil else { return }
         document.editor.typing = nil
         let sheet = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true), work = Publishing(document)
-        sheet.contentView = NSHostingView(rootView: PublishView(work: work, editor: document.editor) { [weak window, weak sheet] in work.stop(); if let sheet { window?.endSheet(sheet) } })
+        let host = NSHostingController(rootView: PublishView(work: work, editor: document.editor) { [weak window, weak sheet] in work.stop(); if let sheet { window?.endSheet(sheet) } })
+        // The sheet grows when there is more to say.
+        host.sizingOptions = .preferredContentSize
+        sheet.contentViewController = host
         window.beginSheet(sheet)
         Account.shared.refresh()
     }
@@ -69,6 +72,9 @@ struct PublishView: View {
 
     private var title: Binding<String> { Binding(get: { editor.comic.title == "Untitled" ? "" : editor.comic.title }, set: { v in editor.change("Title", merge: "title") { $0.title = v.isEmpty ? "Untitled" : v } }) }
     private var isNew: Bool { work.asNew || work.before == nil }
+    private var isFull: Bool { isNew && account.me?.isFull == true }
+    /// What was chosen last time stays chosen for when there is room again.
+    private var readers: Binding<String> { Binding(get: { isFull ? "private" : visibility }, set: { visibility = $0 }) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 26) {
@@ -128,7 +134,7 @@ struct PublishView: View {
                 HStack {
                     Spacer()
                     Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                    Button(isNew ? "Publish" : "Publish Edition \((work.before?.edition ?? 0) + 1)") { work.go(visibility) }.keyboardShortcut(.defaultAction).disabled(title.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button(isNew ? "Publish" : "Publish Edition \((work.before?.edition ?? 0) + 1)") { work.go(readers.wrappedValue) }.keyboardShortcut(.defaultAction).disabled(title.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -150,9 +156,15 @@ struct PublishView: View {
                 }
             }
             if isNew {
-                Picker(selection: $visibility) {
-                    choice("Everybody", "It goes on your page, \(account.address ?? "").", "public"); choice("People with the link", "It isn’t listed on your page.", "link"); choice("Only me", "Show it to the world later.", "private")
+                Picker(selection: readers) {
+                    choice("Everybody", "It goes on your page, \(account.address ?? "").", "public").disabled(isFull); choice("People with the link", "It isn’t listed on your page.", "link").disabled(isFull); choice("Only me", "Show it to the world later.", "private")
                 } label: { Text("Who can read it?").font(.headline) }.pickerStyle(.radioGroup).labelsHidden()
+                if isFull, let me = account.me {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(me.fullWords + " Publish this one for yourself, or let them read everything you make.").fixedSize(horizontal: false, vertical: true)
+                        Button("See the Plans…") { account.visit("app/plan") }
+                    }
+                }
             }
         }
     }

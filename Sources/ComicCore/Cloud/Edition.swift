@@ -56,8 +56,8 @@ public final class Edition: @unchecked Sendable {
         func box(_ r: CGRect) -> [Double] { [r.minX / size.width, r.minY / size.height, r.width / size.width, r.height / size.height] }
 
         // Stickers under all the lettering are part of the art. One stuck on top of a balloon has to come in after it.
-        let first = page.elements.firstIndex { if case .sticker = $0 { false } else { true } } ?? page.elements.count
-        let lettering = page.elements[first...]
+        let inside = Set(page.figures.map(\.id)), over = page.elements.filter { !inside.contains($0.id) }
+        let lettering = over[(over.firstIndex { !$0.isSticker } ?? over.count)...]
 
         renderer.draw(page, in: sheet.ctx, scale: scale)
         let whole = try keep(sheet.ctx.makeImage().flatMap(Exporter.jpeg))
