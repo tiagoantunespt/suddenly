@@ -17,7 +17,13 @@ Below, `https://comics.example.com` stands for your address.
 2. **Build pack:** Docker Compose. **Base directory:** `/`. **Compose file:** `/compose.coolify.yaml`. Coolify suggests `compose.yaml`, which is the one for your own computer.
 3. **Domains:** add one for the service `server` with port `5400`. The port is only for the proxy inside; visitors don't see it. Give the other services no domain. If Coolify adds `www` as well, set its www redirect to non-www.
 
-**A new version:** push. Once the workflow has tested it and built the image, it tells Coolify to deploy. For that, the repository needs two secrets under Settings, Secrets and variables, Actions. Both are on the application's **Webhooks** page in Coolify, under Manual Git webhooks, GitHub: the address as `COOLIFY_WEBHOOK_URL`, the secret as `COOLIFY_WEBHOOK_SECRET`. Don't add the webhook to GitHub itself, or Coolify would deploy before the image is there. Without the secrets, press **Redeploy** in Coolify when the workflow is done.
+**A new version:** push. Once the workflow has tested it and built the image, it moves the branch `live`, and Coolify deploys. That takes some setting up, once:
+
+1. In Coolify, under **Git Source**, set the branch to `live`.
+2. On the same application's **Webhooks** page, under Manual Git webhooks, GitHub, are an address and a secret. Reload the page after generating a secret, to be sure it was saved.
+3. In the GitHub repository, under Settings, Webhooks, add a webhook with both. Content type: `application/json`. Events: just the push event.
+
+Coolify ignores pushes to `main`, so it never deploys before the image is there. Without the webhook, press **Redeploy** in Coolify when the workflow is done.
 
 **Back to an older one:** set `IMAGE_TAG` to `sha-<commit>` and redeploy. The database only moves forward, so an older version can stop at a table it doesn't know.
 
