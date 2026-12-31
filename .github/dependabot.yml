@@ -1,23 +1,28 @@
-# Once a month, one pull request per part with everything new in it. Fixes for security problems come at once.
+# Only fixes for security problems get a pull request. For one a month with everything else that is new, take out the limits.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    open-pull-requests-limit: 0
     groups: { actions: { patterns: ['*'] } }
   - package-ecosystem: cargo
     directory: /server
     schedule: { interval: monthly }
+    open-pull-requests-limit: 0
     groups: { crates: { update-types: [minor, patch] } }
   - package-ecosystem: npm
     directories: [/web, /site, /video]
     schedule: { interval: monthly }
+    open-pull-requests-limit: 0
     groups: { packages: { update-types: [minor, patch] } }
   - package-ecosystem: swift
     directory: /
     schedule: { interval: monthly }
+    open-pull-requests-limit: 0
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }
+    open-pull-requests-limit: 0
     # A new Postgres or Rust is a decision: the database has to be moved over, and the lint changes.
     ignore: [{ dependency-name: '*', update-types: ['version-update:semver-major'] }]
