@@ -101,13 +101,17 @@ public final class AssetStore: @unchecked Sendable {
     public func scene(_ id: String) -> SceneInfo {
         if let hit = locked({ scenes[id] }) { return hit }
         guard let image = image(id) else { return SceneInfo() }
-        var found = SceneReader.read(image)
-        found.addSubject(mask(id))
-        locked {
-            if let known = named[id] { found.faces = known }
-            scenes[id] = found
+        return SceneReader.looking { [self] in
+            // Many may ask about the same picture at once, such as a preview of every look. The first one reads it for all.
+            if let hit = locked({ scenes[id] }) { return hit }
+            var found = SceneReader.read(image)
+            found.addSubject(mask(id))
+            locked {
+                if let known = named[id] { found.faces = known }
+                scenes[id] = found
+            }
+            return found
         }
-        return found
     }
 
     /// Replaces what was read from a picture, for example with faces an AI found in a drawing.
@@ -125,9 +129,12 @@ public final class AssetStore: @unchecked Sendable {
     public func mask(_ id: String) -> CGImage? {
         if let hit = locked({ masks[id] }) { return hit }
         guard let image = image(id) else { return nil }
-        let found = comesCutOut(id) ? image.transparency : SceneReader.subjectMask(image)
-        locked { masks[id] = .some(found) }
-        return found
+        return SceneReader.looking { [self] in
+            if let hit = locked({ masks[id] }) { return hit }
+            let found = comesCutOut(id) ? image.transparency : SceneReader.subjectMask(image)
+            locked { masks[id] = .some(found) }
+            return found
+        }
     }
 
     /// Whether a picture has no background to begin with.

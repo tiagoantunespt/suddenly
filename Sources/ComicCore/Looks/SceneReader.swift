@@ -70,7 +70,36 @@ public struct SceneInfo: Codable, Equatable, Sendable {
 
 /// Reads pictures with the Mac's own vision models. Nothing leaves the computer.
 public enum SceneReader {
-    public static func read(_ image: CGImage) -> SceneInfo {
+    private static let onIt = DispatchSpecificKey<Bool>()
+    private static let eyes = {
+        let q = DispatchQueue(label: "SceneReader", qos: .userInteractive, autoreleaseFrequency: .workItem)
+        q.setSpecific(key: onIt, value: true)
+        return q
+    }()
+
+    /// Vision does part of its work on the threads that Swift's tasks run on, one for every core. When all of them are waiting for Vision, it waits forever.
+    /// So it is only ever asked from a thread of its own, about one picture at a time. That one is more urgent than any task, or it would have to wait for them too.
+    static func looking<T>(_ look: @escaping () -> T) -> T {
+        if DispatchQueue.getSpecific(key: onIt) != nil { return look() }
+        let done = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) let look = look
+        nonisolated(unsafe) var seen: T?
+        eyes.async {
+            seen = look()
+            done.signal()
+        }
+        done.wait()
+        return seen!
+    }
+
+    public static func read(_ image: CGImage) -> SceneInfo { looking { info(image) } }
+    /// A white-on-black mask of the subject, or nil when nothing stands out from the background.
+    public static func subjectMask(_ image: CGImage) -> CGImage? { looking { mask(image) } }
+    /// Everybody in a picture, each cut out on their own, from left to right: people, cats and dogs, or whatever stands out when there are none.
+    /// Empty when nothing does.
+    public static func figures(in image: CGImage) -> [Figure] { looking { everybody(image) } }
+
+    private static func info(_ image: CGImage) -> SceneInfo {
         let faces = VNDetectFaceLandmarksRequest()
         let attention = VNGenerateAttentionBasedSaliencyImageRequest()
         let handler = VNImageRequestHandler(cgImage: image)
@@ -136,8 +165,7 @@ public enum SceneReader {
         return out
     }
 
-    /// A white-on-black mask of the subject, or nil when nothing stands out from the background.
-    public static func subjectMask(_ image: CGImage) -> CGImage? {
+    private static func mask(_ image: CGImage) -> CGImage? {
         let request = VNGenerateForegroundInstanceMaskRequest()
         let handler = VNImageRequestHandler(cgImage: image)
         guard (try? handler.perform([request])) != nil, let found = request.results?.first, !found.allInstances.isEmpty,
@@ -155,9 +183,7 @@ public enum SceneReader {
         public var height: CGFloat
     }
 
-    /// Everybody in a picture, each cut out on their own, from left to right: people, cats and dogs, or whatever stands out when there are none.
-    /// Empty when nothing does.
-    public static func figures(in image: CGImage) -> [Figure] {
+    private static func everybody(_ image: CGImage) -> [Figure] {
         let handler = VNImageRequestHandler(cgImage: image)
         let size = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         let things = VNGenerateForegroundInstanceMaskRequest()
