@@ -17,7 +17,9 @@ Below, `https://comics.example.com` stands for your address.
 2. **Build pack:** Docker Compose. **Base directory:** `/`. **Compose file:** `/compose.coolify.yaml`. Coolify suggests `compose.yaml`, which is the one for your own computer.
 3. **Domains:** add one for the service `server` with port `5400`. The port is only for the proxy inside; visitors don't see it. Give the other services no domain. If Coolify adds `www` as well, set its www redirect to non-www.
 
-**A new version:** push, wait for the workflow, then press **Redeploy** in Coolify. **Back to an older one:** set `IMAGE_TAG` to `sha-<commit>` and redeploy. The database only moves forward, so an older version can stop at a table it doesn't know.
+**A new version:** push. Once the workflow has tested it and built the image, it tells Coolify to deploy. For that, the repository needs two secrets under Settings, Secrets and variables, Actions. Both are on the application's **Webhooks** page in Coolify, under Manual Git webhooks, GitHub: the address as `COOLIFY_WEBHOOK_URL`, the secret as `COOLIFY_WEBHOOK_SECRET`. Don't add the webhook to GitHub itself, or Coolify would deploy before the image is there. Without the secrets, press **Redeploy** in Coolify when the workflow is done.
+
+**Back to an older one:** set `IMAGE_TAG` to `sha-<commit>` and redeploy. The database only moves forward, so an older version can stop at a table it doesn't know.
 
 ## 3. Environment variables
 
