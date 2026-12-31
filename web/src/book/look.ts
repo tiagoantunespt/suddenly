@@ -121,7 +121,7 @@ export function dress(
 export type Crop = [number, number, number, number]
 
 /** The largest piece of a panel with the shape of a cover that has none of its border in it. Slanted panels make this interesting. */
-export function crop(art: CoverArt, aspect: number, zoom = 1, dx = 0, dy = 0): Crop {
+function fit(art: CoverArt, aspect: number) {
   const p = (
       art.points ?? [
         [0, 0],
@@ -169,22 +169,42 @@ export function crop(art: CoverArt, aspect: number, zoom = 1, dx = 0, dy = 0): C
   }
   for (let i = 1; i < 16; i++) for (let j = 1; j < 16; j++) try_(x0 + ((x1 - x0) * i) / 16, y0 + ((y1 - y0) * j) / 16)
   try_((x0 + x1) / 2, (y0 + y1) / 2)
-  const h = best.h / zoom
-  // As far that way as the panel goes.
-  let t = 1,
-    x = best.x,
-    y = best.y
-  const to = [best.x + (dx * (x1 - x0)) / 2, best.y + (dy * (y1 - y0)) / 2]
-  for (let i = 0; i < 24; i++, t -= 1 / 24) {
-    const a = best.x + (to[0] - best.x) * t,
-      b = best.y + (to[1] - best.y) * t
-    if (holds(a, b, h)) {
-      x = a
-      y = b
-      break
-    }
+  return { best, holds, x0, x1, y0, y1 }
+}
+
+/** The part of a panel that shows on a cover. `dx` and `dy` move it from where it fits best, -1 and 1 being the panel's edges. */
+export function crop(art: CoverArt, aspect: number, zoom = 1, dx = 0, dy = 0): Crop {
+  const { best, holds, x0, x1, y0, y1 } = fit(art, aspect),
+    h = best.h / zoom,
+    to = [best.x + dx * (dx > 0 ? x1 - best.x : best.x - x0), best.y + dy * (dy > 0 ? y1 - best.y : best.y - y0)]
+  let { x, y } = best
+  // As far that way as the panel goes. Each way on its own, so a piece as tall as its panel still goes sideways.
+  const slide = (u: number, v: number) => {
+    let lo = 0,
+      hi = 1
+    if (holds(u, v, h)) lo = 1
+    else
+      for (let i = 0; i < 14; i++) {
+        const m = (lo + hi) / 2
+        if (holds(x + (u - x) * m, y + (v - y) * m, h)) lo = m
+        else hi = m
+      }
+    x += (u - x) * lo
+    y += (v - y) * lo
+  }
+  // Twice, because in a slanted panel going one way can make room for the other.
+  for (let i = 0; i < 2; i++) {
+    slide(to[0], y)
+    slide(x, to[1])
   }
   return [x - (h * aspect) / 2, y - h / 2, h * aspect, h]
+}
+
+/** The other way round: the `dx` and `dy` that bring the middle of the crop to a point. */
+export function aim(art: CoverArt, aspect: number, x: number, y: number): Point {
+  const { best, x0, x1, y0, y1 } = fit(art, aspect),
+    part = (d: number, back: number, on: number) => Math.max(-1, Math.min(1, d / (d > 0 ? on : back)))
+  return [part(x - best.x, best.x - x0, x1 - best.x), part(y - best.y, best.y - y0, y1 - best.y)]
 }
 
 export const picks = (look: Look, cover: Partial<NonNullable<Look['cover']>>): Look => ({

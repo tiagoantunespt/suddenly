@@ -2,7 +2,7 @@ import { type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState
 import { Link, useLocation } from 'wouter'
 import { Book, Turntable } from '../../book/Book'
 import { Cover } from '../../book/Cover'
-import { BINDINGS, crop, dress, FINISHES, INKS, LAYOUTS, picks } from '../../book/look'
+import { aim, BINDINGS, crop, dress, FINISHES, INKS, LAYOUTS, picks } from '../../book/look'
 import { file, get, words } from '../../lib/api'
 import { FONTS, useFont } from '../../lib/fonts'
 import type { CoverArt, Layout, Look, OwnBook, Page } from '../../lib/types'
@@ -84,7 +84,6 @@ function Framing({
   x,
   y,
   onMove,
-  onDone,
 }: {
   art: CoverArt
   aspect: number
@@ -92,7 +91,6 @@ function Framing({
   x: number
   y: number
   onMove: (x: number, y: number) => void
-  onDone: () => void
 }) {
   const [a, b, w, h] = crop(art, aspect, zoom, x, y),
     pts = (
@@ -115,8 +113,8 @@ function Framing({
     at.current = {
       px: e.clientX,
       py: e.clientY,
-      x: ((a + w / 2 - bx) / bw) * 2 - 1,
-      y: ((b + h / 2 - by) / bh) * 2 - 1,
+      x: a + w / 2,
+      y: b + h / 2,
       k: bw / svg.current!.getBoundingClientRect().width,
     }
     svg.current!.setPointerCapture(e.pointerId)
@@ -124,8 +122,7 @@ function Framing({
   const move = (e: PointerEvent) => {
     const s = at.current
     if (!s) return
-    const lim = (v: number) => Math.max(-1, Math.min(1, v))
-    onMove(lim(s.x + ((e.clientX - s.px) * s.k * 2) / bw), lim(s.y + ((e.clientY - s.py) * s.k * 2) / bh))
+    onMove(...aim(art, aspect, s.x + (e.clientX - s.px) * s.k, s.y + (e.clientY - s.py) * s.k))
   }
   return (
     <svg
@@ -134,12 +131,8 @@ function Framing({
       viewBox={`${bx} ${by} ${bw} ${bh}`}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={() => {
-        if (at.current) {
-          at.current = null
-          onDone()
-        }
-      }}
+      onPointerUp={() => (at.current = null)}
+      onPointerCancel={() => (at.current = null)}
     >
       <image href={file(art.art, 'm')} width={art.w} height={art.h} />
       <path
@@ -401,7 +394,6 @@ function Editor({ book }: { book: OwnBook }) {
                       x={look.x}
                       y={look.y}
                       onMove={(x, y) => cover({ x, y })}
-                      onDone={() => {}}
                     />
                     <Field label="Zoom" row>
                       {() => (
