@@ -37,23 +37,42 @@ pub struct Cover {
 
 /// The page a book’s cover is made from.
 pub fn cover(c: &Value) -> Cover {
-    Cover { image: c["image"].as_str().unwrap_or_default().into(), aspect: (c["w"].as_f64().unwrap_or(2.0) / c["h"].as_f64().unwrap_or(3.0)).clamp(0.3, 3.4) }
+    Cover {
+        image: c["image"].as_str().unwrap_or_default().into(),
+        aspect: (c["w"].as_f64().unwrap_or(2.0) / c["h"].as_f64().unwrap_or(3.0)).clamp(0.3, 3.4),
+    }
 }
 
 /// Only plain hex colors go into the drawing.
 fn color(v: &Value, key: &str, usual: &str) -> String {
-    v[key].as_str().filter(|c| c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())).unwrap_or(usual).into()
+    v[key]
+        .as_str()
+        .filter(|c| {
+            c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
+        })
+        .unwrap_or(usual)
+        .into()
 }
 
 fn light(hex: &str) -> f64 {
     let n = u32::from_str_radix(&hex[1..], 16).unwrap_or(0);
-    (0.2126 * ((n >> 16) & 255) as f64 + 0.7152 * ((n >> 8) & 255) as f64 + 0.0722 * (n & 255) as f64) / 255.0
+    (0.2126 * ((n >> 16) & 255) as f64
+        + 0.7152 * ((n >> 8) & 255) as f64
+        + 0.0722 * (n & 255) as f64)
+        / 255.0
 }
 
 /// Breaks a title into at most three lines and finds a size at which they fit.
 fn set_title(title: &str, room: f64) -> (Vec<String>, f64) {
     let words: Vec<&str> = title.split_whitespace().collect();
-    let widest = |lines: &[String]| lines.iter().map(|l| l.chars().count()).max().unwrap_or(1).max(1) as f64;
+    let widest = |lines: &[String]| {
+        lines
+            .iter()
+            .map(|l| l.chars().count())
+            .max()
+            .unwrap_or(1)
+            .max(1) as f64
+    };
     let mut best = (vec![title.chars().take(60).collect::<String>()], 0.0);
     for n in 1..=3usize {
         let target = (title.chars().count() as f64 / n as f64).ceil() as usize;
@@ -70,7 +89,9 @@ fn set_title(title: &str, room: f64) -> (Vec<String>, f64) {
                 lines.push(w.to_string());
             }
         }
-        let size = (room / (widest(&lines) * 0.56)).min(300.0 / lines.len() as f64).min(132.0);
+        let size = (room / (widest(&lines) * 0.56))
+            .min(300.0 / lines.len() as f64)
+            .min(132.0);
         if size > best.1 {
             best = (lines, size);
         }
@@ -79,16 +100,32 @@ fn set_title(title: &str, room: f64) -> (Vec<String>, f64) {
 }
 
 async fn draw(app: &App, c: &Card) -> Reply<Vec<u8>> {
-    let (back, accent) = (color(&c.colors, "back", "#ffd62e"), color(&c.colors, "accent", "#ee3524"));
-    let ink = if light(&back) > 0.45 { "#14121a" } else { "#ffffff" };
+    let (back, accent) = (
+        color(&c.colors, "back", "#ffd62e"),
+        color(&c.colors, "accent", "#ee3524"),
+    );
+    let ink = if light(&back) > 0.45 {
+        "#14121a"
+    } else {
+        "#ffffff"
+    };
     let mut covers = String::new();
     let n = c.covers.len();
     for (i, cover) in c.covers.iter().enumerate().rev() {
-        let Ok(data) = files::read(app, &cover.image, "m").await else { continue };
+        let Ok(data) = files::read(app, &cover.image, "m").await else {
+            continue;
+        };
         let h = (470.0f64).min(520.0 / cover.aspect);
         let w = h * cover.aspect;
         let turn = if n == 1 { 4.0 } else { [-3.0, 6.0, 13.0][i] };
-        let (x, y) = (if n == 1 { 1150.0 - w - 40.0 } else { 760.0 + i as f64 * 70.0 - (w - 300.0) / 2.0 }, 315.0 - h / 2.0 + i as f64 * 8.0);
+        let (x, y) = (
+            if n == 1 {
+                1150.0 - w - 40.0
+            } else {
+                760.0 + i as f64 * 70.0 - (w - 300.0) / 2.0
+            },
+            315.0 - h / 2.0 + i as f64 * 8.0,
+        );
         covers += &format!(
             r##"<g transform="rotate({turn} {cx} {cy})"><rect x="{sx}" y="{sy}" width="{w}" height="{h}" fill="#14121a"/><image x="{x}" y="{y}" width="{w}" height="{h}" preserveAspectRatio="none" href="data:image/webp;base64,{data}"/><rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="#14121a" stroke-width="6"/></g>"##,
             cx = x + w / 2.0,
@@ -111,7 +148,10 @@ async fn draw(app: &App, c: &Card) -> Reply<Vec<u8>> {
     let mut dots = String::new();
     for row in 0..30 {
         for col in 0..52 {
-            let (x, y) = (col as f64 * 24.0 + if row % 2 == 0 { 0.0 } else { 12.0 }, 630.0 - row as f64 * 12.0);
+            let (x, y) = (
+                col as f64 * 24.0 + if row % 2 == 0 { 0.0 } else { 12.0 },
+                630.0 - row as f64 * 12.0,
+            );
             let r = 9.0 * (1.0 - row as f64 / 22.0 - (col as f64 / 52.0) * 0.35);
             if r > 0.8 {
                 dots += &format!("<circle cx=\"{x}\" cy=\"{y}\" r=\"{r:.1}\"/>");
@@ -124,9 +164,20 @@ async fn draw(app: &App, c: &Card) -> Reply<Vec<u8>> {
         ry2 = by_y - 30.0,
     );
     let png = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<u8>> {
-        let options = usvg::Options { font_family: "Suddenly Letters".into(), ..Default::default() };
-        let tree = usvg::Tree::from_str(&svg, &options, &usvg::Resolvers { font: &*FONTS, ..Default::default() })?;
-        let mut sheet = tiny_skia::Pixmap::new(1200, 630).ok_or_else(|| anyhow::anyhow!("no room to draw"))?;
+        let options = usvg::Options {
+            font_family: "Suddenly Letters".into(),
+            ..Default::default()
+        };
+        let tree = usvg::Tree::from_str(
+            &svg,
+            &options,
+            &usvg::Resolvers {
+                font: &*FONTS,
+                ..Default::default()
+            },
+        )?;
+        let mut sheet =
+            tiny_skia::Pixmap::new(1200, 630).ok_or_else(|| anyhow::anyhow!("no room to draw"))?;
         resvg::render(&tree, tiny_skia::Transform::identity(), &mut sheet.as_mut());
         Ok(sheet.encode_png()?)
     })
@@ -135,7 +186,17 @@ async fn draw(app: &App, c: &Card) -> Reply<Vec<u8>> {
 }
 
 pub async fn answer(app: &App, c: Card) -> Reply<Response> {
-    let name = hex::encode(sha(format!("2|{}|{}|{}|{}", c.title, c.by, c.colors, c.covers.iter().map(|c| c.image.as_str()).collect::<Vec<_>>().join(","))));
+    let name = hex::encode(sha(format!(
+        "2|{}|{}|{}|{}",
+        c.title,
+        c.by,
+        c.colors,
+        c.covers
+            .iter()
+            .map(|c| c.image.as_str())
+            .collect::<Vec<_>>()
+            .join(",")
+    )));
     let path = app.config.data.join("cards").join(format!("{name}.png"));
     let png = match tokio::fs::read(&path).await {
         Ok(p) => p,
@@ -147,14 +208,27 @@ pub async fn answer(app: &App, c: Card) -> Reply<Response> {
         }
     };
     // Like the pictures on it, not for caches on the way.
-    Ok(([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "private, max-age=3600")], png).into_response())
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "private, max-age=3600"),
+        ],
+        png,
+    )
+        .into_response())
 }
 
 /// Cards show covers, so they don't stay around long after a book is hidden or deleted. They are drawn again when needed.
 pub async fn forget_old(app: &App) -> Reply<()> {
     let mut all = tokio::fs::read_dir(app.config.data.join("cards")).await?;
     while let Some(card) = all.next_entry().await? {
-        if card.metadata().await?.modified()?.elapsed().is_ok_and(|age| age.as_secs() > 7 * 86400) {
+        if card
+            .metadata()
+            .await?
+            .modified()?
+            .elapsed()
+            .is_ok_and(|age| age.as_secs() > 7 * 86400)
+        {
             tokio::fs::remove_file(card.path()).await?;
         }
     }

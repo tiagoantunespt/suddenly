@@ -22,7 +22,10 @@ final class Typist: NSTextView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func didChangeText() { super.didChangeText(); changed?() }
+    override func didChangeText() {
+        super.didChangeText()
+        changed?()
+    }
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         selected?()
@@ -45,8 +48,14 @@ final class Typist: NSTextView {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if flags == .command, let c = event.charactersIgnoringModifiers {
-            if c == "\r" { finished?(); return true }
-            if c == "i" || c == "b" { stress(); return true }
+            if c == "\r" {
+                finished?()
+                return true
+            }
+            if c == "i" || c == "b" {
+                stress()
+                return true
+            }
         }
         return super.performKeyEquivalent(with: event)
     }
@@ -58,7 +67,8 @@ final class Typist: NSTextView {
         if r.length == 0 { r = selectionRange(forProposedRange: r, granularity: .selectByWord) }
         guard r.length > 0, !s.substring(with: r).trimmingCharacters(in: .whitespaces).isEmpty else { return }
         while r.length > 0, s.character(at: r.location + r.length - 1) == 32 { r.length -= 1 }
-        let hasStars = r.location > 0 && NSMaxRange(r) < s.length && s.character(at: r.location - 1) == 42 && s.character(at: NSMaxRange(r)) == 42
+        let hasStars =
+            r.location > 0 && NSMaxRange(r) < s.length && s.character(at: r.location - 1) == 42 && s.character(at: NSMaxRange(r)) == 42
         let whole = hasStars ? NSRange(location: r.location - 1, length: r.length + 2) : r
         let text = hasStars ? s.substring(with: r) : "*" + s.substring(with: r).replacingOccurrences(of: "*", with: "") + "*"
         insertText(text, replacementRange: whole)

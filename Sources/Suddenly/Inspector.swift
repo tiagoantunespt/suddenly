@@ -8,12 +8,19 @@ struct Inspector: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if let b = editor.selectedBalloon { BalloonPane(editor: editor, balloon: b) }
-                else if let e = editor.selectedEffect { EffectPane(editor: editor, effect: e) }
-                else if let s = editor.selectedSticker { StickerPane(editor: editor, sticker: s) }
-                else if editor.selectedElements.count > 1 { ManyPane(editor: editor) }
-                else if let p = editor.selectedPanels.first { PanelPane(editor: editor, panel: p, choosePicture: choosePicture) }
-                else { PagePane(editor: editor) }
+                if let b = editor.selectedBalloon {
+                    BalloonPane(editor: editor, balloon: b)
+                } else if let e = editor.selectedEffect {
+                    EffectPane(editor: editor, effect: e)
+                } else if let s = editor.selectedSticker {
+                    StickerPane(editor: editor, sticker: s)
+                } else if editor.selectedElements.count > 1 {
+                    ManyPane(editor: editor)
+                } else if let p = editor.selectedPanels.first {
+                    PanelPane(editor: editor, panel: p, choosePicture: choosePicture)
+                } else {
+                    PagePane(editor: editor)
+                }
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,7 +50,8 @@ struct Dial: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(label).frame(width: 74, alignment: .leading)
-            Slider(value: Binding(get: { min(max(value, range.lowerBound), range.upperBound) }, set: set), in: range).labelsHidden().accessibilityLabel(label)
+            Slider(value: Binding(get: { min(max(value, range.lowerBound), range.upperBound) }, set: set), in: range).labelsHidden()
+                .accessibilityLabel(label)
         }
     }
 }
@@ -92,9 +100,18 @@ struct InkWell: View {
         HStack {
             Text(label)
             Spacer()
-            Button { open = true } label: {
+            Button {
+                open = true
+            } label: {
                 RoundedRectangle(cornerRadius: 4).fill(ink.map { Color(cgColor: $0.cgColor) } ?? .clear)
-                    .overlay { if ink == nil { Path { $0.move(to: CGPoint(x: 2, y: 16)); $0.addLine(to: CGPoint(x: 34, y: 2)) }.stroke(.red, lineWidth: 1.5) } }
+                    .overlay {
+                        if ink == nil {
+                            Path {
+                                $0.move(to: CGPoint(x: 2, y: 16))
+                                $0.addLine(to: CGPoint(x: 34, y: 2))
+                            }.stroke(.red, lineWidth: 1.5)
+                        }
+                    }
                     .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.primary.opacity(0.25)) }
                     .frame(width: 36, height: 18).contentShape(Rectangle())
             }
@@ -103,17 +120,35 @@ struct InkWell: View {
                 VStack(alignment: .leading, spacing: 10) {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(26), spacing: 6), count: 6), spacing: 6) {
                         ForEach(Ink.palette, id: \.self) { c in
-                            Button { set(c); open = false } label: {
+                            Button {
+                                set(c)
+                                open = false
+                            } label: {
                                 RoundedRectangle(cornerRadius: 5).fill(Color(cgColor: c.cgColor)).frame(width: 26, height: 26)
-                                    .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(c == ink ? Color(nsColor: .pencil) : .primary.opacity(0.2), lineWidth: c == ink ? 2.5 : 1) }
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 5).strokeBorder(
+                                            c == ink ? Color(nsColor: .pencil) : .primary.opacity(0.2), lineWidth: c == ink ? 2.5 : 1)
+                                    }
                             }.buttonStyle(.plain)
                         }
                     }
                     HStack {
-                        ColorPicker("Other color", selection: Binding(get: { Color(cgColor: (ink ?? .white).cgColor) }, set: { new in
-                            if let c = NSColor(new).usingColorSpace(.sRGB) { set(Ink(c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent)) }
-                        }))
-                        if allowsNone { Spacer(); Button("None") { set(nil); open = false } }
+                        ColorPicker(
+                            "Other color",
+                            selection: Binding(
+                                get: { Color(cgColor: (ink ?? .white).cgColor) },
+                                set: { new in
+                                    if let c = NSColor(new).usingColorSpace(.sRGB) {
+                                        set(Ink(c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent))
+                                    }
+                                }))
+                        if allowsNone {
+                            Spacer()
+                            Button("None") {
+                                set(nil)
+                                open = false
+                            }
+                        }
                     }
                 }.padding(12)
             }
@@ -135,7 +170,10 @@ struct Tile<Content: View>: View {
             VStack(spacing: 4) {
                 content
                     .clipShape(RoundedRectangle(cornerRadius: 5))
-                    .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(on ? Color(nsColor: .pencil) : .primary.opacity(hover ? 0.4 : 0.16), lineWidth: on ? 2.5 : 1) }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 5).strokeBorder(
+                            on ? Color(nsColor: .pencil) : .primary.opacity(hover ? 0.4 : 0.16), lineWidth: on ? 2.5 : 1)
+                    }
                 if showsName { Text(name).font(.caption).foregroundStyle(on ? .primary : .secondary).lineLimit(1) }
             }
             .contentShape(Rectangle())
@@ -153,26 +191,36 @@ struct LookThumb: View {
     @State private var image: CGImage?
     private static let size = CGSize(width: 74, height: 56)
     private static var cache: [String: CGImage] = [:]
-    private static let stock: (AssetStore, String) = { let s = AssetStore(); return (s, s.add(SampleComic.swatch())!) }()
+    private static let stock: (AssetStore, String) = {
+        let s = AssetStore()
+        return (s, s.add(SampleComic.swatch())!)
+    }()
 
     var body: some View {
         // The picture lies over the tile, so it never makes the tile wider than its column.
         Rectangle().fill(.quaternary)
             .overlay { if let image { Image(image, scale: 2, label: Text("")).resizable().aspectRatio(contentMode: .fill) } }
             .frame(height: Self.size.height).clipped()
-        .task(id: "\(asset ?? "")\(look.rawValue)") {
-            let key = "\(asset ?? "")|\(look.rawValue)"
-            if let hit = Self.cache[key] { image = hit; return }
-            let (s, id) = asset.map { (store, $0) } ?? Self.stock, look = look, box = CGRect(origin: .zero, size: Self.size)
-            let done = await Task.detached(priority: .userInitiated) { () -> CGImage? in
-                let picture = Picture(asset: id, center: s.scene(id).focus)
-                return Inker.shared.render(PictureJob(asset: id, placed: picture.placement(of: s.size(id), in: box), region: box, look: look, scale: 2), from: s)
-            }.value
-            guard let done else { return }
-            Self.cache[key] = done
-            // The panel may have moved on to another picture in the meantime.
-            if !Task.isCancelled { image = done }
-        }
+            .task(id: "\(asset ?? "")\(look.rawValue)") {
+                let key = "\(asset ?? "")|\(look.rawValue)"
+                if let hit = Self.cache[key] {
+                    image = hit
+                    return
+                }
+                let (s, id) = asset.map { (store, $0) } ?? Self.stock
+                let look = look
+                let box = CGRect(origin: .zero, size: Self.size)
+                let done = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+                    let picture = Picture(asset: id, center: s.scene(id).focus)
+                    return Inker.shared.render(
+                        PictureJob(asset: id, placed: picture.placement(of: s.size(id), in: box), region: box, look: look, scale: 2),
+                        from: s)
+                }.value
+                guard let done else { return }
+                Self.cache[key] = done
+                // The panel may have moved on to another picture in the meantime.
+                if !Task.isCancelled { image = done }
+            }
     }
 }
 
@@ -183,7 +231,9 @@ struct LookPicker: View {
     var pick: (Look) -> Void
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 8) {
-            ForEach(Look.allCases, id: \.self) { l in Tile(name: l.name, on: current == l, action: { pick(l) }) { LookThumb(asset: asset, look: l, store: store) } }
+            ForEach(Look.allCases, id: \.self) { l in
+                Tile(name: l.name, on: current == l, action: { pick(l) }) { LookThumb(asset: asset, look: l, store: store) }
+            }
         }
     }
 }
@@ -195,7 +245,8 @@ struct Drawing: View {
 }
 
 func sample(_ elements: [Element], _ ctx: CGContext, _ size: CGSize, _ k: CGFloat) {
-    ctx.translateBy(x: size.width / 2, y: size.height / 2); ctx.scaleBy(x: k, y: k)
+    ctx.translateBy(x: size.width / 2, y: size.height / 2)
+    ctx.scaleBy(x: k, y: k)
     PageRenderer(Comic(), store: AssetStore()).drawElements(of: Page(elements: elements), in: ctx, scale: 2)
 }
 
@@ -207,27 +258,43 @@ struct PagePane: View {
 
     var body: some View {
         Part(title: "Layout") {
-            let all = LayoutTemplate.suited(to: c.size), ratio = c.size.width / c.size.height
+            let all = LayoutTemplate.suited(to: c.size)
+            let ratio = c.size.width / c.size.height
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: ratio > 1.4 ? 3 : 5), spacing: 8) {
                 ForEach(all) { t in
-                    Tile(name: "\(t.name), \(t.count) panel\(t.count == 1 ? "" : "s")", on: false, showsName: false, action: { editor.use(t) }) {
-                        LayoutDiagram(root: t.make(size: c.frame.size, gutter: c.style.gutter), comic: c).aspectRatio(ratio, contentMode: .fit)
+                    Tile(
+                        name: "\(t.name), \(t.count) panel\(t.count == 1 ? "" : "s")", on: false, showsName: false,
+                        action: { editor.use(t) }
+                    ) {
+                        LayoutDiagram(root: t.make(size: c.frame.size, gutter: c.style.gutter), comic: c).aspectRatio(
+                            ratio, contentMode: .fit)
                     }
                 }
             }
             HStack {
-                Button("Fit to Pictures") { editor.fitLayoutToPictures() }.help("Shape the panels so the pictures are cropped as little as possible")
+                Button("Fit to Pictures") { editor.fitLayoutToPictures() }.help(
+                    "Shape the panels so the pictures are cropped as little as possible")
                 Button("Fit, Slanted") { editor.fitLayoutToPictures(dynamic: true) }.help("The same, with slanted gutters")
             }.disabled(editor.page.root.panels.count < 2)
         }
         Part(title: "Look") {
-            LookPicker(asset: editor.page.root.panels.compactMap(\.picture?.asset).first, store: editor.store, current: c.style.look) { l in editor.change("Change Look") { $0.style.look = l } }
+            LookPicker(asset: editor.page.root.panels.compactMap(\.picture?.asset).first, store: editor.store, current: c.style.look) { l in
+                editor.change("Change Look") { $0.style.look = l }
+            }
         }
         Part(title: "Lettering") {
-            FontMenu(current: c.style.letteringFont, suited: LetteringFonts.families) { f in editor.change("Change Font") { $0.style.letteringFont = f } }
-            Dial(label: "Size", value: c.style.letteringSize, range: 6...22) { v in editor.change("Lettering Size", merge: "lsize") { $0.style.letteringSize = v } }
+            FontMenu(current: c.style.letteringFont, suited: LetteringFonts.families) { f in
+                editor.change("Change Font") { $0.style.letteringFont = f }
+            }
+            Dial(label: "Size", value: c.style.letteringSize, range: 6...22) { v in
+                editor.change("Lettering Size", merge: "lsize") { $0.style.letteringSize = v }
+            }
             // Comic fonts have no small letters to switch to.
-            if !LetteringFonts.hasAlternates(c.style.letteringFont) { Toggle("Capitals only", isOn: Binding(get: { c.style.allCaps }, set: { v in editor.change("Capitals") { $0.style.allCaps = v } })) }
+            if !LetteringFonts.hasAlternates(c.style.letteringFont) {
+                Toggle(
+                    "Capitals only",
+                    isOn: Binding(get: { c.style.allCaps }, set: { v in editor.change("Capitals") { $0.style.allCaps = v } }))
+            }
         }
         Part(title: "Page") {
             Choice(label: "Size", value: Binding(get: { c.size }, set: { s in editor.resize(s) })) {
@@ -236,16 +303,28 @@ struct PagePane: View {
             }
             Dial(label: "Gutters", value: c.style.gutter, range: 0...28) { v in editor.restyle("Gutter Width", "gutter") { $0.gutter = v } }
             Dial(label: "Margin", value: c.style.margin, range: 0...64) { v in editor.restyle("Margin", "margin") { $0.margin = v } }
-            Dial(label: "Borders", value: c.style.borderWidth, range: 0...7) { v in editor.restyle("Border Weight", "border") { $0.borderWidth = v } }
-            InkWell(label: "Paper", ink: editor.page.paper ?? c.style.paper) { v in editor.change("Paper", merge: "paper") { $0.style.paper = v ?? .paper; for i in $0.pages.indices { $0.pages[i].paper = nil } } }
-            Toggle("Reads right to left", isOn: Binding(get: { c.style.rightToLeft }, set: { v in editor.restyle("Reading Direction", "rtl") { $0.rightToLeft = v } }))
+            Dial(label: "Borders", value: c.style.borderWidth, range: 0...7) { v in
+                editor.restyle("Border Weight", "border") { $0.borderWidth = v }
+            }
+            InkWell(label: "Paper", ink: editor.page.paper ?? c.style.paper) { v in
+                editor.change("Paper", merge: "paper") {
+                    $0.style.paper = v ?? .paper
+                    for i in $0.pages.indices { $0.pages[i].paper = nil }
+                }
+            }
+            Toggle(
+                "Reads right to left",
+                isOn: Binding(get: { c.style.rightToLeft }, set: { v in editor.restyle("Reading Direction", "rtl") { $0.rightToLeft = v } })
+            )
         }
     }
 }
 
 extension Editor {
     /// Style changes that move panels take the balloons with them on every page.
-    func restyle(_ name: String, _ key: String, _ body: (inout ComicStyle) -> Void) { change(name, merge: key) { c in c.reshape(store: store) { body(&$0.style) } } }
+    func restyle(_ name: String, _ key: String, _ body: (inout ComicStyle) -> Void) {
+        change(name, merge: key) { c in c.reshape(store: store) { body(&$0.style) } }
+    }
     func resize(_ size: PageSize) { change("Page Size") { c in c.reshape(store: store) { $0.size = size } } }
 }
 
@@ -257,7 +336,9 @@ struct LayoutDiagram: View {
             let k = size.width / comic.size.width
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
             ctx.scaleBy(x: k, y: k)
-            for p in PageLayout(root, frame: comic.frame, page: comic.bounds, gutter: max(comic.style.gutter, 16), rightToLeft: comic.style.rightToLeft).panels {
+            for p in PageLayout(
+                root, frame: comic.frame, page: comic.bounds, gutter: max(comic.style.gutter, 16), rightToLeft: comic.style.rightToLeft
+            ).panels {
                 ctx.fill(Path(p.outline.path), with: .color(Color(cgColor: Ink(hex: 0xBFE3F0).cgColor)))
                 ctx.stroke(Path(p.outline.path), with: .color(Color(cgColor: Ink(hex: 0x2B2933).cgColor)), lineWidth: 1.1 / k)
             }
@@ -276,21 +357,36 @@ struct PanelPane: View {
         Part(title: editor.selectedPanels.count > 1 ? "\(editor.selectedPanels.count) Panels" : "Picture") {
             HStack {
                 Button(panel.picture == nil ? "Choose…" : "Replace…", action: choosePicture)
-                Button { NSApp.sendAction(#selector(ComicWindowController.openAssistant(_:)), to: nil, from: nil) } label: { Label("Draw with AI", systemImage: "sparkles") }
+                Button {
+                    NSApp.sendAction(#selector(ComicWindowController.openAssistant(_:)), to: nil, from: nil)
+                } label: {
+                    Label("Draw with AI", systemImage: "sparkles")
+                }
             }
             if let p = panel.picture {
-                Dial(label: "Zoom", value: log(p.zoom), range: 0...log(6)) { v in editor.editPanels("Zoom Picture", merge: "zoom-\(panel.id)") { $0.picture?.zoom = exp(v) } }
-                Toggle("Flip left to right", isOn: Binding(get: { p.flipped }, set: { v in editor.editPanels("Flip Picture") { $0.picture?.flipped = v } }))
-                Toggle("Subject breaks the border", isOn: Binding(get: { panel.popsOut }, set: { v in editor.editPanels("Break the Border") { $0.popsOut = v } }))
-                    .help("Lifts whoever is in the picture out of the panel")
+                Dial(label: "Zoom", value: log(p.zoom), range: 0...log(6)) { v in
+                    editor.editPanels("Zoom Picture", merge: "zoom-\(panel.id)") { $0.picture?.zoom = exp(v) }
+                }
+                Toggle(
+                    "Flip left to right",
+                    isOn: Binding(get: { p.flipped }, set: { v in editor.editPanels("Flip Picture") { $0.picture?.flipped = v } }))
+                Toggle(
+                    "Subject breaks the border",
+                    isOn: Binding(get: { panel.popsOut }, set: { v in editor.editPanels("Break the Border") { $0.popsOut = v } })
+                )
+                .help("Lifts whoever is in the picture out of the panel")
             }
         }
         if !editor.comic.cast.isEmpty { ScenePart(editor: editor, panel: panel) }
         if let p = panel.picture {
             Part(title: "Look") {
-                LookPicker(asset: p.asset, store: editor.store, current: panel.look ?? editor.comic.style.look) { l in editor.editPanels("Change Look") { $0.look = l == editor.comic.style.look ? nil : l } }
+                LookPicker(asset: p.asset, store: editor.store, current: panel.look ?? editor.comic.style.look) { l in
+                    editor.editPanels("Change Look") { $0.look = l == editor.comic.style.look ? nil : l }
+                }
                 if (panel.look ?? editor.comic.style.look) != .original {
-                    Dial(label: "Strength", value: panel.lookStrength, range: 0.2...1.6) { v in editor.editPanels("Look Strength", merge: "strength") { $0.lookStrength = v } }
+                    Dial(label: "Strength", value: panel.lookStrength, range: 0.2...1.6) { v in
+                        editor.editPanels("Look Strength", merge: "strength") { $0.lookStrength = v }
+                    }
                 }
             }
         }
@@ -298,35 +394,65 @@ struct PanelPane: View {
             Part(title: "Background") {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                     ForEach(Backdrop.Kind.allCases, id: \.self) { k in
-                        Tile(name: ["blank": "None", "flat": "Flat", "fade": "Fade", "dots": "Dots", "speed": "Speed lines", "burst": "Burst"][k.rawValue]!, on: panel.backdrop.kind == k, action: { editor.editPanels("Background") { $0.backdrop.kind = k } }) {
+                        Tile(
+                            name: [
+                                "blank": "None", "flat": "Flat", "fade": "Fade", "dots": "Dots", "speed": "Speed lines", "burst": "Burst",
+                            ][k.rawValue]!, on: panel.backdrop.kind == k,
+                            action: { editor.editPanels("Background") { $0.backdrop.kind = k } }
+                        ) {
                             Drawing { ctx, size in
-                                var c = Comic(size: PageSize(name: "", width: 74, height: 50)); c.style.margin = 0
+                                var c = Comic(size: PageSize(name: "", width: 74, height: 50))
+                                c.style.margin = 0
                                 ctx.scaleBy(x: size.width / 74, y: size.height / 50)
-                                var b = panel.backdrop; b.kind = k
-                                PageRenderer(c, store: AssetStore()).draw(Page(root: .panel(Panel(id: Self.steady, backdrop: b, border: .none))), in: ctx, scale: 2)
+                                var b = panel.backdrop
+                                b.kind = k
+                                PageRenderer(c, store: AssetStore()).draw(
+                                    Page(root: .panel(Panel(id: Self.steady, backdrop: b, border: .none))), in: ctx, scale: 2)
                             }.frame(height: 50)
                         }
                     }
                 }
                 if panel.backdrop.kind != .blank {
-                    InkWell(label: "Color", ink: panel.backdrop.front) { v in editor.editPanels("Background Color", merge: "front") { $0.backdrop.front = v ?? .cyan } }
-                    if panel.backdrop.kind != .flat { InkWell(label: "Behind", ink: panel.backdrop.back) { v in editor.editPanels("Background Color", merge: "back") { $0.backdrop.back = v ?? .white } } }
+                    InkWell(label: "Color", ink: panel.backdrop.front) { v in
+                        editor.editPanels("Background Color", merge: "front") { $0.backdrop.front = v ?? .cyan }
+                    }
+                    if panel.backdrop.kind != .flat {
+                        InkWell(label: "Behind", ink: panel.backdrop.back) { v in
+                            editor.editPanels("Background Color", merge: "back") { $0.backdrop.back = v ?? .white }
+                        }
+                    }
                 }
             }
         }
         Part(title: "Panel") {
             Choice(label: "Border", value: Binding(get: { panel.border }, set: { v in editor.editPanels("Border") { $0.border = v } })) {
-                Text("Ruled").tag(Panel.Border.ink); Text("Brush").tag(Panel.Border.brush); Text("None").tag(Panel.Border.none)
+                Text("Ruled").tag(Panel.Border.ink)
+                Text("Brush").tag(Panel.Border.brush)
+                Text("None").tag(Panel.Border.none)
             }.pickerStyle(.segmented)
-            Toggle("Runs off the page", isOn: Binding(get: { panel.bleeds }, set: { v in editor.editPanels("Bleed") { $0.bleeds = v } })).help("Extends the panel to the paper’s edge wherever it touches the margin")
+            Toggle("Runs off the page", isOn: Binding(get: { panel.bleeds }, set: { v in editor.editPanels("Bleed") { $0.bleeds = v } }))
+                .help("Extends the panel to the paper’s edge wherever it touches the margin")
             HStack {
-                Button { editor.splitSelected(.across) } label: { Label("Top and Bottom", systemImage: "rectangle.split.1x2") }
-                Button { editor.splitSelected(.down) } label: { Label("Sides", systemImage: "rectangle.split.2x1") }
+                Button {
+                    editor.splitSelected(.across)
+                } label: {
+                    Label("Top and Bottom", systemImage: "rectangle.split.1x2")
+                }
+                Button {
+                    editor.splitSelected(.down)
+                } label: {
+                    Label("Sides", systemImage: "rectangle.split.2x1")
+                }
             }.help("Split this panel in two").disabled(editor.selectedPanels.count != 1)
         }
         Part(title: "What Happens Here") {
-            TextField("Describe the panel", text: Binding(get: { panel.note }, set: { v in editor.editPanels("Description", merge: "note-\(panel.id)") { $0.note = v } }), axis: .vertical)
-                .lineLimit(2...6).textFieldStyle(.roundedBorder).controlSize(.regular)
+            TextField(
+                "Describe the panel",
+                text: Binding(
+                    get: { panel.note }, set: { v in editor.editPanels("Description", merge: "note-\(panel.id)") { $0.note = v } }),
+                axis: .vertical
+            )
+            .lineLimit(2...6).textFieldStyle(.roundedBorder).controlSize(.regular)
             Text("Used when AI draws this panel. It is never printed.").font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -343,9 +469,24 @@ struct BalloonPane: View {
         Part(title: "Balloon") {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(Balloon.Kind.allCases, id: \.self) { k in
-                    Tile(name: k.name, on: balloon.kind == k, action: { editor.editBalloon("Change Balloon") { $0.kind = k; if k == .caption { $0.tails = []; $0.joinedTo = nil } else if $0.tails.isEmpty && $0.joinedTo == nil { $0.tails = [Tail(tip: editor.voice(near: $0.center))] } } }) {
+                    Tile(
+                        name: k.name, on: balloon.kind == k,
+                        action: {
+                            editor.editBalloon("Change Balloon") {
+                                $0.kind = k
+                                if k == .caption {
+                                    $0.tails = []
+                                    $0.joinedTo = nil
+                                } else if $0.tails.isEmpty && $0.joinedTo == nil {
+                                    $0.tails = [Tail(tip: editor.voice(near: $0.center))]
+                                }
+                            }
+                        }
+                    ) {
                         Drawing { ctx, size in
-                            var b = Balloon(id: PanelPane.steady, kind: k, text: k == .caption ? "Later…" : k == .shout ? "Hey!" : "Hm.", center: CGPoint(x: 0, y: k == .caption ? 0 : -7))
+                            var b = Balloon(
+                                id: PanelPane.steady, kind: k, text: k == .caption ? "Later…" : k == .shout ? "Hey!" : "Hm.",
+                                center: CGPoint(x: 0, y: k == .caption ? 0 : -7))
                             if k != .caption { b.tails = [Tail(tip: CGPoint(x: 9, y: 23), bend: -0.3)] }
                             sample([.balloon(b)], ctx, size, k == .shout ? 0.82 : 1.0)
                         }.frame(height: 54).background(Color(cgColor: Ink(hex: 0xBFE3F0).cgColor))
@@ -354,28 +495,47 @@ struct BalloonPane: View {
             }
         }
         Part(title: "Words") {
-            TextField("Words", text: Binding(get: { balloon.text }, set: { v in editor.editBalloon("Typing", merge: "typing-\(balloon.id)") { $0.text = v } }), axis: .vertical)
-                .lineLimit(2...8).textFieldStyle(.roundedBorder).controlSize(.regular)
+            TextField(
+                "Words",
+                text: Binding(
+                    get: { balloon.text }, set: { v in editor.editBalloon("Typing", merge: "typing-\(balloon.id)") { $0.text = v } }),
+                axis: .vertical
+            )
+            .lineLimit(2...8).textFieldStyle(.roundedBorder).controlSize(.regular)
             Text(verbatim: "Put *stars* around a word to stress it.").font(.caption).foregroundStyle(.secondary)
-            Dial(label: "Size", value: balloon.scale, range: 0.5...3) { v in editor.editBalloon("Lettering Size", merge: "bscale") { $0.scale = v } }
+            Dial(label: "Size", value: balloon.scale, range: 0.5...3) { v in
+                editor.editBalloon("Lettering Size", merge: "bscale") { $0.scale = v }
+            }
             Button("Best Shape for the Words") { editor.editBalloon("Best Shape") { $0.width = nil } }.disabled(balloon.width == nil)
         }
         if balloon.kind != .caption {
             Part(title: "Tail") {
                 if let t = balloon.tails.first {
-                    Dial(label: "Curve", value: t.bend, range: -1...1) { v in editor.editBalloon("Tail Curve", merge: "bend") { for i in $0.tails.indices { $0.tails[i].bend = v } } }
-                    Dial(label: "Width", value: t.width, range: 0.4...2.2) { v in editor.editBalloon("Tail Width", merge: "twidth") { for i in $0.tails.indices { $0.tails[i].width = v } } }
+                    Dial(label: "Curve", value: t.bend, range: -1...1) { v in
+                        editor.editBalloon("Tail Curve", merge: "bend") { for i in $0.tails.indices { $0.tails[i].bend = v } }
+                    }
+                    Dial(label: "Width", value: t.width, range: 0.4...2.2) { v in
+                        editor.editBalloon("Tail Width", merge: "twidth") { for i in $0.tails.indices { $0.tails[i].width = v } }
+                    }
                 }
                 HStack {
-                    Button("Add Tail") { editor.editBalloon("Add Tail") { $0.tails.append(Tail(tip: CGPoint(x: $0.center.x + ($0.tails.isEmpty ? 14 : -34), y: $0.center.y + 58))) } }
+                    Button("Add Tail") {
+                        editor.editBalloon("Add Tail") {
+                            $0.tails.append(Tail(tip: CGPoint(x: $0.center.x + ($0.tails.isEmpty ? 14 : -34), y: $0.center.y + 58)))
+                        }
+                    }
                     Button("Remove Tail") { editor.editBalloon("Remove Tail") { _ = $0.tails.popLast() } }.disabled(balloon.tails.isEmpty)
                 }
                 if editor.isJoined { Button("Separate from Joined Balloon") { editor.separateSelection() } }
             }
         }
         Part(title: "Colors") {
-            InkWell(label: "Fill", ink: balloon.fill ?? balloon.defaultFill) { v in editor.editBalloon("Balloon Color", merge: "bfill") { $0.fill = v } }
-            InkWell(label: "Lettering", ink: balloon.textColor ?? .black) { v in editor.editBalloon("Lettering Color", merge: "btext") { $0.textColor = v } }
+            InkWell(label: "Fill", ink: balloon.fill ?? balloon.defaultFill) { v in
+                editor.editBalloon("Balloon Color", merge: "bfill") { $0.fill = v }
+            }
+            InkWell(label: "Lettering", ink: balloon.textColor ?? .black) { v in
+                editor.editBalloon("Lettering Color", merge: "btext") { $0.textColor = v }
+            }
         }
     }
 }
@@ -388,26 +548,49 @@ struct EffectPane: View {
 
     var body: some View {
         Part(title: "Sound Effect") {
-            TextField("Sound", text: Binding(get: { effect.text }, set: { v in editor.editEffect("Typing", merge: "typing-\(effect.id)") { $0.text = v } })).textFieldStyle(.roundedBorder).controlSize(.regular)
+            TextField(
+                "Sound",
+                text: Binding(get: { effect.text }, set: { v in editor.editEffect("Typing", merge: "typing-\(effect.id)") { $0.text = v } })
+            ).textFieldStyle(.roundedBorder).controlSize(.regular)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
                 ForEach(EffectPreset.all) { p in
                     Tile(name: p.sample.capitalized, on: false, showsName: false, action: { apply(p) }) {
                         Drawing { ctx, size in
-                            var e = p.effect(); e.id = PanelPane.steady
+                            var e = p.effect()
+                            e.id = PanelPane.steady
                             let r = EffectArt(e).reach(e)
-                            sample([.effect(e)], ctx, size, min((size.width - 8) / r.width, (size.height - 8) / (r.height + r.width * abs(sin(e.rotation)) * 0.6)))
+                            sample(
+                                [.effect(e)], ctx, size,
+                                min((size.width - 8) / r.width, (size.height - 8) / (r.height + r.width * abs(sin(e.rotation)) * 0.6)))
                         }.frame(height: 50).background(Color(cgColor: Ink(hex: 0xE9EEF1).cgColor))
                     }
                 }
             }
         }
         Part(title: "Shape") {
-            Choice(label: "Warp", value: Binding(get: { effect.shape }, set: { v in editor.editEffect("Warp") { $0.shape = v } })) { ForEach(SoundEffect.Shape.allCases, id: \.self) { Text($0.name).tag($0) } }
-            if effect.shape != .straight { Dial(label: "Amount", value: effect.amount, range: 0...1.4) { v in editor.editEffect("Warp Amount", merge: "amount") { $0.amount = v } } }
-            Dial(label: "Size", value: log(effect.size), range: log(10)...log(320)) { v in editor.editEffect("Size", merge: "esize") { let k = exp(v) / $0.size; $0.size *= k; $0.depth *= k; $0.outlineWidth *= k } }
-            Dial(label: "Angle", value: effect.rotation, range: -.pi / 2 ... .pi / 2) { v in editor.editEffect("Angle", merge: "angle") { $0.rotation = abs(v) < 0.02 ? 0 : v } }
+            Choice(label: "Warp", value: Binding(get: { effect.shape }, set: { v in editor.editEffect("Warp") { $0.shape = v } })) {
+                ForEach(SoundEffect.Shape.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            if effect.shape != .straight {
+                Dial(label: "Amount", value: effect.amount, range: 0...1.4) { v in
+                    editor.editEffect("Warp Amount", merge: "amount") { $0.amount = v }
+                }
+            }
+            Dial(label: "Size", value: log(effect.size), range: log(10)...log(320)) { v in
+                editor.editEffect("Size", merge: "esize") {
+                    let k = exp(v) / $0.size
+                    $0.size *= k
+                    $0.depth *= k
+                    $0.outlineWidth *= k
+                }
+            }
+            Dial(label: "Angle", value: effect.rotation, range: -.pi / 2 ... .pi / 2) { v in
+                editor.editEffect("Angle", merge: "angle") { $0.rotation = abs(v) < 0.02 ? 0 : v }
+            }
             Dial(label: "Depth", value: effect.depth, range: 0...24) { v in editor.editEffect("Depth", merge: "depth") { $0.depth = v } }
-            Dial(label: "Outline", value: effect.outlineWidth, range: 0...10) { v in editor.editEffect("Outline", merge: "outline") { $0.outlineWidth = v } }
+            Dial(label: "Outline", value: effect.outlineWidth, range: 0...10) { v in
+                editor.editEffect("Outline", merge: "outline") { $0.outlineWidth = v }
+            }
             FontMenu(current: effect.font, suited: LetteringFonts.effectFamilies) { v in editor.editEffect("Font") { $0.font = v } }
         }
         Part(title: "Colors") {
@@ -415,7 +598,9 @@ struct EffectPane: View {
             InkWell(label: "Bottom", ink: effect.bottom) { v in editor.editEffect("Color", merge: "ebottom") { $0.bottom = v ?? .orange } }
             InkWell(label: "Outline", ink: effect.outline) { v in editor.editEffect("Color", merge: "eline") { $0.outline = v ?? .black } }
             InkWell(label: "Halo", ink: effect.halo, allowsNone: true) { v in editor.editEffect("Color", merge: "ehalo") { $0.halo = v } }
-            InkWell(label: "Burst behind", ink: effect.burst, allowsNone: true) { v in editor.editEffect("Color", merge: "eburst") { $0.burst = v } }
+            InkWell(label: "Burst behind", ink: effect.burst, allowsNone: true) { v in
+                editor.editEffect("Color", merge: "eburst") { $0.burst = v }
+            }
         }
     }
 
@@ -423,7 +608,10 @@ struct EffectPane: View {
         editor.editEffect("Effect Style") { e in
             var n = p.effect(e.text, at: e.center)
             let k = e.size / n.size
-            n.id = e.id; n.size = e.size; n.depth *= k; n.outlineWidth *= k
+            n.id = e.id
+            n.size = e.size
+            n.depth *= k
+            n.outlineWidth *= k
             e = n
         }
     }
@@ -441,18 +629,24 @@ struct ScenePart: View {
         Part(title: "Who’s Here") {
             Flow(spacing: 6) {
                 ForEach(editor.comic.cast, id: \.name) { m in
-                    Chip(m.name.asName, on: there.contains(m.name)) { editor.direct(who: there.contains(m.name) ? there.filter { $0 != m.name } : there + [m.name]) }
+                    Chip(m.name.asName, on: there.contains(m.name)) {
+                        editor.direct(who: there.contains(m.name) ? there.filter { $0 != m.name } : there + [m.name])
+                    }
                 }
             }
             HStack {
                 Menu("Where") {
                     ForEach(Place.allCases, id: \.self) { p in Button(p.name) { editor.direct(setting: .init(p)) } }
                     Divider()
-                    Menu("At Night") { ForEach(Place.allCases, id: \.self) { p in Button(p.name) { editor.direct(setting: .init(p, night: true)) } } }
+                    Menu("At Night") {
+                        ForEach(Place.allCases, id: \.self) { p in Button(p.name) { editor.direct(setting: .init(p, night: true)) } }
+                    }
                 }
                 Menu("How Close") {
-                    Button("Close Up") { editor.direct(shot: .close) }; Button("From the Waist") { editor.direct(shot: .medium) }
-                    Button("Head to Toe") { editor.direct(shot: .full) }; Button("From Far Away") { editor.direct(shot: .wide) }
+                    Button("Close Up") { editor.direct(shot: .close) }
+                    Button("From the Waist") { editor.direct(shot: .medium) }
+                    Button("Head to Toe") { editor.direct(shot: .full) }
+                    Button("From Far Away") { editor.direct(shot: .wide) }
                 }.disabled(there.isEmpty)
             }.fixedSize()
         }
@@ -468,11 +662,18 @@ struct StickerPane: View {
     /// Another picture of the same person, as tall as the one before and in the same place.
     private func show(_ asset: String?) {
         guard let asset, asset != sticker.asset else { return }
-        let store = editor.store, was = store.extent(sticker.asset).box, now = store.extent(asset).box, a = store.size(sticker.asset), b = store.size(asset)
-        let tall = sticker.width / a.width * a.height * was.height, wide = tall / max(b.height * now.height, 1) * b.width
+        let store = editor.store
+        let was = store.extent(sticker.asset).box
+        let now = store.extent(asset).box
+        let a = store.size(sticker.asset)
+        let b = store.size(asset)
+        let tall = sticker.width / a.width * a.height * was.height
+        let wide = tall / max(b.height * now.height, 1) * b.width
         let at = sticker.pagePoint(CGPoint(x: was.midX, y: was.midY), of: a)
         editor.editSticker("Change Picture") { s in
-            s.asset = asset; s.width = wide; s.center = .zero
+            s.asset = asset
+            s.width = wide
+            s.center = .zero
             let off = s.pagePoint(CGPoint(x: now.midX, y: now.midY), of: b)
             s.center = CGPoint(x: at.x - off.x, y: at.y - off.y)
         }
@@ -485,25 +686,50 @@ struct StickerPane: View {
                 if who.photos.count > 1 {
                     HStack(spacing: 6) {
                         ForEach(Array(who.photos.enumerated()), id: \.element) { i, id in
-                            Button { show(id) } label: {
-                                Group { if let im = editor.store.image(id) { Image(decorative: im, scale: 1).resizable().scaledToFit() } }.padding(3).frame(width: 46, height: 56)
-                                    .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(id == sticker.asset ? Color(nsColor: .pencil) : .primary.opacity(0.16), lineWidth: id == sticker.asset ? 2.5 : 1) }.contentShape(Rectangle())
+                            Button {
+                                show(id)
+                            } label: {
+                                Group { if let im = editor.store.image(id) { Image(decorative: im, scale: 1).resizable().scaledToFit() } }
+                                    .padding(3).frame(width: 46, height: 56)
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 5).strokeBorder(
+                                            id == sticker.asset ? Color(nsColor: .pencil) : .primary.opacity(0.16),
+                                            lineWidth: id == sticker.asset ? 2.5 : 1)
+                                    }.contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityLabel("Photo \(i + 1)")
                         }
                     }
                 } else if who.photos.isEmpty, let player = who.player {
-                    Menu("Expression") { ForEach(Player.Mood.allCases, id: \.self) { m in Button(m.rawValue.capitalized) { play(player, m) } } }.fixedSize()
+                    Menu("Expression") {
+                        ForEach(Player.Mood.allCases, id: \.self) { m in Button(m.rawValue.capitalized) { play(player, m) } }
+                    }.fixedSize()
                 }
             }
-            Toggle("Stands in the panel", isOn: Binding(get: { sticker.within != nil }, set: { editor.stand($0) })).help("They are part of its picture and end where it ends")
-            Toggle("Flip left to right", isOn: Binding(get: { sticker.flipped }, set: { v in editor.editSticker("Flip") { $0.flipped = v } }))
-            if !editor.store.comesCutOut(sticker.asset) { Toggle("Cut the subject out", isOn: Binding(get: { sticker.cutout }, set: { v in editor.editSticker("Cut Out") { $0.cutout = v } })) }
-            if sticker.cutout, sticker.within == nil { Dial(label: "White edge", value: sticker.edge, range: 0...14) { v in editor.editSticker("Edge", merge: "edge") { $0.edge = v } } }
-            Dial(label: "Size", value: log(sticker.width), range: log(20)...log(1200)) { v in editor.editSticker("Size", merge: "ssize") { $0.width = exp(v) } }
-            Dial(label: "Angle", value: sticker.rotation, range: -.pi ... .pi) { v in editor.editSticker("Angle", merge: "sangle") { $0.rotation = abs(v) < 0.03 ? 0 : v } }
+            Toggle("Stands in the panel", isOn: Binding(get: { sticker.within != nil }, set: { editor.stand($0) })).help(
+                "They are part of its picture and end where it ends")
+            Toggle(
+                "Flip left to right", isOn: Binding(get: { sticker.flipped }, set: { v in editor.editSticker("Flip") { $0.flipped = v } }))
+            if !editor.store.comesCutOut(sticker.asset) {
+                Toggle(
+                    "Cut the subject out",
+                    isOn: Binding(get: { sticker.cutout }, set: { v in editor.editSticker("Cut Out") { $0.cutout = v } }))
+            }
+            if sticker.cutout, sticker.within == nil {
+                Dial(label: "White edge", value: sticker.edge, range: 0...14) { v in
+                    editor.editSticker("Edge", merge: "edge") { $0.edge = v }
+                }
+            }
+            Dial(label: "Size", value: log(sticker.width), range: log(20)...log(1200)) { v in
+                editor.editSticker("Size", merge: "ssize") { $0.width = exp(v) }
+            }
+            Dial(label: "Angle", value: sticker.rotation, range: -.pi ... .pi) { v in
+                editor.editSticker("Angle", merge: "sangle") { $0.rotation = abs(v) < 0.03 ? 0 : v }
+            }
         }
         Part(title: "Look") {
-            LookPicker(asset: sticker.asset, store: editor.store, current: sticker.look ?? editor.comic.style.look) { l in editor.editSticker("Change Look") { $0.look = l == editor.comic.style.look ? nil : l } }
+            LookPicker(asset: sticker.asset, store: editor.store, current: sticker.look ?? editor.comic.style.look) { l in
+                editor.editSticker("Change Look") { $0.look = l == editor.comic.style.look ? nil : l }
+            }
         }
     }
 }
@@ -516,7 +742,10 @@ struct ManyPane: View {
                 Button("Join Balloons") { editor.joinSelection() }
                 Text("Joined balloons read as one speaker carrying on.").font(.caption).foregroundStyle(.secondary)
             }
-            HStack { Button("Duplicate") { editor.duplicateSelection() }; Button("Delete") { editor.deleteSelection() } }
+            HStack {
+                Button("Duplicate") { editor.duplicateSelection() }
+                Button("Delete") { editor.deleteSelection() }
+            }
         }
     }
 }

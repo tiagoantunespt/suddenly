@@ -6,10 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{
-    Reply,
-    problem::problem,
-};
+use crate::{Reply, problem::problem};
 
 #[derive(Default)]
 pub struct Limits(Mutex<HashMap<String, (Instant, Duration, u32)>>);
@@ -28,7 +25,14 @@ impl Limits {
         seen.2 += 1;
         if seen.2 > most {
             let wait = (seen.1.saturating_sub(seen.0.elapsed()).as_secs() / 60 + 1).max(1);
-            return Err(problem(429, "too_often", format!("That’s too many tries. Wait {wait} minute{}, then try again.", if wait == 1 { "" } else { "s" })));
+            return Err(problem(
+                429,
+                "too_often",
+                format!(
+                    "That’s too many tries. Wait {wait} minute{}, then try again.",
+                    if wait == 1 { "" } else { "s" }
+                ),
+            ));
         }
         Ok(())
     }
@@ -40,7 +44,12 @@ fn stops_after_the_last_allowed_try() {
     for _ in 0..3 {
         l.knock("a".into(), 3, Duration::from_secs(60)).unwrap();
     }
-    assert_eq!(l.knock("a".into(), 3, Duration::from_secs(60)).unwrap_err().status, 429);
+    assert_eq!(
+        l.knock("a".into(), 3, Duration::from_secs(60))
+            .unwrap_err()
+            .status,
+        429
+    );
     l.knock("b".into(), 3, Duration::from_secs(60)).unwrap();
     l.knock("c".into(), 1, Duration::ZERO).unwrap();
     l.knock("c".into(), 1, Duration::ZERO).unwrap();

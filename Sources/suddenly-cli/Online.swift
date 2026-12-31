@@ -4,7 +4,9 @@ import Foundation
 private func note(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
 
 private func connected() throws -> Connection {
-    guard let c = Connection.load() else { throw Cloud.Failure(code: "signed_out", message: "This Mac isn't connected yet. Run: suddenly connect") }
+    guard let c = Connection.load() else {
+        throw Cloud.Failure(code: "signed_out", message: "This Mac isn't connected yet. Run: suddenly connect")
+    }
     return c
 }
 
@@ -27,9 +29,12 @@ func online(_ command: String, _ files: [String], _ options: [String: String]) a
         throw Cloud.Failure(code: "expired", message: "Nobody said yes in time. Run the command again.")
 
     case "account":
-        let a = try await connected().cloud.account(), left = a.allowance
+        let a = try await connected().cloud.account()
+        let left = a.allowance
         print("\(a.profile.map { "\($0.name), \($0.url)" } ?? a.email)")
-        print("\(left.plan.name): \(left.picturesLeft) of \(left.plan.pictures) pictures and \(left.scriptsLeft) of \(left.plan.scripts) scripts left")
+        print(
+            "\(left.plan.name): \(left.picturesLeft) of \(left.plan.pictures) pictures and \(left.scriptsLeft) of \(left.plan.scripts) scripts left"
+        )
         if let s = a.sharing { print("Others can read \(s.used)\(s.most.map { " of \($0)" } ?? "") comics") }
 
     case "disconnect":
@@ -40,7 +45,8 @@ func online(_ command: String, _ files: [String], _ options: [String: String]) a
 
     default:
         guard let path = files.first else { throw Cloud.Failure(code: "usage", message: "Which comic?") }
-        let c = try connected(), url = URL(fileURLWithPath: path)
+        let c = try connected()
+        let url = URL(fileURLWithPath: path)
         note("Drawing the pages and sending them")
         let book = try await c.cloud.publish(url, visibility: options["--visibility"] ?? "public", by: "The command line")
         print("\(book.new ? "Published" : "Published edition \(book.edition)"): \(book.url)")

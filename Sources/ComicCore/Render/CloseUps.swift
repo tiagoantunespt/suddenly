@@ -9,8 +9,8 @@ public struct CloseUp: Sendable {
     public var words: String
 }
 
-public extension Comic {
-    func closeUps(of page: Page) -> [CloseUp] {
+extension Comic {
+    public func closeUps(of page: Page) -> [CloseUp] {
         let layout = layout(page)
         return layout.panels.map { p in
             let mine = page.elements.filter { layout.panel(near: $0.center)?.id == p.id }
@@ -21,7 +21,10 @@ public extension Comic {
                 case .sticker: r
                 }
             }
-            let words = mine.compactMap { if case .balloon(let b) = $0 { return b.text.replacingOccurrences(of: "*", with: "") }; return nil }
+            let words = mine.compactMap {
+                if case .balloon(let b) = $0 { return b.text.replacingOccurrences(of: "*", with: "") }
+                return nil
+            }
             return CloseUp(panel: p, rect: r.insetBy(dx: -6, dy: -6).intersection(bounds), words: words.joined(separator: " "))
         }
     }

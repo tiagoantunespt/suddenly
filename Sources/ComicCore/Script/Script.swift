@@ -10,7 +10,10 @@ import Foundation
 ///     SFX: FWOOSH
 public struct Script: Equatable, Sendable {
     public struct Line: Equatable, Sendable {
-        public enum Kind: Equatable, Sendable { case balloon(Balloon.Kind), effect }
+        public enum Kind: Equatable, Sendable {
+            case balloon(Balloon.Kind)
+            case effect
+        }
         public var kind: Kind
         public var speaker: String
         public var text: String
@@ -19,14 +22,21 @@ public struct Script: Equatable, Sendable {
         public var offPanel: Bool
 
         public init(_ kind: Kind, speaker: String = "", text: String, isExplicit: Bool = false, offPanel: Bool = false) {
-            self.kind = kind; self.speaker = speaker; self.text = text; self.isExplicit = isExplicit; self.offPanel = offPanel
+            self.kind = kind
+            self.speaker = speaker
+            self.text = text
+            self.isExplicit = isExplicit
+            self.offPanel = offPanel
         }
     }
 
     public struct Panel: Equatable, Sendable {
         public var description: String
         public var lines: [Line]
-        public init(description: String = "", lines: [Line] = []) { self.description = description; self.lines = lines }
+        public init(description: String = "", lines: [Line] = []) {
+            self.description = description
+            self.lines = lines
+        }
     }
 
     public struct Page: Equatable, Sendable {
@@ -37,7 +47,10 @@ public struct Script: Equatable, Sendable {
     public var title: String
     public var pages: [Page]
 
-    public init(title: String = "", pages: [Page] = []) { self.title = title; self.pages = pages }
+    public init(title: String = "", pages: [Page] = []) {
+        self.title = title
+        self.pages = pages
+    }
 
     public var speakers: [String] {
         var out: [String] = []
@@ -54,27 +67,45 @@ public struct Script: Equatable, Sendable {
         var inDialogue = false
         // Words before the first page or panel are a title. If neither ever comes, they describe the first panel.
         var opening: [String] = []
-        func headed() { if title.isEmpty, let first = opening.first { title = first }; opening = [] }
+        func headed() {
+            if title.isEmpty, let first = opening.first { title = first }
+            opening = []
+        }
         func panel(_ change: (inout Panel) -> Void) {
             if pages.isEmpty { pages.append(Page()) }
             if pages[pages.count - 1].panels.isEmpty { pages[pages.count - 1].panels.append(Panel()) }
-            let i = pages.count - 1, j = pages[i].panels.count - 1
+            let i = pages.count - 1
+            let j = pages[i].panels.count - 1
             change(&pages[i].panels[j])
         }
-        func describe() { if !opening.isEmpty { let words = opening.joined(separator: " "); opening = []; panel { $0.description = words } } }
+        func describe() {
+            if !opening.isEmpty {
+                let words = opening.joined(separator: " ")
+                opening = []
+                panel { $0.description = words }
+            }
+        }
         for raw in text.components(separatedBy: .newlines) {
             let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty { inDialogue = false; continue }
+            if line.isEmpty {
+                inDialogue = false
+                continue
+            }
             if let rest = Self.heading("page", line) {
                 headed()
-                pages.append(Page()); inDialogue = false
+                pages.append(Page())
+                inDialogue = false
                 if !rest.isEmpty { panel { $0.description = rest } }
             } else if let rest = Self.heading("panel", line) {
                 headed()
                 if pages.isEmpty { pages.append(Page()) }
-                pages[pages.count - 1].panels.append(Panel(description: rest)); inDialogue = false
+                pages[pages.count - 1].panels.append(Panel(description: rest))
+                inDialogue = false
             } else if let (name, mode, words) = Self.cue(line) {
-                if name.lowercased() == "title" { title = words; continue }
+                if name.lowercased() == "title" {
+                    title = words
+                    continue
+                }
                 describe()
                 panel { $0.lines.append(Self.line(name, mode, words)) }
                 inDialogue = true
@@ -104,18 +135,25 @@ public struct Script: Equatable, Sendable {
         return String(rest)
     }
 
-    private static let notSpeakers: Set<String> = ["wide shot", "wide", "medium shot", "long shot", "close-up", "close up", "closeup", "close", "extreme close-up", "note", "notes", "inset",
-                                                   "background", "foreground", "int", "ext", "angle", "view", "setting", "scene", "time", "action", "description", "splash", "later", "art"]
+    private static let notSpeakers: Set<String> = [
+        "wide shot", "wide", "medium shot", "long shot", "close-up", "close up", "closeup", "close", "extreme close-up", "note", "notes",
+        "inset",
+        "background", "foreground", "int", "ext", "angle", "view", "setting", "scene", "time", "action", "description", "splash", "later",
+        "art",
+    ]
 
     static func cue(_ line: String) -> (name: String, mode: String, text: String)? {
         guard let colon = line.firstIndex(of: ":") else { return nil }
-        var name = line[..<colon].trimmingCharacters(in: .whitespaces), mode = ""
+        var name = line[..<colon].trimmingCharacters(in: .whitespaces)
+        var mode = ""
         let text = unquoted(line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces))
         if let open = name.firstIndex(of: "("), name.hasSuffix(")") {
             mode = String(name[name.index(after: open)...].dropLast()).lowercased()
             name = name[..<open].trimmingCharacters(in: .whitespaces)
         }
-        guard !name.isEmpty, name.count <= 32, !text.isEmpty, name.contains(where: \.isLetter), !name.contains(where: { ".!?\"“,;".contains($0) }) else { return nil }
+        guard !name.isEmpty, name.count <= 32, !text.isEmpty, name.contains(where: \.isLetter),
+            !name.contains(where: { ".!?\"“,;".contains($0) })
+        else { return nil }
         let words = name.split(separator: " ")
         guard !notSpeakers.contains(name.lowercased()) else { return nil }
         let shouted = name == name.uppercased()
@@ -132,10 +170,14 @@ public struct Script: Equatable, Sendable {
         func says(_ words: String...) -> Bool { words.contains { mode.contains($0) } }
         let off = says("o.s", "off", "o.p")
         let speaker = name.uppercased()
-        let kind: Balloon.Kind? = says("think", "thought", "to self", "himself", "herself") ? .thought
-            : says("whisper", "quiet", "soft", "sotto", "breath", "mutter") ? .whisper
-            : says("shout", "yell", "scream", "loud", "holler") ? .shout
-            : says("radio", "phone", "tv", "robot", "electr", "computer", "speaker", "intercom", "screen") ? .electric : nil
+        let kind: Balloon.Kind? =
+            says("think", "thought", "to self", "himself", "herself")
+            ? .thought
+            : says("whisper", "quiet", "soft", "sotto", "breath", "mutter")
+                ? .whisper
+                : says("shout", "yell", "scream", "loud", "holler")
+                    ? .shout
+                    : says("radio", "phone", "tv", "robot", "electr", "computer", "speaker", "intercom", "screen") ? .electric : nil
         return Line(.balloon(kind ?? Tone.guess(text)), speaker: speaker, text: text, isExplicit: kind != nil, offPanel: off)
     }
 
@@ -157,7 +199,14 @@ public struct Script: Equatable, Sendable {
                     case .effect: out += "SFX: \(l.text)\n"
                     case .balloon(.caption): out += "CAPTION: \(l.text)\n"
                     case .balloon(let k):
-                        let mode = switch k { case .thought: "thinking"; case .whisper: "whispering"; case .shout: "shouting"; case .electric: "radio"; default: "" }
+                        let mode =
+                            switch k {
+                            case .thought: "thinking"
+                            case .whisper: "whispering"
+                            case .shout: "shouting"
+                            case .electric: "radio"
+                            default: ""
+                            }
                         let notes = [mode, l.offPanel ? "off-panel" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
                         out += "\(l.speaker.isEmpty ? "VOICE" : l.speaker)\(notes.isEmpty ? "" : " (\(notes))"): \(l.text)\n"
                     }
@@ -172,9 +221,13 @@ public struct Script: Equatable, Sendable {
 /// Guesses how a line is said from the way it is written. Works offline; Jev does better when it is set up.
 public enum Tone {
     public static func guess(_ text: String) -> Balloon.Kind {
-        let t = text.trimmingCharacters(in: .whitespaces), letters = t.filter(\.isLetter)
+        let t = text.trimmingCharacters(in: .whitespaces)
+        let letters = t.filter(\.isLetter)
         if t.hasPrefix("("), t.hasSuffix(")") { return .whisper }
-        if t.hasSuffix("!!") || (letters.count > 3 && letters == letters.uppercased() && letters != letters.lowercased() && t.contains("!")) { return .shout }
+        if t.hasSuffix("!!") || (letters.count > 3 && letters == letters.uppercased() && letters != letters.lowercased() && t.contains("!"))
+        {
+            return .shout
+        }
         return .speech
     }
 }

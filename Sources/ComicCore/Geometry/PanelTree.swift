@@ -28,7 +28,8 @@ public struct Cut: Codable, Equatable, Sendable {
 
     /// The cut that a line drawn between two page points makes in `r`.
     public init?(from a: CGPoint, to b: CGPoint, in r: CGRect) {
-        let dx = b.x - a.x, dy = b.y - a.y
+        let dx = b.x - a.x
+        let dy = b.y - a.y
         guard r.width > 1, r.height > 1, hypot(dx, dy) > 1 else { return nil }
         if abs(dx) * r.height >= abs(dy) * r.width {
             let y = { (x: CGFloat) in a.y + (x - a.x) / dx * dy }
@@ -40,13 +41,16 @@ public struct Cut: Codable, Equatable, Sendable {
     }
 
     func split(_ polygon: Polygon, gutter: CGFloat) -> (Polygon, Polygon) {
-        let (a, b) = line(in: polygon.bounds), len = max(a.distance(to: b), 0.001)
+        let (a, b) = line(in: polygon.bounds)
+        let len = max(a.distance(to: b), 0.001)
         // The normal points towards the second half: down for `across`, right for `down`.
         var n = CGVector(dx: -(b.y - a.y) / len, dy: (b.x - a.x) / len)
         if axis == .across ? n.dy < 0 : n.dx < 0 { n = CGVector(dx: -n.dx, dy: -n.dy) }
         let h = gutter / 2
-        return (polygon.clipped(at: a.moved(-n.dx * h, -n.dy * h), normal: n),
-                polygon.clipped(at: a.moved(n.dx * h, n.dy * h), normal: CGVector(dx: -n.dx, dy: -n.dy)))
+        return (
+            polygon.clipped(at: a.moved(-n.dx * h, -n.dy * h), normal: n),
+            polygon.clipped(at: a.moved(n.dx * h, n.dy * h), normal: CGVector(dx: -n.dx, dy: -n.dy))
+        )
     }
 }
 
@@ -60,32 +64,55 @@ public indirect enum PanelNode: Equatable, Sendable {
     public func forEachPanel(_ body: (Panel) -> Void) {
         switch self {
         case .panel(let p): body(p)
-        case .cut(_, _, let a, let b): a.forEachPanel(body); b.forEachPanel(body)
+        case .cut(_, _, let a, let b):
+            a.forEachPanel(body)
+            b.forEachPanel(body)
         }
     }
 
     /// Panels in reading order.
-    public var panels: [Panel] { var out: [Panel] = []; forEachPanel { out.append($0) }; return out }
+    public var panels: [Panel] {
+        var out: [Panel] = []
+        forEachPanel { out.append($0) }
+        return out
+    }
 
     public func panel(_ id: UUID) -> Panel? { panels.first { $0.id == id } }
 
     public mutating func updatePanel(_ id: UUID, _ change: (inout Panel) -> Void) {
         switch self {
-        case .panel(var p): if p.id == id { change(&p); self = .panel(p) }
-        case .cut(let c, let cut, var a, var b): a.updatePanel(id, change); b.updatePanel(id, change); self = .cut(id: c, cut, a, b)
+        case .panel(var p):
+            if p.id == id {
+                change(&p)
+                self = .panel(p)
+            }
+        case .cut(let c, let cut, var a, var b):
+            a.updatePanel(id, change)
+            b.updatePanel(id, change)
+            self = .cut(id: c, cut, a, b)
         }
     }
 
     public mutating func updateAllPanels(_ change: (inout Panel) -> Void) {
         switch self {
-        case .panel(var p): change(&p); self = .panel(p)
-        case .cut(let c, let cut, var a, var b): a.updateAllPanels(change); b.updateAllPanels(change); self = .cut(id: c, cut, a, b)
+        case .panel(var p):
+            change(&p)
+            self = .panel(p)
+        case .cut(let c, let cut, var a, var b):
+            a.updateAllPanels(change)
+            b.updateAllPanels(change)
+            self = .cut(id: c, cut, a, b)
         }
     }
 
     public mutating func updateCut(_ id: UUID, _ change: (inout Cut) -> Void) {
         if case .cut(let c, var cut, var a, var b) = self {
-            if c == id { change(&cut) } else { a.updateCut(id, change); b.updateCut(id, change) }
+            if c == id {
+                change(&cut)
+            } else {
+                a.updateCut(id, change)
+                b.updateCut(id, change)
+            }
             self = .cut(id: c, cut, a, b)
         }
     }
@@ -93,7 +120,10 @@ public indirect enum PanelNode: Equatable, Sendable {
     public mutating func replacePanel(_ id: UUID, with node: PanelNode) {
         switch self {
         case .panel(let p): if p.id == id { self = node }
-        case .cut(let c, let cut, var a, var b): a.replacePanel(id, with: node); b.replacePanel(id, with: node); self = .cut(id: c, cut, a, b)
+        case .cut(let c, let cut, var a, var b):
+            a.replacePanel(id, with: node)
+            b.replacePanel(id, with: node)
+            self = .cut(id: c, cut, a, b)
         }
     }
 
@@ -101,8 +131,14 @@ public indirect enum PanelNode: Equatable, Sendable {
     @discardableResult
     public mutating func removePanel(_ id: UUID) -> Bool {
         guard case .cut(let c, let cut, var a, var b) = self else { return false }
-        if case .panel(let p) = a, p.id == id { self = b; return true }
-        if case .panel(let p) = b, p.id == id { self = a; return true }
+        if case .panel(let p) = a, p.id == id {
+            self = b
+            return true
+        }
+        if case .panel(let p) = b, p.id == id {
+            self = a
+            return true
+        }
         let removed = a.removePanel(id) || b.removePanel(id)
         self = .cut(id: c, cut, a, b)
         return removed
@@ -111,7 +147,9 @@ public indirect enum PanelNode: Equatable, Sendable {
     /// The same page with new identities, for duplicating.
     public func copied() -> PanelNode {
         switch self {
-        case .panel(var p): p.id = UUID(); return .panel(p)
+        case .panel(var p):
+            p.id = UUID()
+            return .panel(p)
         case .cut(_, let cut, let a, let b): return .cut(id: UUID(), cut, a.copied(), b.copied())
         }
     }
@@ -122,7 +160,9 @@ public indirect enum PanelNode: Equatable, Sendable {
         func fill(_ n: PanelNode) -> PanelNode {
             switch n {
             case .panel(let p): return .panel(rest.popFirst() ?? p)
-            case .cut(let id, let cut, let a, let b): let first = fill(a); return .cut(id: id, cut, first, fill(b))
+            case .cut(let id, let cut, let a, let b):
+                let first = fill(a)
+                return .cut(id: id, cut, first, fill(b))
             }
         }
         return fill(self)
@@ -134,9 +174,13 @@ extension PanelNode: Codable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        if let p = try c.decodeIfPresent(Panel.self, forKey: .panel) { self = .panel(p); return }
-        self = .cut(id: try c.decode(UUID.self, forKey: .id), try c.decode(Cut.self, forKey: .cut),
-                    try c.decode(PanelNode.self, forKey: .first), try c.decode(PanelNode.self, forKey: .second))
+        if let p = try c.decodeIfPresent(Panel.self, forKey: .panel) {
+            self = .panel(p)
+            return
+        }
+        self = .cut(
+            id: try c.decode(UUID.self, forKey: .id), try c.decode(Cut.self, forKey: .cut),
+            try c.decode(PanelNode.self, forKey: .first), try c.decode(PanelNode.self, forKey: .second))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -144,7 +188,10 @@ extension PanelNode: Codable {
         switch self {
         case .panel(let p): try c.encode(p, forKey: .panel)
         case .cut(let id, let cut, let a, let b):
-            try c.encode(id, forKey: .id); try c.encode(cut, forKey: .cut); try c.encode(a, forKey: .first); try c.encode(b, forKey: .second)
+            try c.encode(id, forKey: .id)
+            try c.encode(cut, forKey: .cut)
+            try c.encode(a, forKey: .first)
+            try c.encode(b, forKey: .second)
         }
     }
 }
@@ -175,27 +222,39 @@ public struct PageLayout: Sendable {
         func walk(_ node: PanelNode, _ polygon: Polygon) {
             switch node {
             case .panel(let p):
-                panels.append(PlacedPanel(panel: p, polygon: polygon, outline: p.bleeds ? Self.bled(polygon, frame: frame, page: page) : polygon))
+                panels.append(
+                    PlacedPanel(panel: p, polygon: polygon, outline: p.bleeds ? Self.bled(polygon, frame: frame, page: page) : polygon))
             case .cut(let id, let cut, let a, let b):
                 let (pa, pb) = cut.split(polygon, gutter: gutter)
                 let (l0, l1) = cut.line(in: polygon.bounds)
                 cuts.append(PlacedCut(id: id, cut: cut, parent: polygon.bounds, a: l0, b: l1))
-                if rightToLeft && cut.axis == .down { walk(b, pb); walk(a, pa) } else { walk(a, pa); walk(b, pb) }
+                if rightToLeft && cut.axis == .down {
+                    walk(b, pb)
+                    walk(a, pa)
+                } else {
+                    walk(a, pa)
+                    walk(b, pb)
+                }
             }
         }
         walk(root, Polygon(frame))
     }
 
     static func bled(_ polygon: Polygon, frame: CGRect, page: CGRect) -> Polygon {
-        Polygon(polygon.points.map { p in
-            CGPoint(x: abs(p.x - frame.minX) < 0.6 ? page.minX : abs(p.x - frame.maxX) < 0.6 ? page.maxX : p.x,
+        Polygon(
+            polygon.points.map { p in
+                CGPoint(
+                    x: abs(p.x - frame.minX) < 0.6 ? page.minX : abs(p.x - frame.maxX) < 0.6 ? page.maxX : p.x,
                     y: abs(p.y - frame.minY) < 0.6 ? page.minY : abs(p.y - frame.maxY) < 0.6 ? page.maxY : p.y)
-        })
+            })
     }
 
     /// The panel a stroke runs through the most, wherever the stroke begins and ends.
     public func panel(crossedBy a: CGPoint, _ b: CGPoint) -> PlacedPanel? {
-        let points = (0...60).map { i -> CGPoint in let t = CGFloat(i) / 60; return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+        let points = (0...60).map { i -> CGPoint in
+            let t = CGFloat(i) / 60
+            return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+        }
         let best = panels.map { p in (p, points.reduce(0) { $0 + (p.outline.contains($1) ? 1 : 0) }) }.max { $0.1 < $1.1 }
         return best.flatMap { $0.1 > 0 ? $0.0 : nil }
     }
@@ -207,8 +266,8 @@ public struct PageLayout: Sendable {
     public func panel(near p: CGPoint) -> PlacedPanel? { panel(at: p) ?? panels.max { $0.polygon.clearance(p) < $1.polygon.clearance(p) } }
 }
 
-public extension Comic {
-    func layout(_ page: Page) -> PageLayout {
+extension Comic {
+    public func layout(_ page: Page) -> PageLayout {
         PageLayout(page.root, frame: frame, page: bounds, gutter: style.gutter, rightToLeft: style.rightToLeft)
     }
 }

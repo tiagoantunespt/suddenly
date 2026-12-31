@@ -5,7 +5,10 @@ use std::{sync::Arc, time::Duration};
 
 use anyhow::Context;
 use bytes::Bytes;
-use object_store::{ClientOptions, Error, GetResult, ObjectStore, ObjectStoreExt, RetryConfig, aws::AmazonS3Builder, local::LocalFileSystem, path::Path};
+use object_store::{
+    ClientOptions, Error, GetResult, ObjectStore, ObjectStoreExt, RetryConfig,
+    aws::AmazonS3Builder, local::LocalFileSystem, path::Path,
+};
 
 use crate::config::{Config, R2};
 
@@ -21,8 +24,16 @@ fn at(id: &str, size: &str) -> Path {
 
 fn bucket(r: &R2) -> anyhow::Result<impl ObjectStore> {
     // Somebody is waiting for the picture, so it's better to give up early than to go on trying for minutes.
-    let patience = RetryConfig { max_retries: 3, retry_timeout: Duration::from_secs(15), ..Default::default() };
-    let client = ClientOptions::new().with_allow_http(r.endpoint.starts_with("http://")).with_connect_timeout(Duration::from_secs(5)).with_timeout(Duration::from_secs(60)).with_default_content_type("image/webp");
+    let patience = RetryConfig {
+        max_retries: 3,
+        retry_timeout: Duration::from_secs(15),
+        ..Default::default()
+    };
+    let client = ClientOptions::new()
+        .with_allow_http(r.endpoint.starts_with("http://"))
+        .with_connect_timeout(Duration::from_secs(5))
+        .with_timeout(Duration::from_secs(60))
+        .with_default_content_type("image/webp");
     Ok(AmazonS3Builder::new()
         .with_endpoint(&r.endpoint)
         .with_region("auto")
@@ -39,16 +50,27 @@ fn bucket(r: &R2) -> anyhow::Result<impl ObjectStore> {
 impl Store {
     pub fn new(config: &Config) -> anyhow::Result<Store> {
         if let Some(r) = &config.r2 {
-            return Ok(Store { place: Arc::new(bucket(r).context("The R2_… settings don’t make sense")?), bucket: Some(r.bucket.clone()) });
+            return Ok(Store {
+                place: Arc::new(bucket(r).context("The R2_… settings don’t make sense")?),
+                bucket: Some(r.bucket.clone()),
+            });
         }
         std::fs::create_dir_all(config.data.join("files"))?;
-        Ok(Store { place: Arc::new(LocalFileSystem::new_with_prefix(&config.data)?), bucket: None })
+        Ok(Store {
+            place: Arc::new(LocalFileSystem::new_with_prefix(&config.data)?),
+            bucket: None,
+        })
     }
 
     /// Writes, reads and deletes something, so wrong settings show up now and not when somebody publishes.
     pub async fn check(&self) -> anyhow::Result<()> {
-        let Some(name) = &self.bucket else { return Ok(()) };
-        let (at, said) = (Path::from(format!("check/{:x}", rand::random::<u64>())), "Is anybody there?");
+        let Some(name) = &self.bucket else {
+            return Ok(());
+        };
+        let (at, said) = (
+            Path::from(format!("check/{:x}", rand::random::<u64>())),
+            "Is anybody there?",
+        );
         let tried = async {
             self.place.put(&at, said.into()).await?;
             let heard = self.place.get(&at).await?.bytes().await?;

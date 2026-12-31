@@ -1,6 +1,9 @@
 //! Sends sign-in codes. Without a mail server they only go to the log.
 
-use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor, message::{Mailbox, header::ContentType}};
+use lettre::{
+    AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
+    message::{Mailbox, header::ContentType},
+};
 
 use std::sync::Arc;
 
@@ -13,7 +16,14 @@ pub struct Mailer {
 
 impl Mailer {
     pub fn new(c: &Config) -> anyhow::Result<Mailer> {
-        Ok(Mailer { smtp: c.smtp_url.as_deref().map(|u| AsyncSmtpTransport::<Tokio1Executor>::from_url(u).map(|b| b.build())).transpose()?, from: c.mail_from.parse()? })
+        Ok(Mailer {
+            smtp: c
+                .smtp_url
+                .as_deref()
+                .map(|u| AsyncSmtpTransport::<Tokio1Executor>::from_url(u).map(|b| b.build()))
+                .transpose()?,
+            from: c.mail_from.parse()?,
+        })
     }
 
     pub fn is_set_up(&self) -> bool {
@@ -23,10 +33,14 @@ impl Mailer {
     /// `password` is true when the code is for choosing one.
     pub async fn code(&self, to: &str, code: &str, password: bool) -> Reply<()> {
         let Some(smtp) = &self.smtp else {
-            tracing::warn!("No mail server is set up (SMTP_URL), so this code was not sent: {code}");
+            tracing::warn!(
+                "No mail server is set up (SMTP_URL), so this code was not sent: {code}"
+            );
             return Ok(());
         };
-        let address: Mailbox = to.parse().map_err(|_| problem(400, "bad_email", "That doesn’t look like an email address."))?;
+        let address: Mailbox = to
+            .parse()
+            .map_err(|_| problem(400, "bad_email", "That doesn’t look like an email address."))?;
         let mail = Message::builder()
             .from(self.from.clone())
             .to(address)
@@ -36,7 +50,11 @@ impl Mailer {
             .map_err(anyhow::Error::from)?;
         smtp.send(mail).await.map_err(|e| {
             tracing::error!("mail: {e}");
-            problem(502, "mail", "The code couldn’t be sent. Try again in a moment.")
+            problem(
+                502,
+                "mail",
+                "The code couldn’t be sent. Try again in a moment.",
+            )
         })?;
         Ok(())
     }
@@ -47,9 +65,20 @@ pub fn tell(app: &Arc<App>, to: String, subject: &'static str, what: String) {
     let app = app.clone();
     tokio::spawn(async move {
         let Some(smtp) = &app.mail.smtp else { return };
-        let body = format!("{what}\n\nIf that was you, there is nothing to do.\n\nIf it wasn’t, choose a new password now, which signs out everything else:\n\n    {}/signin\n", app.config.public_url);
+        let body = format!(
+            "{what}\n\nIf that was you, there is nothing to do.\n\nIf it wasn’t, choose a new password now, which signs out everything else:\n\n    {}/signin\n",
+            app.config.public_url
+        );
         let sent = async {
-            smtp.send(Message::builder().from(app.mail.from.clone()).to(to.parse()?).subject(subject).header(ContentType::TEXT_PLAIN).body(body)?).await?;
+            smtp.send(
+                Message::builder()
+                    .from(app.mail.from.clone())
+                    .to(to.parse()?)
+                    .subject(subject)
+                    .header(ContentType::TEXT_PLAIN)
+                    .body(body)?,
+            )
+            .await?;
             anyhow::Ok(())
         };
         if let Err(e) = sent.await {

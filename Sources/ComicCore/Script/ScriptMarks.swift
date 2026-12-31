@@ -9,14 +9,18 @@ public struct ScriptMark: Equatable, Sendable {
 
 extension Script {
     public static func marks(in text: String) -> [ScriptMark] {
-        var out: [ScriptMark] = [], opening: ScriptMark?, begun = false
+        var out: [ScriptMark] = []
+        var opening: ScriptMark?
+        var begun = false
         let all = text as NSString
         all.enumerateSubstrings(in: NSRange(location: 0, length: all.length), options: .byLines) { raw, whole, _, _ in
             guard let raw else { return }
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { return }
             let start = whole.location + (raw as NSString).range(of: line).location
-            func mark(_ kind: ScriptMark.Kind, _ from: Int = 0, _ length: Int) { out.append(ScriptMark(kind: kind, range: NSRange(location: start + from, length: length))) }
+            func mark(_ kind: ScriptMark.Kind, _ from: Int = 0, _ length: Int) {
+                out.append(ScriptMark(kind: kind, range: NSRange(location: start + from, length: length)))
+            }
             let length = line.utf16.count
             for (word, kind) in [("page", ScriptMark.Kind.page), ("panel", .panel)] {
                 guard let rest = heading(word, line) else { continue }
@@ -30,9 +34,15 @@ extension Script {
                 let head = line[...colon].utf16.count
                 switch name.lowercased() {
                 case "title": mark(.title, 0, length)
-                case "caption", "cap", "captions", "narration", "narrator", "box": mark(.caption, 0, head); begun = true
-                case "sfx", "fx", "sound", "sound effect", "sound fx": mark(.effect, 0, head); begun = true
-                default: mark(.speaker, 0, head); begun = true
+                case "caption", "cap", "captions", "narration", "narrator", "box":
+                    mark(.caption, 0, head)
+                    begun = true
+                case "sfx", "fx", "sound", "sound effect", "sound fx":
+                    mark(.effect, 0, head)
+                    begun = true
+                default:
+                    mark(.speaker, 0, head)
+                    begun = true
                 }
                 // *Stressed* words.
                 var at = line.startIndex

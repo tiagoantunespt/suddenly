@@ -25,14 +25,19 @@ struct Plan: Equatable {
 
     /// Turns to another kind of story. Whoever has a photo, a name or a description from somebody comes along and takes over a part in it.
     mutating func use(_ t: StoryTemplate, _ c: inout Comic) {
-        let usual = template.roles.map(\.name), kept = c.cast.filter { !$0.photos.isEmpty || !$0.look.isEmpty || !usual.contains($0.name) }
-        template = t; isChosen = true; written = nil
+        let usual = template.roles.map(\.name)
+        let kept = c.cast.filter { !$0.photos.isEmpty || !$0.look.isEmpty || !usual.contains($0.name) }
+        template = t
+        isChosen = true
+        written = nil
         answers = answers.filter { a in t.blanks.contains { $0.id == a.key } }
         if !chosen.contains(.tone) { tone = t.tone }
         if !chosen.contains(.style) { style = t.style }
         if !chosen.contains(.size) { c.size = t.size }
         if !chosen.contains(.pages) { pages = t.pages }
-        c.cast = t.cast; c.sheet = nil; c.style.look = style.look
+        c.cast = t.cast
+        c.sheet = nil
+        c.style.look = style.look
         for m in kept { c.invite(m, for: t.cast.map(\.name)) }
         fill(&c)
     }
@@ -46,7 +51,15 @@ final class Guide: ObservableObject {
 
     enum Step: Int, CaseIterable {
         case story, cast, look, script, pictures
-        var name: String { switch self { case .story: "Story"; case .cast: "Cast"; case .look: "Look"; case .script: "Script"; case .pictures: "Pictures" } }
+        var name: String {
+            switch self {
+            case .story: "Story"
+            case .cast: "Cast"
+            case .look: "Look"
+            case .script: "Script"
+            case .pictures: "Pictures"
+            }
+        }
     }
     /// Who makes the pictures: the cast itself, cut out of their photos, a model, an agent, or whoever is asking.
     enum Way: String, CaseIterable { case cast, drawn, agent, own }
@@ -65,7 +78,9 @@ final class Guide: ObservableObject {
     @Published private(set) var casting: Casting
     @Published private(set) var agents: [KnownAgent] = []
     /// The agent that writes and draws, if somebody picked one. Empty means Suddenly’s own AI.
-    @Published var handover = UserDefaults.standard.string(forKey: "handover") ?? "" { didSet { UserDefaults.standard.set(handover, forKey: "handover") } }
+    @Published var handover = UserDefaults.standard.string(forKey: "handover") ?? "" {
+        didSet { UserDefaults.standard.set(handover, forKey: "handover") }
+    }
     private(set) var isForward = true
     let stagehand = Stagehand()
     /// What can be seen on the stage by now, for the run-throughs.
@@ -73,13 +88,16 @@ final class Guide: ObservableObject {
 
     private init() {
         let e = Self.fresh()
-        editor = e; casting = Casting(e)
+        editor = e
+        casting = Casting(e)
         look()
     }
 
     private static func fresh() -> Editor {
-        var c = Comic(), p = Plan()
-        p.use(.idea, &c); p.isChosen = false
+        var c = Comic()
+        var p = Plan()
+        p.use(.idea, &c)
+        p.isChosen = false
         return Editor(c, store: AssetStore(), plan: p)
     }
 
@@ -88,7 +106,10 @@ final class Guide: ObservableObject {
     func change(_ name: String, merge: String? = nil, _ body: (inout Comic, inout Plan) -> Void) { editor.replan(name, merge: merge, body) }
 
     /// Somebody may have connected an agent in the meantime.
-    func look() { agents = KnownAgent.allCases.filter(AgentSetup.standard.isConnected); casting.look() }
+    func look() {
+        agents = KnownAgent.allCases.filter(AgentSetup.standard.isConnected)
+        casting.look()
+    }
 
     // MARK: Getting around
 
@@ -97,16 +118,26 @@ final class Guide: ObservableObject {
     func go(_ s: Step) {
         guard canOpen(s), s != step else { return }
         Welcome.stopTyping()
-        isForward = s.rawValue > step.rawValue; pointed = nil; page = 0
+        isForward = s.rawValue > step.rawValue
+        pointed = nil
+        page = 0
         step = s
     }
     func next() { if let s = Step(rawValue: step.rawValue + 1) { go(s) } }
     func back() { if let s = Step(rawValue: step.rawValue - 1) { go(s) } }
 
     func startOver() {
-        Welcome.stopTyping(); editor.cancelWork()
-        editor = Self.fresh(); casting = Casting(editor); casting.look()
-        isForward = false; way = nil; mine = []; page = 0; pointed = nil; step = .story
+        Welcome.stopTyping()
+        editor.cancelWork()
+        editor = Self.fresh()
+        casting = Casting(editor)
+        casting.look()
+        isForward = false
+        way = nil
+        mine = []
+        page = 0
+        pointed = nil
+        step = .story
     }
 
     // MARK: The story
@@ -125,8 +156,15 @@ final class Guide: ObservableObject {
     func begin(_ asked: StoryTemplate? = nil, idea: String = "", pages: Int? = nil, style: Illustrator.Style? = nil) {
         change("New Idea") { c, p in
             let t = asked ?? (p.isChosen ? p.template : .idea)
-            if let pages { p.pages = pages; p.chosen.insert(.pages) }
-            if let style { p.style = style; c.style.look = style.look; p.chosen.insert(.style) }
+            if let pages {
+                p.pages = pages
+                p.chosen.insert(.pages)
+            }
+            if let style {
+                p.style = style
+                c.style.look = style.look
+                p.chosen.insert(.style)
+            }
             if !p.isChosen || p.template != t { p.use(t, &c) }
             if !idea.isEmpty { p.idea = idea }
         }
@@ -142,11 +180,14 @@ final class Guide: ObservableObject {
     var panels: Int { editor.comic.size == .strip ? 3 : 5 }
 
     var brief: Writer.Brief {
-        .init(idea: said, pages: plan.pages, panels: panels, tone: plan.tone, cast: editor.comic.cast, guidance: plan.template.guidance, staged: best == .cast)
+        .init(
+            idea: said, pages: plan.pages, panels: panels, tone: plan.tone, cast: editor.comic.cast, guidance: plan.template.guidance,
+            staged: best == .cast)
     }
 
     func surprise() {
-        let all = plan.template.ideas(plan.template.parts(for: editor.comic.cast)), at = all.firstIndex(of: plan.idea) ?? -1
+        let all = plan.template.ideas(plan.template.parts(for: editor.comic.cast))
+        let at = all.firstIndex(of: plan.idea) ?? -1
         guard !all.isEmpty else { return }
         change("Surprise Me", merge: "idea") { $1.idea = all[(at + 1) % all.count] }
     }
@@ -154,11 +195,19 @@ final class Guide: ObservableObject {
     /// Has the script written from what somebody said. The one that was there can be had back.
     func write() {
         Welcome.stopTyping()
-        let writer = Writer(AI.shared.router), brief = brief, idea = plan.idea, editor = editor
+        let writer = Writer(AI.shared.router)
+        let brief = brief
+        let idea = plan.idea
+        let editor = editor
         editor.run("Writing") { [weak self] _ in
             let (script, cast) = try await writer.write(brief)
             try Task.checkCancellation()
-            editor.replan("Write Script", fills: false) { c, p in c.recast(cast); c.fillParts(); c.script = script.text; p.written = idea }
+            editor.replan("Write Script", fills: false) { c, p in
+                c.recast(cast)
+                c.fillParts()
+                c.script = script.text
+                p.written = idea
+            }
             self?.page = 0
             Account.shared.refresh()
         }
@@ -179,14 +228,17 @@ final class Guide: ObservableObject {
     var hasPhotos: Bool { editor.comic.cast.contains { !$0.photos.isEmpty } }
 
     /// What somebody chose, or else what suits what there is.
-    var best: Way { way ?? (hasPhotos ? .cast : agent != nil ? .agent : AI.shared.canGenerate && AI.shared.covers(pictures: pictures) ? .drawn : .cast) }
+    var best: Way {
+        way ?? (hasPhotos ? .cast : agent != nil ? .agent : AI.shared.canGenerate && AI.shared.covers(pictures: pictures) ? .drawn : .cast)
+    }
 
     /// How many pictures a model would draw, the cast on their own included.
     var pictures: Int { toDraw + (drawsCast ? 1 : 0) }
     /// Whether one of them is the cast.
     var drawsCast: Bool { editor.comic.wantsSheet(in: plan.style, for: toDraw) }
     private var toDraw: Int {
-         isUnwritten && AI.shared.canGenerate ? plan.pages * panels : Script(parsing: editor.comic.script).pages.reduce(0) { $0 + $1.panels.count }
+        isUnwritten && AI.shared.canGenerate
+            ? plan.pages * panels : Script(parsing: editor.comic.script).pages.reduce(0) { $0 + $1.panels.count }
     }
 
     /// The same sheet every time, or the stage would take every look at the comic for a new one.
@@ -195,21 +247,32 @@ final class Guide: ObservableObject {
     var draft: Comic {
         var c = editor.comic
         let title = Script(parsing: c.script).title
-        c.title = title.isEmpty ? "Untitled" : title; c.pages = [Self.sheet]
+        c.title = title.isEmpty ? "Untitled" : title
+        c.pages = [Self.sheet]
         return c
     }
 
     // MARK: The stage
 
     enum Scene: Equatable, Sendable {
-        case splash, poster(StoryTemplate), cover(Comic, Staging.Setting, String), page(Comic, Int, staged: Bool, Staging.Setting, String)
+        case splash
+        case poster(StoryTemplate)
+        case cover(Comic, Staging.Setting, String)
+        case page(Comic, Int, staged: Bool, Staging.Setting, String)
     }
 
     var scene: Scene {
-        let plan = plan, usual = plan.template.usual
-        func cover() -> Scene { var c = draft; c.script = ""; return .cover(c, usual, plan.tone) }
+        let plan = plan
+        let usual = plan.template.usual
+        func cover() -> Scene {
+            var c = draft
+            c.script = ""
+            return .cover(c, usual, plan.tone)
+        }
         switch step {
-        case .story: if let t = pointed, !plan.isChosen || t != plan.template { return .poster(t) }; return plan.isChosen ? cover() : .splash
+        case .story:
+            if let t = pointed, !plan.isChosen || t != plan.template { return .poster(t) }
+            return plan.isChosen ? cover() : .splash
         case .cast, .look: return cover()
         case .script, .pictures: return .page(draft, page, staged: step == .script || best == .cast, usual, plan.tone)
         }
@@ -221,9 +284,14 @@ final class Guide: ObservableObject {
     func make() {
         guard !isMaking else { return }
         Welcome.stopTyping()
-        if best == .agent { if let agent { handOver(to: agent, writing: isUnwritten) }; return }
+        if best == .agent {
+            if let agent { handOver(to: agent, writing: isUnwritten) }
+            return
+        }
         let writes = isUnwritten && AI.shared.canGenerate && agent == nil
-        let order = Order(brief: writes ? brief : nil, style: plan.style, way: best, usual: plan.template.usual, tone: plan.tone), store = editor.store, mine = mine
+        let order = Order(brief: writes ? brief : nil, style: plan.style, way: best, usual: plan.template.usual, tone: plan.tone)
+        let store = editor.store
+        let mine = mine
         var comic = draft
         comic.pages = [Page()]
         remember(comic.cast)
@@ -231,10 +299,17 @@ final class Guide: ObservableObject {
         Task {
             if writes {
                 // Until there is a script, the idea itself is pencilled in.
-                comic.script = ""; comic.title = "Untitled"; comic.pages = [Page(root: .panel(Panel(note: plan.idea)))]
-            } else { comic = await Task.detached(priority: .userInitiated) { [comic] in comic.laidOut(staged: order.way == .cast, usual: order.usual, tone: order.tone, store: store) }.value }
+                comic.script = ""
+                comic.title = "Untitled"
+                comic.pages = [Page(root: .panel(Panel(note: plan.idea)))]
+            } else {
+                comic = await Task.detached(priority: .userInitiated) { [comic] in
+                    comic.laidOut(staged: order.way == .cast, usual: order.usual, tone: order.tone, store: store)
+                }.value
+            }
             let d = ComicDocument.open(comic, store: store)
-            isMaking = false; startOver()
+            isMaking = false
+            startOver()
             d.editor.make(order)
             if order.way == .own, !mine.isEmpty { d.editor.importPictures(mine) { ids in d.editor.place(ids) } }
         }
@@ -248,23 +323,43 @@ final class Guide: ObservableObject {
     /// Saves what there is, opens it, and gives the rest to an agent, who works on that file. The person sends the request.
     func handOver(to a: KnownAgent, writing: Bool) {
         Welcome.stopTyping()
-        let plan = plan, store = editor.store, brief = brief
+        let plan = plan
+        let store = editor.store
+        let brief = brief
         var comic = draft
         comic.pages = [Page()]
         remember(comic.cast)
-        if writing { comic.pages = [Page(root: .panel(Panel(note: said)))]; comic.script = ""; if comic.title.isEmpty || !plan.idea.isEmpty { comic.title = plan.template == .idea ? "New comic" : plan.template.name } } else { comic = comic.laidOut(staged: false, store: store) }
+        if writing {
+            comic.pages = [Page(root: .panel(Panel(note: said)))]
+            comic.script = ""
+            if comic.title.isEmpty || !plan.idea.isEmpty { comic.title = plan.template == .idea ? "New comic" : plan.template.name }
+        } else {
+            comic = comic.laidOut(staged: false, store: store)
+        }
         let url = ComicFile.free(comic.title)
         comic.title = url.deletingPathExtension().lastPathComponent
         do {
             try FileManager.default.createDirectory(at: ComicFile.folder, withIntermediateDirectories: true)
             try ComicFile.create(comic, store: store, at: url)
-        } catch { editor.say(error.localizedDescription); return }
+        } catch {
+            editor.say(error.localizedDescription)
+            return
+        }
         let request = Order.request(for: url, to: a, brief, style: plan.style, writing: writing, hasPhotos: hasPhotos)
         startOver()
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { d, _, error in
-            if let error { NSApp.presentError(error); return }
-            if let link = a.link(asking: request) { Browser.open(link); (d as? ComicDocument)?.editor.say("Send the request in \(a.name), and the comic fills in here while it works.") }
-            else { NSPasteboard.app.put(request); (d as? ComicDocument)?.editor.say("The request is copied. Paste it into \(a.name), and the comic fills in here while it works.") }
+            if let error {
+                NSApp.presentError(error)
+                return
+            }
+            if let link = a.link(asking: request) {
+                Browser.open(link)
+                (d as? ComicDocument)?.editor.say("Send the request in \(a.name), and the comic fills in here while it works.")
+            } else {
+                NSPasteboard.app.put(request)
+                (d as? ComicDocument)?.editor.say(
+                    "The request is copied. Paste it into \(a.name), and the comic fills in here while it works.")
+            }
         }
     }
 }
@@ -284,38 +379,65 @@ actor Stagehand {
         case .poster(let t): return kept(t.id) { t.poster(Self.size) }
         case .cover(let c, let usual, let tone): return c.cover(Self.size, usual: usual, tone: tone, store: store)
         case .page(let c, let n, let staged, let usual, let tone):
-            if laid.map({ $0.from != c || $0.staged != staged || $0.usual != usual || $0.tone != tone }) ?? true { laid = (c, staged, usual, tone, c.laidOut(staged: staged, usual: usual, tone: tone, store: store)) }
+            if laid.map({ $0.from != c || $0.staged != staged || $0.usual != usual || $0.tone != tone }) ?? true {
+                laid = (c, staged, usual, tone, c.laidOut(staged: staged, usual: usual, tone: tone, store: store))
+            }
             return laid.flatMap { page(min(n, $0.comic.pages.count - 1), of: $0.comic, store) }
         }
     }
 
     private func kept(_ key: String, _ draw: () -> CGImage?) -> CGImage? {
         if let p = posters[key] { return p }
-        let p = draw(); posters[key] = p
+        let p = draw()
+        posters[key] = p
         return p
     }
 
     /// A page lying on the stage, with what goes in its empty panels pencilled in.
     private func page(_ i: Int, of comic: Comic, _ store: AssetStore) -> CGImage? {
-        let s = Self.size, scale: CGFloat = 2, room = CGRect(x: 24, y: 24, width: s.width - 48, height: s.height - 86)
-        let k = min(room.width / comic.size.width, room.height / comic.size.height), w = comic.size.width * k, h = comic.size.height * k
-        guard let c = CGContext(data: nil, width: Int(s.width * scale), height: Int(s.height * scale), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let s = Self.size
+        let scale: CGFloat = 2
+        let room = CGRect(x: 24, y: 24, width: s.width - 48, height: s.height - 86)
+        let k = min(room.width / comic.size.width, room.height / comic.size.height)
+        let w = comic.size.width * k
+        let h = comic.size.height * k
+        guard
+            let c = CGContext(
+                data: nil, width: Int(s.width * scale), height: Int(s.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
         if ground == nil {
-            var g = Comic(size: PageSize(name: "Ground", width: s.width, height: s.height)); g.style.margin = 0; g.style.borderWidth = 0
-            g.pages = [Page(root: .panel(Panel(backdrop: Backdrop(kind: .dots, front: Ink(hex: 0xFFC21F), back: Ink(hex: 0xFFE27A), focus: CGPoint(x: 0.5, y: 0.35)), border: .none)))]
+            var g = Comic(size: PageSize(name: "Ground", width: s.width, height: s.height))
+            g.style.margin = 0
+            g.style.borderWidth = 0
+            g.pages = [
+                Page(
+                    root: .panel(
+                        Panel(
+                            backdrop: Backdrop(
+                                kind: .dots, front: Ink(hex: 0xFFC21F), back: Ink(hex: 0xFFE27A), focus: CGPoint(x: 0.5, y: 0.35)),
+                            border: .none)))
+            ]
             ground = Exporter(g, store: store).bitmap(g.pages[0], scale: scale)
         }
         if let ground { c.draw(ground, in: CGRect(x: 0, y: 0, width: c.width, height: c.height)) }
-        c.translateBy(x: 0, y: CGFloat(c.height)); c.scaleBy(x: scale, y: -scale)
+        c.translateBy(x: 0, y: CGFloat(c.height))
+        c.scaleBy(x: scale, y: -scale)
         let at = CGRect(x: room.midX - w / 2, y: room.midY - h / 2, width: w, height: h)
-        c.setFillColor(Ink.black.cgColor); c.fill(at.offsetBy(dx: 7, dy: 7)); c.fill(at.insetBy(dx: -2, dy: -2))
-        c.translateBy(x: at.minX, y: at.minY); c.scaleBy(x: k, y: k)
-        let r = PageRenderer(comic, store: store); r.showsPlaceholders = true
+        c.setFillColor(Ink.black.cgColor)
+        c.fill(at.offsetBy(dx: 7, dy: 7))
+        c.fill(at.insetBy(dx: -2, dy: -2))
+        c.translateBy(x: at.minX, y: at.minY)
+        c.scaleBy(x: k, y: k)
+        let r = PageRenderer(comic, store: store)
+        r.showsPlaceholders = true
         r.draw(comic.pages[i], in: c, scale: k * scale)
         let words = NSGraphicsContext.current
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: true); defer { NSGraphicsContext.current = words }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: true)
+        defer { NSGraphicsContext.current = words }
         for p in comic.layout(comic.pages[i]).panels where comic.pages[i].isEmpty(p.panel) && !p.panel.note.isEmpty {
-            Pencil.write(p.panel.note, in: p.outline.inset(by: 8).bounds, low: comic.pages[i].elements.contains { p.outline.contains($0.center) })
+            Pencil.write(
+                p.panel.note, in: p.outline.inset(by: 8).bounds, low: comic.pages[i].elements.contains { p.outline.contains($0.center) })
         }
         return c.makeImage()
     }
@@ -325,9 +447,15 @@ actor Stagehand {
 enum Pencil {
     static func write(_ note: String, in b: CGRect, low: Bool) {
         let font = LetteringFonts.font(LetteringFonts.defaultFamily, size: min(9.5, b.width / 12), italic: true)
-        let style = NSMutableParagraphStyle(); style.alignment = .left; style.lineSpacing = 1
-        let text = NSAttributedString(string: LetteringRules.capitals(note, alternates: true), attributes: [.font: font, .foregroundColor: NSColor.pencil.withAlphaComponent(0.75), .paragraphStyle: style])
+        let style = NSMutableParagraphStyle()
+        style.alignment = .left
+        style.lineSpacing = 1
+        let text = NSAttributedString(
+            string: LetteringRules.capitals(note, alternates: true),
+            attributes: [.font: font, .foregroundColor: NSColor.pencil.withAlphaComponent(0.75), .paragraphStyle: style])
         let h = text.boundingRect(with: CGSize(width: b.width - 8, height: b.height), options: [.usesLineFragmentOrigin]).height
-        text.draw(with: CGRect(x: b.minX + 4, y: low ? max(b.minY, b.maxY - h - 4) : b.midY - h / 2, width: b.width - 8, height: h + 2), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        text.draw(
+            with: CGRect(x: b.minX + 4, y: low ? max(b.minY, b.maxY - h - 4) : b.midY - h / 2, width: b.width - 8, height: h + 2),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 }

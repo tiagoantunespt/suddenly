@@ -7,11 +7,18 @@ import UniformTypeIdentifiers
 public struct Exporter {
     public enum Format: String, CaseIterable, Sendable {
         case pdf, png, cbz
-        public var name: String { switch self { case .pdf: "PDF"; case .png: "PNG images"; case .cbz: "Comic archive (CBZ)" } }
+        public var name: String {
+            switch self {
+            case .pdf: "PDF"
+            case .png: "PNG images"
+            case .cbz: "Comic archive (CBZ)"
+            }
+        }
     }
 
     public enum Failure: LocalizedError {
-        case couldNotDraw, couldNotWrite(String)
+        case couldNotDraw
+        case couldNotWrite(String)
         public var errorDescription: String? {
             switch self {
             case .couldNotDraw: "A page was too large to draw. Try a lower resolution."
@@ -23,13 +30,21 @@ public struct Exporter {
     public var comic: Comic
     public var store: AssetStore
 
-    public init(_ comic: Comic, store: AssetStore) { self.comic = comic; self.store = store }
+    public init(_ comic: Comic, store: AssetStore) {
+        self.comic = comic
+        self.store = store
+    }
 
     public func bitmap(_ page: Page, scale: CGFloat) -> CGImage? {
-        let w = Int((comic.size.width * scale).rounded()), h = Int((comic.size.height * scale).rounded())
+        let w = Int((comic.size.width * scale).rounded())
+        let h = Int((comic.size.height * scale).rounded())
         guard w > 0, h > 0, w * h < 200_000_000,
-              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.translateBy(x: 0, y: CGFloat(h)); ctx.scaleBy(x: CGFloat(w) / comic.size.width, y: -CGFloat(h) / comic.size.height)
+            let ctx = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: CGFloat(w) / comic.size.width, y: -CGFloat(h) / comic.size.height)
         PageRenderer(comic, store: store).draw(page, in: ctx, scale: scale)
         return ctx.makeImage()
     }
@@ -39,11 +54,14 @@ public struct Exporter {
         let data = NSMutableData()
         var box = comic.bounds
         let info = [kCGPDFContextTitle: comic.title, kCGPDFContextCreator: "Suddenly"] as CFDictionary
-        guard let consumer = CGDataConsumer(data: data), let ctx = CGContext(consumer: consumer, mediaBox: &box, info) else { throw Failure.couldNotDraw }
+        guard let consumer = CGDataConsumer(data: data), let ctx = CGContext(consumer: consumer, mediaBox: &box, info) else {
+            throw Failure.couldNotDraw
+        }
         let renderer = PageRenderer(comic, store: store)
         for (i, page) in comic.pages.enumerated() {
             ctx.beginPDFPage(nil)
-            ctx.translateBy(x: 0, y: comic.size.height); ctx.scaleBy(x: 1, y: -1)
+            ctx.translateBy(x: 0, y: comic.size.height)
+            ctx.scaleBy(x: 1, y: -1)
             renderer.draw(page, in: ctx, scale: dpi / 72)
             ctx.endPDFPage()
             progress(Double(i + 1) / Double(comic.pages.count))
@@ -61,7 +79,11 @@ public struct Exporter {
             progress(Double(i + 1) / Double(comic.pages.count))
         }
         let title = comic.title.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-        zip.add("ComicInfo.xml", Data("<?xml version=\"1.0\"?>\n<ComicInfo><Title>\(title)</Title><PageCount>\(comic.pages.count)</PageCount>\(comic.style.rightToLeft ? "<Manga>YesAndRightToLeft</Manga>" : "")</ComicInfo>\n".utf8))
+        zip.add(
+            "ComicInfo.xml",
+            Data(
+                "<?xml version=\"1.0\"?>\n<ComicInfo><Title>\(title)</Title><PageCount>\(comic.pages.count)</PageCount>\(comic.style.rightToLeft ? "<Manga>YesAndRightToLeft</Manga>" : "")</ComicInfo>\n"
+                    .utf8))
         return zip.finish()
     }
 
@@ -80,28 +102,64 @@ public struct Exporter {
 struct ZipWriter {
     private var body = Data(), directory = Data(), count: UInt16 = 0
 
-    private static let table: [UInt32] = (0..<256).map { i in (0..<8).reduce(UInt32(i)) { c, _ in c & 1 == 1 ? 0xEDB88320 ^ (c >> 1) : c >> 1 } }
+    private static let table: [UInt32] = (0..<256).map { i in
+        (0..<8).reduce(UInt32(i)) { c, _ in c & 1 == 1 ? 0xEDB8_8320 ^ (c >> 1) : c >> 1 }
+    }
     static func crc(_ d: Data) -> UInt32 { ~d.reduce(~UInt32(0)) { table[Int(($0 ^ UInt32($1)) & 255)] ^ ($0 >> 8) } }
 
     mutating func add(_ name: String, _ data: Data) {
-        let offset = UInt32(body.count), n = Data(name.utf8), size = UInt32(data.count)
+        let offset = UInt32(body.count)
+        let n = Data(name.utf8)
+        let size = UInt32(data.count)
         var common = Data()
-        common.le16(20); common.le16(0x0800); common.le16(0); common.le16(0); common.le16(0x5C21)
-        common.le32(Self.crc(data)); common.le32(size); common.le32(size); common.le16(UInt16(n.count)); common.le16(0)
-        body.le32(0x04034B50); body.append(common); body.append(n); body.append(data)
-        directory.le32(0x02014B50); directory.le16(20); directory.append(common); directory.le16(0); directory.le16(0); directory.le16(0); directory.le32(0); directory.le32(offset); directory.append(n)
+        common.le16(20)
+        common.le16(0x0800)
+        common.le16(0)
+        common.le16(0)
+        common.le16(0x5C21)
+        common.le32(Self.crc(data))
+        common.le32(size)
+        common.le32(size)
+        common.le16(UInt16(n.count))
+        common.le16(0)
+        body.le32(0x0403_4B50)
+        body.append(common)
+        body.append(n)
+        body.append(data)
+        directory.le32(0x0201_4B50)
+        directory.le16(20)
+        directory.append(common)
+        directory.le16(0)
+        directory.le16(0)
+        directory.le16(0)
+        directory.le32(0)
+        directory.le32(offset)
+        directory.append(n)
         count += 1
     }
 
     mutating func finish() -> Data {
         var out = body
         out.append(directory)
-        out.le32(0x06054B50); out.le16(0); out.le16(0); out.le16(count); out.le16(count); out.le32(UInt32(directory.count)); out.le32(UInt32(body.count)); out.le16(0)
+        out.le32(0x0605_4B50)
+        out.le16(0)
+        out.le16(0)
+        out.le16(count)
+        out.le16(count)
+        out.le32(UInt32(directory.count))
+        out.le32(UInt32(body.count))
+        out.le16(0)
         return out
     }
 }
 
-private extension Data {
-    mutating func le16(_ v: UInt16) { append(UInt8(v & 255)); append(UInt8(v >> 8)) }
-    mutating func le32(_ v: UInt32) { le16(UInt16(v & 0xFFFF)); le16(UInt16(v >> 16)) }
+extension Data {
+    fileprivate mutating func le16(_ v: UInt16) {
+        append(UInt8(v & 255))
+        append(UInt8(v >> 8))
+    }
+    fileprivate mutating func le32(_ v: UInt32) {
+        le16(UInt16(v & 0xFFFF))
+        le16(UInt16(v >> 16))
+    }
 }

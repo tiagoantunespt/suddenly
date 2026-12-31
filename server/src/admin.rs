@@ -44,15 +44,51 @@ impl FromRequestParts<Arc<App>> for Admin {
 
 /// Name, rows with a time `at` and something to count `v`, and how to count them.
 const METRICS: &[(&str, &str, &str)] = &[
-    ("visitors", "select at, visitor as v from private.views where kind = 'view'", "count(distinct v)"),
-    ("views", "select at, visitor as v from private.views where kind = 'view'", "count(*)"),
-    ("downloads", "select at, visitor as v from private.views where kind = 'download'", "count(distinct v)"),
-    ("accounts", "select created_at as at, id as v from private.users", "count(*)"),
-    ("active", "select at, user_id as v from private.active", "count(distinct v)"),
-    ("comics", "select created_at as at, id as v from api.books", "count(*)"),
-    ("pictures", "select created_at as at, id as v from private.uses where kind = 'picture' and state = 'done'", "count(*)"),
-    ("scripts", "select created_at as at, id as v from private.uses where kind = 'script' and state = 'done'", "count(*)"),
-    ("cost", "select created_at as at, cost as v from private.uses where state = 'done'", "sum(v)"),
+    (
+        "visitors",
+        "select at, visitor as v from private.views where kind = 'view'",
+        "count(distinct v)",
+    ),
+    (
+        "views",
+        "select at, visitor as v from private.views where kind = 'view'",
+        "count(*)",
+    ),
+    (
+        "downloads",
+        "select at, visitor as v from private.views where kind = 'download'",
+        "count(distinct v)",
+    ),
+    (
+        "accounts",
+        "select created_at as at, id as v from private.users",
+        "count(*)",
+    ),
+    (
+        "active",
+        "select at, user_id as v from private.active",
+        "count(distinct v)",
+    ),
+    (
+        "comics",
+        "select created_at as at, id as v from api.books",
+        "count(*)",
+    ),
+    (
+        "pictures",
+        "select created_at as at, id as v from private.uses where kind = 'picture' and state = 'done'",
+        "count(*)",
+    ),
+    (
+        "scripts",
+        "select created_at as at, id as v from private.uses where kind = 'script' and state = 'done'",
+        "count(*)",
+    ),
+    (
+        "cost",
+        "select created_at as at, cost as v from private.uses where state = 'done'",
+        "sum(v)",
+    ),
 ];
 
 /// The time being looked at, cut into `n` hours or days, and as much time before it to compare with.
@@ -67,11 +103,25 @@ struct Span {
 
 impl Span {
     fn new(days: i64, now: OffsetDateTime) -> Span {
-        let (n, step) = if days <= 1 { (24, 3600) } else { (days, 86_400) };
-        let whole = if days <= 1 { now.replace_time(Time::from_hms(now.hour(), 0, 0).expect("an hour")) } else { now.replace_time(Time::MIDNIGHT) };
+        let (n, step) = if days <= 1 {
+            (24, 3600)
+        } else {
+            (days, 86_400)
+        };
+        let whole = if days <= 1 {
+            now.replace_time(Time::from_hms(now.hour(), 0, 0).expect("an hour"))
+        } else {
+            now.replace_time(Time::MIDNIGHT)
+        };
         let start = whole - Duration::seconds(step * (n - 1));
         let length = Duration::seconds(step * n);
-        Span { n: n as usize, step, start, before: start - length, so_far: now - length }
+        Span {
+            n: n as usize,
+            step,
+            start,
+            before: start - length,
+            so_far: now - length,
+        }
     }
 }
 
@@ -82,14 +132,22 @@ pub struct Period {
 
 impl Period {
     fn days(&self) -> i64 {
-        self.days.filter(|d| [1, 7, 30, 90].contains(d)).unwrap_or(30)
+        self.days
+            .filter(|d| [1, 7, 30, 90].contains(d))
+            .unwrap_or(30)
     }
 }
 
 /// How much of something there was in this time and the time before, and in each hour or day of both.
 async fn measure(app: &App, span: &Span, from: &str, count: &str) -> Reply<Value> {
-    let sql = format!("select floor(extract(epoch from at - $1)::float8 / $2)::int, ({count})::float8 from ({from}) x where at >= $1 group by 1");
-    let found: Vec<(i32, Option<f64>)> = sqlx::query_as(&sql).bind(span.before).bind(span.step as f64).fetch_all(&app.db).await?;
+    let sql = format!(
+        "select floor(extract(epoch from at - $1)::float8 / $2)::int, ({count})::float8 from ({from}) x where at >= $1 group by 1"
+    );
+    let found: Vec<(i32, Option<f64>)> = sqlx::query_as(&sql)
+        .bind(span.before)
+        .bind(span.step as f64)
+        .fetch_all(&app.db)
+        .await?;
     let mut all = vec![0.0; span.n * 2];
     for (i, v) in found {
         if let Some(slot) = all.get_mut(i as usize) {
@@ -97,8 +155,15 @@ async fn measure(app: &App, span: &Span, from: &str, count: &str) -> Reply<Value
         }
     }
     // Counted anew, because the same person on two days is still one person.
-    let sql = format!("select coalesce({count} filter (where at >= $2), 0)::float8, coalesce({count} filter (where at < $3), 0)::float8 from ({from}) x where at >= $1");
-    let (now, before): (f64, f64) = sqlx::query_as(&sql).bind(span.before).bind(span.start).bind(span.so_far).fetch_one(&app.db).await?;
+    let sql = format!(
+        "select coalesce({count} filter (where at >= $2), 0)::float8, coalesce({count} filter (where at < $3), 0)::float8 from ({from}) x where at >= $1"
+    );
+    let (now, before): (f64, f64) = sqlx::query_as(&sql)
+        .bind(span.before)
+        .bind(span.start)
+        .bind(span.so_far)
+        .fetch_one(&app.db)
+        .await?;
     let (was, is) = all.split_at(span.n);
     Ok(json!({ "now": now, "before": before, "each": is, "was": was }))
 }
@@ -110,7 +175,10 @@ async fn top(app: &App, since: OffsetDateTime, what: &str, only: &str, most: i64
 
 async fn rows(app: &App, sql: &str, since: OffsetDateTime) -> Reply<Value> {
     let sql = format!("select coalesce(jsonb_agg(to_jsonb(x)), '[]') from ({sql}) x");
-    Ok(sqlx::query_scalar(&sql).bind(since).fetch_one(&app.db).await?)
+    Ok(sqlx::query_scalar(&sql)
+        .bind(since)
+        .fetch_one(&app.db)
+        .await?)
 }
 
 pub async fn overview(State(app): Ctx, _: Admin, Query(q): Query<Period>) -> Reply<Json<Value>> {
@@ -150,7 +218,9 @@ pub async fn overview(State(app): Ctx, _: Admin, Query(q): Query<Period>) -> Rep
     )
     .await?;
     let trouble = rows(&app, "select kind, code, count(*) as n from private.ai_trouble where at >= $1 group by 1, 2 order by 3 desc", span.start).await?;
-    let (busy,): (i64,) = sqlx::query_as("select count(*) from private.uses where state = 'held'").fetch_one(&app.db).await?;
+    let (busy,): (i64,) = sqlx::query_as("select count(*) from private.uses where state = 'held'")
+        .fetch_one(&app.db)
+        .await?;
 
     // How far the people who joined in this time have come.
     let newcomers: Value = sqlx::query_scalar(
@@ -230,10 +300,15 @@ pub struct Look {
 /// The most visited, the most read, or whoever is being looked for.
 pub async fn pages(State(app): Ctx, _: Admin, Query(q): Query<Look>) -> Reply<Json<Value>> {
     let since = Span::new(Period { days: q.days }.days(), OffsetDateTime::now_utc()).start;
-    let sort = ["visitors", "readers", "finished"].into_iter().find(|s| *s == q.sort).unwrap_or("views");
+    let sort = ["visitors", "readers", "finished"]
+        .into_iter()
+        .find(|s| *s == q.sort)
+        .unwrap_or("views");
     let text = q.q.trim().to_lowercase();
     let sql = if q.by == "page" {
-        by_page("(a.book = '00000000-0000-0000-0000-000000000000' or b.visibility = 'public') and position($2 in lower(concat_ws(' ', b.title, p.name, '@' || p.handle))) > 0")
+        by_page(
+            "(a.book = '00000000-0000-0000-0000-000000000000' or b.visibility = 'public') and position($2 in lower(concat_ws(' ', b.title, p.name, '@' || p.handle))) > 0",
+        )
     } else {
         format!(
             "with {SEEN},
@@ -245,8 +320,14 @@ pub async fn pages(State(app): Ctx, _: Admin, Query(q): Query<Look>) -> Reply<Js
              where ($2 <> '' or vs.owner is not null or rs.owner is not null) and position($2 in lower(p.name || ' @' || p.handle)) > 0"
         )
     };
-    let sql = format!("select coalesce(jsonb_agg(to_jsonb(x)), '[]'), coalesce(max(x.of), 0) from (select *, count(*) over () as of from ({sql}) y order by {sort} desc nulls last, views desc, readers desc nulls last, name limit 100) x");
-    let (found, of): (Value, i64) = sqlx::query_as(&sql).bind(since).bind(text).fetch_one(&app.db).await?;
+    let sql = format!(
+        "select coalesce(jsonb_agg(to_jsonb(x)), '[]'), coalesce(max(x.of), 0) from (select *, count(*) over () as of from ({sql}) y order by {sort} desc nulls last, views desc, readers desc nulls last, name limit 100) x"
+    );
+    let (found, of): (Value, i64) = sqlx::query_as(&sql)
+        .bind(since)
+        .bind(text)
+        .fetch_one(&app.db)
+        .await?;
     Ok(Json(json!({ "rows": found, "of": of })))
 }
 
@@ -267,7 +348,12 @@ fn by_page(only: &str) -> String {
 }
 
 /// Everything about one person's page and comics.
-pub async fn person(State(app): Ctx, _: Admin, Path(handle): Path<String>, Query(q): Query<Period>) -> Reply<Json<Value>> {
+pub async fn person(
+    State(app): Ctx,
+    _: Admin,
+    Path(handle): Path<String>,
+    Query(q): Query<Period>,
+) -> Reply<Json<Value>> {
     let days = q.days();
     let span = Span::new(days, OffsetDateTime::now_utc());
     let found: Option<(uuid::Uuid, Value)> = sqlx::query_as(
@@ -280,12 +366,24 @@ pub async fn person(State(app): Ctx, _: Admin, Path(handle): Path<String>, Query
     .bind(handle.to_lowercase())
     .fetch_optional(&app.db)
     .await?;
-    let Some((id, who)) = found else { return Err(problem(404, "nobody", "Nobody has that name.")) };
+    let Some((id, who)) = found else {
+        return Err(problem(404, "nobody", "Nobody has that name."));
+    };
 
     // An id is only hexadecimal digits and dashes, so it can stand in the query itself.
-    let views = format!("select at, visitor as v from private.views where kind = 'view' and owner = '{id}'");
-    let read = |what: &str| format!("select day::timestamp at time zone 'utc' as at, {what} as v from private.visits where owner = '{id}' and book <> '00000000-0000-0000-0000-000000000000'");
-    let drawn = |what: &str, kind: &str| format!("select created_at as at, {what} as v from private.uses where user_id = '{id}' and state = 'done' and kind {kind}");
+    let views = format!(
+        "select at, visitor as v from private.views where kind = 'view' and owner = '{id}'"
+    );
+    let read = |what: &str| {
+        format!(
+            "select day::timestamp at time zone 'utc' as at, {what} as v from private.visits where owner = '{id}' and book <> '00000000-0000-0000-0000-000000000000'"
+        )
+    };
+    let drawn = |what: &str, kind: &str| {
+        format!(
+            "select created_at as at, {what} as v from private.uses where user_id = '{id}' and state = 'done' and kind {kind}"
+        )
+    };
     let mut metrics = Map::new();
     for (name, from, count) in [
         ("visitors", views.clone(), "count(distinct v)"),
@@ -299,7 +397,15 @@ pub async fn person(State(app): Ctx, _: Admin, Path(handle): Path<String>, Query
         metrics.insert(name.into(), measure(&app, &span, &from, count).await?);
     }
     let mine = format!("owner = '{id}'");
-    let pages = rows(&app, &format!("select * from ({}) y order by views desc, readers desc nulls last, name limit 200", by_page(&format!("a.owner = '{id}'"))), span.start).await?;
+    let pages = rows(
+        &app,
+        &format!(
+            "select * from ({}) y order by views desc, readers desc nulls last, name limit 200",
+            by_page(&format!("a.owner = '{id}'"))
+        ),
+        span.start,
+    )
+    .await?;
     Ok(Json(json!({
         "days": days,
         "step": span.step,
@@ -332,17 +438,36 @@ async fn money(app: &App, since: OffsetDateTime) -> Reply<Value> {
         if status == "past_due" {
             late += n;
         }
-        let Some(i) = plans.plans.iter().position(|p| p.id == plan && p.month > 0).filter(|_| ["active", "trialing"].contains(&status.as_str())) else { continue };
+        let Some(i) = plans
+            .plans
+            .iter()
+            .position(|p| p.id == plan && p.month > 0)
+            .filter(|_| ["active", "trialing"].contains(&status.as_str()))
+        else {
+            continue;
+        };
         let p = &plans.plans[i];
         // Someone in their trial has paid nothing yet.
-        let price = if status == "trialing" { 0.0 } else if every.as_deref() == Some("year") { f64::from(p.year) / 12.0 } else { f64::from(p.month) };
+        let price = if status == "trialing" {
+            0.0
+        } else if every.as_deref() == Some("year") {
+            f64::from(p.year) / 12.0
+        } else {
+            f64::from(p.month)
+        };
         each[i].0 += n;
         each[i].1 += price * n as f64;
         new += fresh;
         ending += if leaves { n } else { 0 };
         frozen += if disputed { n } else { 0 };
     }
-    let list: Vec<Value> = plans.plans.iter().zip(&each).filter(|(p, _)| p.month > 0).map(|(p, (n, sum))| json!({ "id": p.id, "name": p.name, "people": n, "month": sum })).collect();
+    let list: Vec<Value> = plans
+        .plans
+        .iter()
+        .zip(&each)
+        .filter(|(p, _)| p.month > 0)
+        .map(|(p, (n, sum))| json!({ "id": p.id, "name": p.name, "people": n, "month": sum }))
+        .collect();
     Ok(json!({
         "currency": plans.currency, "month": each.iter().map(|e| e.1).sum::<f64>(), "people": each.iter().map(|e| e.0).sum::<i64>(),
         "new": new, "ending": ending, "late": late, "frozen": frozen, "plans": list, "on": app.config.stripe_key.is_some(),
@@ -363,7 +488,13 @@ async fn weeks(app: &App) -> Reply<Value> {
     let out = found.into_iter().map(|(w, n, at, back)| {
         // Weeks that haven't come yet stay empty, weeks nobody came back in are zero.
         let gone = (today - w).whole_days() / 7;
-        let each: Vec<i64> = (1..=gone.min(7)).map(|i| at.iter().position(|x| i64::from(*x) == i).map_or(0, |k| back[k])).collect();
+        let each: Vec<i64> = (1..=gone.min(7))
+            .map(|i| {
+                at.iter()
+                    .position(|x| i64::from(*x) == i)
+                    .map_or(0, |k| back[k])
+            })
+            .collect();
         json!({ "week": w.to_string(), "people": n, "back": each })
     });
     Ok(out.collect())
@@ -400,7 +531,9 @@ pub async fn live(State(app): Ctx, _: Admin) -> Reply<Json<Value>> {
         OffsetDateTime::now_utc() - Duration::days(30),
     )
     .await?;
-    Ok(Json(json!({ "here": here, "minutes": minutes, "news": news })))
+    Ok(Json(
+        json!({ "here": here, "minutes": minutes, "news": news }),
+    ))
 }
 
 #[test]
@@ -408,7 +541,22 @@ fn compares_like_with_like() {
     let now = OffsetDateTime::parse("2026-12-30T15:20:00Z", &Rfc3339).unwrap();
     let s = Span::new(7, now);
     let say = |t: OffsetDateTime| t.format(&Rfc3339).unwrap();
-    assert_eq!((s.n, say(s.start), say(s.before), say(s.so_far)), (7, "2026-12-24T00:00:00Z".into(), "2026-12-17T00:00:00Z".into(), "2026-12-23T15:20:00Z".into()));
+    assert_eq!(
+        (s.n, say(s.start), say(s.before), say(s.so_far)),
+        (
+            7,
+            "2026-12-24T00:00:00Z".into(),
+            "2026-12-17T00:00:00Z".into(),
+            "2026-12-23T15:20:00Z".into()
+        )
+    );
     let s = Span::new(1, now);
-    assert_eq!((s.n, say(s.start), say(s.so_far)), (24, "2026-12-29T16:00:00Z".into(), "2026-12-29T15:20:00Z".into()));
+    assert_eq!(
+        (s.n, say(s.start), say(s.so_far)),
+        (
+            24,
+            "2026-12-29T16:00:00Z".into(),
+            "2026-12-29T15:20:00Z".into()
+        )
+    );
 }

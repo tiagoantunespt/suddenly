@@ -1,43 +1,220 @@
 /* Prices: the same drawing in pencil, in ink and in color. */
-.plans { --a: calc(var(--slant) * 0.85); --b: calc(var(--slant) * -0.7); }
-.panel.plans { margin-top: calc(var(--gutter) - var(--slant) * 0.85); }
-.plans .art { --fill: var(--paper); } .plans > .frame .tone { --tone: #ffe98a; }
-.plans .inside { position: relative; padding: calc(var(--slant) + var(--pad) * 0.8) var(--pad) calc(var(--slant) + var(--pad) * 0.9); }
-.plans .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px 48px; }
-.plans .title .line { display: block; } .plans .title .line + .line { font-size: 0.72em; margin-left: 0.5em; }
-.plans .title { flex: none; } .plans .title .line { white-space: nowrap; }
-.deal { flex: 0 1 27rem; }
-.every { position: relative; display: inline-flex; margin-top: 1.2em; background: #fff; border: var(--line) solid var(--ink); box-shadow: 4px 5px 0 var(--ink); }
-.every button { position: relative; z-index: 1; font: 700 1.1rem/1 Letters, sans-serif; padding: 0.8em 0.95em 0.68em; white-space: nowrap; }
-.every button:focus-visible { outline-offset: -6px; box-shadow: none; }
-.every .slide { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--yellow); }
-html:not(.js) .every { display: none; }
+.plans {
+  --a: calc(var(--slant) * 0.85);
+  --b: calc(var(--slant) * -0.7);
+}
+.panel.plans {
+  margin-top: calc(var(--gutter) - var(--slant) * 0.85);
+}
+.plans .art {
+  --fill: var(--paper);
+}
+.plans > .frame .tone {
+  --tone: #ffe98a;
+}
+.plans .inside {
+  position: relative;
+  padding: calc(var(--slant) + var(--pad) * 0.8) var(--pad) calc(var(--slant) + var(--pad) * 0.9);
+}
+.plans .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px 48px;
+}
+.plans .title .line {
+  display: block;
+}
+.plans .title .line + .line {
+  font-size: 0.72em;
+  margin-left: 0.5em;
+}
+.plans .title {
+  flex: none;
+}
+.plans .title .line {
+  white-space: nowrap;
+}
+.deal {
+  flex: 0 1 27rem;
+}
+.every {
+  position: relative;
+  display: inline-flex;
+  margin-top: 1.2em;
+  background: #fff;
+  border: var(--line) solid var(--ink);
+  box-shadow: 4px 5px 0 var(--ink);
+}
+.every button {
+  position: relative;
+  z-index: 1;
+  font:
+    700 1.1rem / 1 Letters,
+    sans-serif;
+  padding: 0.8em 0.95em 0.68em;
+  white-space: nowrap;
+}
+.every button:focus-visible {
+  outline-offset: -6px;
+  box-shadow: none;
+}
+.every .slide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--yellow);
+}
+html:not(.js) .every {
+  display: none;
+}
 
-.offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: clamp(28px, 3.4vw, 56px); }
-.offers article { display: flex; flex-direction: column; align-items: flex-start; padding-right: clamp(18px, 2.4vw, 44px); }
-.offers article + article { padding-left: clamp(8px, 1vw, 20px); }
+.offers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: clamp(28px, 3.4vw, 56px);
+}
+.offers article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-right: clamp(18px, 2.4vw, 44px);
+}
+.offers article + article {
+  padding-left: clamp(8px, 1vw, 20px);
+}
 /* The three pictures are one strip: their slanted edges leave a gutter as wide as the page’s own. */
-.offers picture { --l: 0px; --r: 0px; position: relative; align-self: stretch; display: block; height: clamp(230px, 27vw, 430px); margin: 0 calc(-1 * clamp(18px, 2.4vw, 44px)) 0 0; background: var(--ink); clip-path: polygon(var(--l) 0, calc(100% - var(--gutter) - var(--r)) 0, calc(100% - var(--gutter)) 100%, 0 100%); --r: 30px; }
-.offers article + article picture { margin-left: calc(-1 * clamp(8px, 1vw, 20px)); }
-.offers article:nth-child(1) picture { clip-path: polygon(0 0, calc(100% - var(--gutter)) 0, calc(100% - var(--gutter) - 30px) 100%, 0 100%); }
-.offers article:nth-child(2) picture { margin-left: calc(-1 * clamp(8px, 1vw, 20px) - 30px); clip-path: polygon(30px 0, calc(100% - var(--gutter) - 26px) 0, calc(100% - var(--gutter)) 100%, 0 100%); }
-.offers article:nth-child(3) picture { margin-left: calc(-1 * clamp(8px, 1vw, 20px) - 26px); margin-right: calc(-1 * clamp(18px, 2.4vw, 44px)); clip-path: polygon(0 0, 100% 0, 100% 100%, 26px 100%); }
-.offers img { position: absolute; inset: var(--line); width: calc(100% - var(--line) * 2); height: calc(100% - var(--line) * 2); object-fit: cover; object-position: 50% 40%; clip-path: inherit; }
-.offers h3 { font-size: clamp(1.9rem, 1.2rem + 1.8vw, 3rem); margin: 0.62em 0 0.4em; }
+.offers picture {
+  --l: 0px;
+  --r: 0px;
+  position: relative;
+  align-self: stretch;
+  display: block;
+  height: clamp(230px, 27vw, 430px);
+  margin: 0 calc(-1 * clamp(18px, 2.4vw, 44px)) 0 0;
+  background: var(--ink);
+  clip-path: polygon(var(--l) 0, calc(100% - var(--gutter) - var(--r)) 0, calc(100% - var(--gutter)) 100%, 0 100%);
+  --r: 30px;
+}
+.offers article + article picture {
+  margin-left: calc(-1 * clamp(8px, 1vw, 20px));
+}
+.offers article:nth-child(1) picture {
+  clip-path: polygon(0 0, calc(100% - var(--gutter)) 0, calc(100% - var(--gutter) - 30px) 100%, 0 100%);
+}
+.offers article:nth-child(2) picture {
+  margin-left: calc(-1 * clamp(8px, 1vw, 20px) - 30px);
+  clip-path: polygon(30px 0, calc(100% - var(--gutter) - 26px) 0, calc(100% - var(--gutter)) 100%, 0 100%);
+}
+.offers article:nth-child(3) picture {
+  margin-left: calc(-1 * clamp(8px, 1vw, 20px) - 26px);
+  margin-right: calc(-1 * clamp(18px, 2.4vw, 44px));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 26px 100%);
+}
+.offers img {
+  position: absolute;
+  inset: var(--line);
+  width: calc(100% - var(--line) * 2);
+  height: calc(100% - var(--line) * 2);
+  object-fit: cover;
+  object-position: 50% 40%;
+  clip-path: inherit;
+}
+.offers h3 {
+  font-size: clamp(1.9rem, 1.2rem + 1.8vw, 3rem);
+  margin: 0.62em 0 0.4em;
+}
 /* A price box on the art, the way covers have one. */
-.offers .price { position: relative; z-index: 1; margin: -3.1em 0 0 -0.5em; font: 700 clamp(1.1rem, 1rem + 0.45vw, 1.35rem)/1 Letters, sans-serif; rotate: -2deg; box-shadow: 0.16em 0.2em 0 var(--ink); padding: 0.5em 0.62em 0.4em; }
-.price b { display: inline-block; font: 400 1.95em/0.8 Boom, Impact, sans-serif; transform-origin: 40% 60%; }
-.offers small { min-height: 1.4em; margin-top: 1em; font: 500 0.95rem/1.4 var(--mac); }
-.offers p { font-weight: 500; font-size: clamp(1.02rem, 0.95rem + 0.3vw, 1.18rem); line-height: 1.42; max-width: 32ch; }
-.offers ul { display: grid; gap: 0.5em; margin: 1.1em 0 1.7em; font-size: clamp(0.98rem, 0.92rem + 0.24vw, 1.1rem); line-height: 1.38; }
-.offers li { position: relative; padding-left: 1.5em; } .offers li::before { content: ''; position: absolute; left: 0.1em; top: 0.2em; width: 0.8em; height: 0.8em; background: var(--ink); clip-path: polygon(6% 52%, 24% 38%, 40% 58%, 80% 4%, 98% 18%, 42% 96%); }
-.offers .btn { margin-top: auto; }
-.rather { margin-top: clamp(30px, 3.4vw, 54px); font-size: clamp(1.02rem, 0.95rem + 0.3vw, 1.18rem); line-height: 1.45; max-width: 68ch; }
-@media (max-width: 900px) { .plans .head { display: block; } .deal { width: auto; margin-top: 1.2em; } }
+.offers .price {
+  position: relative;
+  z-index: 1;
+  margin: -3.1em 0 0 -0.5em;
+  font:
+    700 clamp(1.1rem, 1rem + 0.45vw, 1.35rem) / 1 Letters,
+    sans-serif;
+  rotate: -2deg;
+  box-shadow: 0.16em 0.2em 0 var(--ink);
+  padding: 0.5em 0.62em 0.4em;
+}
+.price b {
+  display: inline-block;
+  font:
+    400 1.95em / 0.8 Boom,
+    Impact,
+    sans-serif;
+  transform-origin: 40% 60%;
+}
+.offers small {
+  min-height: 1.4em;
+  margin-top: 1em;
+  font: 500 0.95rem / 1.4 var(--mac);
+}
+.offers p {
+  font-weight: 500;
+  font-size: clamp(1.02rem, 0.95rem + 0.3vw, 1.18rem);
+  line-height: 1.42;
+  max-width: 32ch;
+}
+.offers ul {
+  display: grid;
+  gap: 0.5em;
+  margin: 1.1em 0 1.7em;
+  font-size: clamp(0.98rem, 0.92rem + 0.24vw, 1.1rem);
+  line-height: 1.38;
+}
+.offers li {
+  position: relative;
+  padding-left: 1.5em;
+}
+.offers li::before {
+  content: "";
+  position: absolute;
+  left: 0.1em;
+  top: 0.2em;
+  width: 0.8em;
+  height: 0.8em;
+  background: var(--ink);
+  clip-path: polygon(6% 52%, 24% 38%, 40% 58%, 80% 4%, 98% 18%, 42% 96%);
+}
+.offers .btn {
+  margin-top: auto;
+}
+.rather {
+  margin-top: clamp(30px, 3.4vw, 54px);
+  font-size: clamp(1.02rem, 0.95rem + 0.3vw, 1.18rem);
+  line-height: 1.45;
+  max-width: 68ch;
+}
+@media (max-width: 900px) {
+  .plans .head {
+    display: block;
+  }
+  .deal {
+    width: auto;
+    margin-top: 1.2em;
+  }
+}
 @media (max-width: 720px) {
-  .every button { font-size: clamp(0.88rem, 4vw, 1.1rem); padding-inline: 0.72em; }
-  .offers { grid-template-columns: minmax(0, 1fr); gap: 46px; }
-  .offers article, .offers article + article { padding: 0; }
-  .offers article:nth-child(n) picture { margin: 0; height: 62vw; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
-  .offers article:nth-child(2) picture { clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%); }
+  .every button {
+    font-size: clamp(0.88rem, 4vw, 1.1rem);
+    padding-inline: 0.72em;
+  }
+  .offers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 46px;
+  }
+  .offers article,
+  .offers article + article {
+    padding: 0;
+  }
+  .offers article:nth-child(n) picture {
+    margin: 0;
+    height: 62vw;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+  }
+  .offers article:nth-child(2) picture {
+    clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%);
+  }
 }

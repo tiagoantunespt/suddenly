@@ -1,7 +1,9 @@
 /** The world in dots, and where on it each time zone's city is. Land: Natural Earth. Cities: the tz database. Both are in the public domain. */
-export const COLS = 132, ROWS = 69
+export const COLS = 132,
+  ROWS = 69
 
-const LAND = 'AABAABz+/weAAAAAAAEAAAAAACqL8P8/AAAAcAB8AAAAAACApx/g/wMAAIAA/A9wAQAAAAcIAP4/AAAABuA/AAAAAADwtQrA/wMAAGA4//8hAAAAAH3mA/4fAAAAw///nx+AgA8An/zB/wEAHAD4////HwD+/zfIDvgPAPAHsP7/////w////4/DPwCA//X//////3////8/fPzgAPzr////////5P///++DBxzA+/7//////4/+//8PODgAAO////////9/4P///+AAAwDw/P///////wN//v8HDgAAgA///////z8GAAP//+AHAADR+P////8/MAAI4P8ffgAAGOT//////4ABQAD8/+8PAIBh/P////8PGAAAwP9//gEANP///////4EAAAD4/+8fAAD7//////9/CAAAgP//HwEAwP///////wEAAADw//9yAAD///////8fAAAAAP//fwAA4P97/v///wAAAADg//8BAAB8H/f///9PAAAAAP//DwAAfPRg/v//HwAAAADw/38AAICj9+///78hAAAAAP//AQAAHKB//v//GQAAAADg/z8AAAA8wP///z8xAAAAAPz/AQAA+AH4////owAAAACA/w8AAID/hv///38AAAAAAPjfAAAA/P9/////AwAAAAAAPxAAAOD//+///z8AAAAAAPADAAAA///7+P//AQAAAAAAOAAAAPD/f//4/18AAAAAAIAjAgCA///3h58fAAAAAAAAcIMBAPD//37g8QEAAAAAAAAeAACA///vAQ8fAAAAAAAAAAcAAPD//w1gwEMAAAAAAABAAAAA//8fAAY4CAAAAAAAAMgPAOD//x9AACEAAAAAAAAA/gAA/v//AAAACAAAAAAAAMB/AIDw/w8AoBAAAAAAAAAA/gcAAP4/AADKAQAAAAAAAOB/AADg/wMAwBwAAAAAAAAA/x8AAP4PAADIQgEAAAAAAPD/DwDA/wAAAAFwAAAAAAAA//8BAPwPAABwAAcAAAAAAOD/HwCA/wEAAIAAAQAAAAAA/v8AAPgPAAAAAAAAAAAAAMD/DwCA/wEAAABNAAAAAAAA/H8AAPzPAAAA+AaAAAAAAAD/BwDAfwwAAID/AAAAAAAA8H8AAPxDAAAA/w8AAAAAAAD/AwCAfwwAAPD/AQAAAAAA8A8AAPgDAACA/z8AAAAAAAD/AAAAPwAAAPD/AwAAAAAA+AcAAPABAAAA/z8AAAAAAAB/AAAAHgAAAPD9AwAAAAAA+AMAAHAAAAAAhx8AAAAAAIAfAAAAAAAAAADgAQAAAAAA+AAAAAAAAAAAAA5AAAAAAIAHAAAAAAAAAAAAAAQAAAAAPAAAAAAAAAAAAAgQAAAAAIADAAAAAAAAAAAAAAEAAAAAHAAAAAAAAAAAAAAIAAAAAMADAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAMARAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAA='
+const LAND =
+  'AABAABz+/weAAAAAAAEAAAAAACqL8P8/AAAAcAB8AAAAAACApx/g/wMAAIAA/A9wAQAAAAcIAP4/AAAABuA/AAAAAADwtQrA/wMAAGA4//8hAAAAAH3mA/4fAAAAw///nx+AgA8An/zB/wEAHAD4////HwD+/zfIDvgPAPAHsP7/////w////4/DPwCA//X//////3////8/fPzgAPzr////////5P///++DBxzA+/7//////4/+//8PODgAAO////////9/4P///+AAAwDw/P///////wN//v8HDgAAgA///////z8GAAP//+AHAADR+P////8/MAAI4P8ffgAAGOT//////4ABQAD8/+8PAIBh/P////8PGAAAwP9//gEANP///////4EAAAD4/+8fAAD7//////9/CAAAgP//HwEAwP///////wEAAADw//9yAAD///////8fAAAAAP//fwAA4P97/v///wAAAADg//8BAAB8H/f///9PAAAAAP//DwAAfPRg/v//HwAAAADw/38AAICj9+///78hAAAAAP//AQAAHKB//v//GQAAAADg/z8AAAA8wP///z8xAAAAAPz/AQAA+AH4////owAAAACA/w8AAID/hv///38AAAAAAPjfAAAA/P9/////AwAAAAAAPxAAAOD//+///z8AAAAAAPADAAAA///7+P//AQAAAAAAOAAAAPD/f//4/18AAAAAAIAjAgCA///3h58fAAAAAAAAcIMBAPD//37g8QEAAAAAAAAeAACA///vAQ8fAAAAAAAAAAcAAPD//w1gwEMAAAAAAABAAAAA//8fAAY4CAAAAAAAAMgPAOD//x9AACEAAAAAAAAA/gAA/v//AAAACAAAAAAAAMB/AIDw/w8AoBAAAAAAAAAA/gcAAP4/AADKAQAAAAAAAOB/AADg/wMAwBwAAAAAAAAA/x8AAP4PAADIQgEAAAAAAPD/DwDA/wAAAAFwAAAAAAAA//8BAPwPAABwAAcAAAAAAOD/HwCA/wEAAIAAAQAAAAAA/v8AAPgPAAAAAAAAAAAAAMD/DwCA/wEAAABNAAAAAAAA/H8AAPzPAAAA+AaAAAAAAAD/BwDAfwwAAID/AAAAAAAA8H8AAPxDAAAA/w8AAAAAAAD/AwCAfwwAAPD/AQAAAAAA8A8AAPgDAACA/z8AAAAAAAD/AAAAPwAAAPD/AwAAAAAA+AcAAPABAAAA/z8AAAAAAAB/AAAAHgAAAPD9AwAAAAAA+AMAAHAAAAAAhx8AAAAAAIAfAAAAAAAAAADgAQAAAAAA+AAAAAAAAAAAAA5AAAAAAIAHAAAAAAAAAAAAAAQAAAAAPAAAAAAAAAAAAAgQAAAAAIADAAAAAAAAAAAAAAEAAAAAHAAAAAAAAAAAAAAIAAAAAMADAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAMARAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAA='
 // name, country, latitude, longitude
 const CITIES = `Europe/Andorra AD 42.5 1.5
 Asia/Dubai AE 25.3 55.3
@@ -411,23 +413,47 @@ Africa/Johannesburg ZA -26.3 28
 Africa/Lusaka ZM -15.4 28.3
 Africa/Harare ZW -17.8 31.1`
 
-const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + (0.4 * lat * Math.PI) / 180)), TOP = miller(78), STEP = (2 * Math.PI) / COLS
+const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + (0.4 * lat * Math.PI) / 180)),
+  TOP = miller(78),
+  STEP = (2 * Math.PI) / COLS
 /** How far down one row is, when dots are 1 apart. Every other row is moved half a dot. */
-export const DOWN = Math.sqrt(3) / 2, WIDE = COLS + 0.5, HIGH = ROWS * DOWN
+export const DOWN = Math.sqrt(3) / 2,
+  WIDE = COLS + 0.5,
+  HIGH = ROWS * DOWN
 
 /** Every dot of land, as one path of round points. */
 export const land = () => {
   const bits = Uint8Array.from(atob(LAND), (c) => c.charCodeAt(0))
   let d = ''
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c; if (bits[i >> 3] & (1 << (i & 7))) d += `M${c + (r % 2 ? 1 : 0.5)} ${((r + 0.5) * DOWN).toFixed(2)}h0` }
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++) {
+      const i = r * COLS + c
+      if (bits[i >> 3] & (1 << (i & 7))) d += `M${c + (r % 2 ? 1 : 0.5)} ${((r + 0.5) * DOWN).toFixed(2)}h0`
+    }
   return d
 }
 
 export type City = { name: string; country: string; x: number; y: number }
-export const cities = new Map(CITIES.split('\n').map((l) => {
-  const [zone, country, lat, lon] = l.split(' ')
-  return [zone, { name: zone.split('/').at(-1)!.replaceAll('_', ' '), country, x: ((Number(lon) + 180) / 360) * COLS, y: (TOP - miller(Math.max(-55, Math.min(77, Number(lat))))) / STEP } satisfies City] as const
-}))
+export const cities = new Map(
+  CITIES.split('\n').map((l) => {
+    const [zone, country, lat, lon] = l.split(' ')
+    return [
+      zone,
+      {
+        name: zone.split('/').at(-1)!.replaceAll('_', ' '),
+        country,
+        x: ((Number(lon) + 180) / 360) * COLS,
+        y: (TOP - miller(Math.max(-55, Math.min(77, Number(lat))))) / STEP,
+      } satisfies City,
+    ] as const
+  }),
+)
 
 const names = new Intl.DisplayNames(['en'], { type: 'region' })
-export const country = (code: string) => { try { return names.of(code) ?? code } catch { return code } }
+export const country = (code: string) => {
+  try {
+    return names.of(code) ?? code
+  } catch {
+    return code
+  }
+}

@@ -19,8 +19,10 @@ public struct Comic: Codable, Equatable, Sendable {
     /// What the cast looks like as drawings, once somebody had them drawn.
     public var sheet: CastSheet?
 
-    public init(title: String = "Untitled", size: PageSize = .comicBook, style: ComicStyle = ComicStyle(),
-                pages: [Page] = [Page()], script: String = "", cast: [CastMember] = []) {
+    public init(
+        title: String = "Untitled", size: PageSize = .comicBook, style: ComicStyle = ComicStyle(),
+        pages: [Page] = [Page()], script: String = "", cast: [CastMember] = []
+    ) {
         self.title = title
         self.size = size
         self.style = style
@@ -40,9 +42,14 @@ public struct Comic: Codable, Equatable, Sendable {
     static let newestFormat = 2
     /// The oldest format that can hold everything in this comic. An app that is too old for it asks for an update, instead of dropping what it doesn't know.
     var neededFormat: Int {
-        let looks = [style.look] + pages.flatMap { p in p.root.panels.compactMap(\.look) + p.elements.compactMap { if case .sticker(let s) = $0 { s.look } else { nil } } }
+        let looks =
+            [style.look]
+            + pages.flatMap { p in
+                p.root.panels.compactMap(\.look) + p.elements.compactMap { if case .sticker(let s) = $0 { s.look } else { nil } }
+            }
         let cutOuts = pages.flatMap(\.elements).contains { if case .sticker(let s) = $0 { s.within != nil || s.flipped } else { false } }
-        return cutOuts || sheet != nil || !looks.allSatisfy([.original, .ink, .newsprint, .pop, .noir, .manga].contains) || cast.contains { !$0.photos.isEmpty || $0.player != nil } ? 2 : 1
+        return cutOuts || sheet != nil || !looks.allSatisfy([.original, .ink, .newsprint, .pop, .noir, .manga].contains)
+            || cast.contains { !$0.photos.isEmpty || $0.player != nil } ? 2 : 1
     }
 
     /// Every picture used anywhere in the comic.
@@ -115,20 +122,38 @@ public struct Page: Codable, Equatable, Identifiable, Sendable {
     /// Everybody who stands in a panel of this page, back to front. The rest of the cut-outs are stuck on top of it.
     public var figures: [Sticker] {
         let here = Set(root.panels.map(\.id))
-        return elements.compactMap { if case .sticker(let s) = $0, let p = s.within, here.contains(p) { return s }; return nil }
+        return elements.compactMap {
+            if case .sticker(let s) = $0, let p = s.within, here.contains(p) { return s }
+            return nil
+        }
     }
-    public func figures(in panel: UUID) -> [Sticker] { elements.compactMap { if case .sticker(let s) = $0, s.within == panel { return s }; return nil } }
+    public func figures(in panel: UUID) -> [Sticker] {
+        elements.compactMap {
+            if case .sticker(let s) = $0, s.within == panel { return s }
+            return nil
+        }
+    }
     /// Their names, from left to right.
     public func who(in panel: UUID) -> [String] { figures(in: panel).sorted { $0.center.x < $1.center.x }.compactMap(\.who) }
     /// Takes whoever stands in these panels out again.
-    public mutating func clearFigures(in panels: Set<UUID>) { elements.removeAll { if case .sticker(let s) = $0, let p = s.within { return panels.contains(p) }; return false } }
+    public mutating func clearFigures(in panels: Set<UUID>) {
+        elements.removeAll {
+            if case .sticker(let s) = $0, let p = s.within { return panels.contains(p) }
+            return false
+        }
+    }
 }
 
 /// A color, stored as sRGB so documents are readable and stable.
 public struct Ink: Codable, Equatable, Hashable, Sendable {
     public var r: Double, g: Double, b: Double, a: Double
 
-    public init(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) { self.r = r; self.g = g; self.b = b; self.a = a }
+    public init(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) {
+        self.r = r
+        self.g = g
+        self.b = b
+        self.a = a
+    }
 
     public init(hex: UInt32, alpha: Double = 1) {
         self.init(Double((hex >> 16) & 255) / 255, Double((hex >> 8) & 255) / 255, Double(hex & 255) / 255, alpha)
@@ -156,5 +181,7 @@ public struct Ink: Codable, Equatable, Hashable, Sendable {
     public static let orange = Ink(hex: 0xF7892B)
     public static let violet = Ink(hex: 0x5B3FA0)
     public static let navy = Ink(hex: 0x1C2B5E)
-    public static let palette: [Ink] = [.white, .newsprint, .yellow, .orange, .red, .magenta, .violet, .navy, .cyan, .green, Ink(hex: 0x9AA3AE), .black]
+    public static let palette: [Ink] = [
+        .white, .newsprint, .yellow, .orange, .red, .magenta, .violet, .navy, .cyan, .green, Ink(hex: 0x9AA3AE), .black,
+    ]
 }

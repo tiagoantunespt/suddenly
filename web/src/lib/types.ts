@@ -32,10 +32,32 @@ export type Look = {
 }
 
 /** The page or panel a cover is made from, as the server works it out. */
-export type CoverArt = { w: number; h: number; image: string; art: string; page: number; panel: number | null; points: Point[] | null }
+export type CoverArt = {
+  w: number
+  h: number
+  image: string
+  art: string
+  page: number
+  panel: number | null
+  points: Point[] | null
+}
 
 /** A book as a shelf needs it. */
-export type Book = { id: string; slug: string; title: string; tagline: string; blurb: string; credits: string; look: Look; cover: CoverArt; pages: number; visibility: Visibility; edition: number; published: string; first?: string }
+export type Book = {
+  id: string
+  slug: string
+  title: string
+  tagline: string
+  blurb: string
+  credits: string
+  look: Look
+  cover: CoverArt
+  pages: number
+  visibility: Visibility
+  edition: number
+  published: string
+  first?: string
+}
 export type OwnBook = Book & { key: string; position: number; updated: string }
 export type FullBook = Omit<Book, 'pages'> & { pages: Page[]; rightToLeft: boolean; key?: string | null }
 
@@ -46,7 +68,14 @@ export type Block =
   | { id: string; kind: 'words'; title?: string; text?: string }
   | { id: string; kind: 'picture'; image?: string; w?: number; h?: number; words?: string }
   | { id: string; kind: 'links'; title?: string; links?: { name: string; url: string }[] }
-  | { id: string; kind: 'says'; text?: string; who?: 'cat' | 'keeper' | 'picture'; as?: 'speech' | 'thought' | 'shout'; image?: string }
+  | {
+      id: string
+      kind: 'says'
+      text?: string
+      who?: 'cat' | 'keeper' | 'picture'
+      as?: 'speech' | 'thought' | 'shout'
+      image?: string
+    }
   | { id: string; kind: 'noise'; text?: string }
 export type Site = {
   design?: string
@@ -58,12 +87,55 @@ export type Site = {
   css?: string
 }
 
-export type Plan = { id: string; name: string; words: string; month: number; year: number; pictures: number; scripts: number; storage_mb: number; credit: boolean; published: number | null }
-export type Allowance = { plan: Plan; status: string; every: 'month' | 'year' | null; until: string | null; renews: string | null; ending: boolean; frozen: boolean; pictures_used: number; scripts_used: number }
-export type Me = { id: string; session: string; email: string; password: boolean; google: string | null; profile: { handle: string; name: string; url: string } | null; allowance: Allowance; storage: { used: number; most: number }; sharing: { used: number; most: number | null }; drawing: boolean; selling: boolean; admin: boolean }
+export type Plan = {
+  id: string
+  name: string
+  words: string
+  month: number
+  year: number
+  pictures: number
+  scripts: number
+  storage_mb: number
+  credit: boolean
+  published: number | null
+}
+export type Allowance = {
+  plan: Plan
+  status: string
+  every: 'month' | 'year' | null
+  until: string | null
+  renews: string | null
+  ending: boolean
+  frozen: boolean
+  pictures_used: number
+  scripts_used: number
+}
+export type Me = {
+  id: string
+  session: string
+  email: string
+  password: boolean
+  google: string | null
+  profile: { handle: string; name: string; url: string } | null
+  allowance: Allowance
+  storage: { used: number; most: number }
+  sharing: { used: number; most: number | null }
+  drawing: boolean
+  selling: boolean
+  admin: boolean
+}
 export type Device = { id: string; kind: 'web' | 'mac'; name: string; created_at: string; seen_at: string }
 export type Use = { id: string; kind: 'picture' | 'script'; source: string; model: string; created_at: string }
 
 export type Owner = { name: string; handle: string; url: string }
 export type PageData = { kind: 'page'; owner: Owner; site: Site; books: Book[]; credit: boolean; mine: boolean }
-export type BookData = { kind: 'book' | 'embed'; owner: Owner; site: Site; open: boolean; book: FullBook; more: Book[]; credit: boolean; mine: boolean }
+export type BookData = {
+  kind: 'book' | 'embed'
+  owner: Owner
+  site: Site
+  open: boolean
+  book: FullBook
+  more: Book[]
+  credit: boolean
+  mine: boolean
+}

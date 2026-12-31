@@ -1,28 +1,177 @@
 /* Questions, answered by the robot. */
-.talk { --a: calc(var(--slant) * 0.8); --b: calc(var(--slant) * -0.8); }
-.panel.talk { margin-top: calc(var(--gutter) - var(--slant) * 0.8); }
-.talk .art { --fill: var(--newsprint); }
-.talk > .frame .tone { --tone: #e2d2b1; }
-.talk .inside { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(30px, 5vw, 90px); padding: calc(var(--slant) + var(--pad)) var(--pad) calc(var(--slant) + var(--pad)); align-items: start; }
-.who { position: sticky; top: 96px; }
-.talk .title { font-size: clamp(2.9rem, 1.2rem + 5.4vw, 6.8rem); } .talk .title .line { display: block; } .talk .title .line + .line { margin-left: 0.3em; }
-.who .robot { display: block; width: min(100%, 48svh, 460px); margin: clamp(10px, 2vw, 34px) auto 0; }
-.who .robot img { width: 100%; }
-.list { display: grid; gap: 20px; padding-top: clamp(0px, 1vw, 14px); }
-.list summary { position: relative; display: block; list-style: none; cursor: pointer; font: 700 clamp(1.15rem, 1rem + 0.72vw, 1.65rem)/1.12 Letters, sans-serif; padding: 1.02em 4em 0.92em 1.7em; }
-.list summary::-webkit-details-marker { display: none; }
-.list summary:focus-visible { outline-offset: 6px; box-shadow: none; }
-.bubble { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; pointer-events: none; }
-.spoken { isolation: isolate; } .spoken:not(.says) { position: relative; }
-html:not(.js) .list summary, html:not(.js) .reply p { background: #fff; border: var(--line) solid var(--ink); }
-.list .sign { position: absolute; right: 0.95em; top: 50%; width: 2.15em; height: 2.15em; translate: 0 -50%; display: grid; place-items: center; font: 400 1.28em/1 Boom, sans-serif; width: 1.8em; height: 1.8em; transition: transform .45s var(--hit); --star: polygon(50% 0, 59% 17%, 75% 7%, 77% 26%, 96% 27%, 86% 43%, 100% 55%, 83% 62%, 88% 81%, 70% 78%, 64% 97%, 50% 84%, 36% 97%, 30% 78%, 12% 81%, 17% 62%, 0 55%, 14% 43%, 4% 27%, 23% 26%, 25% 7%, 41% 17%); }
-.list .sign::before, .list .sign::after { grid-area: 1 / 1; }
-.list .sign::before { content: ''; width: 100%; height: 100%; background: radial-gradient(var(--yellow) 0 100%); clip-path: var(--star); }
-.list .sign::after { content: '?'; z-index: 1; translate: 0 0.03em; }
-.list summary:hover .sign { transform: rotate(-14deg) scale(1.14); }
-.list [open] > summary .sign::before { background: var(--red); } .list [open] > summary .sign::after { content: '!'; color: #fff; }
-.reply p { margin: 24px 0 14px clamp(16px, 2.4vw, 40px); padding: 1.15em 1.4em 1.2em; font-size: clamp(1.02rem, 0.95rem + 0.32vw, 1.2rem); line-height: 1.5; transform-origin: 0 40%; }
+.talk {
+  --a: calc(var(--slant) * 0.8);
+  --b: calc(var(--slant) * -0.8);
+}
+.panel.talk {
+  margin-top: calc(var(--gutter) - var(--slant) * 0.8);
+}
+.talk .art {
+  --fill: var(--newsprint);
+}
+.talk > .frame .tone {
+  --tone: #e2d2b1;
+}
+.talk .inside {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(30px, 5vw, 90px);
+  padding: calc(var(--slant) + var(--pad)) var(--pad) calc(var(--slant) + var(--pad));
+  align-items: start;
+}
+.who {
+  position: sticky;
+  top: 96px;
+}
+.talk .title {
+  font-size: clamp(2.9rem, 1.2rem + 5.4vw, 6.8rem);
+}
+.talk .title .line {
+  display: block;
+}
+.talk .title .line + .line {
+  margin-left: 0.3em;
+}
+.who .robot {
+  display: block;
+  width: min(100%, 48svh, 460px);
+  margin: clamp(10px, 2vw, 34px) auto 0;
+}
+.who .robot img {
+  width: 100%;
+}
+.list {
+  display: grid;
+  gap: 20px;
+  padding-top: clamp(0px, 1vw, 14px);
+}
+.list summary {
+  position: relative;
+  display: block;
+  list-style: none;
+  cursor: pointer;
+  font:
+    700 clamp(1.15rem, 1rem + 0.72vw, 1.65rem) / 1.12 Letters,
+    sans-serif;
+  padding: 1.02em 4em 0.92em 1.7em;
+}
+.list summary::-webkit-details-marker {
+  display: none;
+}
+.list summary:focus-visible {
+  outline-offset: 6px;
+  box-shadow: none;
+}
+.bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: -1;
+  pointer-events: none;
+}
+.spoken {
+  isolation: isolate;
+}
+.spoken:not(.says) {
+  position: relative;
+}
+html:not(.js) .list summary,
+html:not(.js) .reply p {
+  background: #fff;
+  border: var(--line) solid var(--ink);
+}
+.list .sign {
+  position: absolute;
+  right: 0.95em;
+  top: 50%;
+  width: 2.15em;
+  height: 2.15em;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  font:
+    400 1.28em / 1 Boom,
+    sans-serif;
+  width: 1.8em;
+  height: 1.8em;
+  transition: transform 0.45s var(--hit);
+  --star: polygon(
+    50% 0,
+    59% 17%,
+    75% 7%,
+    77% 26%,
+    96% 27%,
+    86% 43%,
+    100% 55%,
+    83% 62%,
+    88% 81%,
+    70% 78%,
+    64% 97%,
+    50% 84%,
+    36% 97%,
+    30% 78%,
+    12% 81%,
+    17% 62%,
+    0 55%,
+    14% 43%,
+    4% 27%,
+    23% 26%,
+    25% 7%,
+    41% 17%
+  );
+}
+.list .sign::before,
+.list .sign::after {
+  grid-area: 1 / 1;
+}
+.list .sign::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(var(--yellow) 0 100%);
+  clip-path: var(--star);
+}
+.list .sign::after {
+  content: "?";
+  z-index: 1;
+  translate: 0 0.03em;
+}
+.list summary:hover .sign {
+  transform: rotate(-14deg) scale(1.14);
+}
+.list [open] > summary .sign::before {
+  background: var(--red);
+}
+.list [open] > summary .sign::after {
+  content: "!";
+  color: #fff;
+}
+.reply p {
+  margin: 24px 0 14px clamp(16px, 2.4vw, 40px);
+  padding: 1.15em 1.4em 1.2em;
+  font-size: clamp(1.02rem, 0.95rem + 0.32vw, 1.2rem);
+  line-height: 1.5;
+  transform-origin: 0 40%;
+}
 @media (max-width: 860px) {
-  .talk .inside { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .who { position: relative; top: 0; display: flex; align-items: flex-end; justify-content: space-between; } .who .robot { width: 38%; margin: 0 -8px 0 0; flex: none; }
+  .talk .inside {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .who {
+    position: relative;
+    top: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .who .robot {
+    width: 38%;
+    margin: 0 -8px 0 0;
+    flex: none;
+  }
 }

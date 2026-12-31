@@ -3,25 +3,33 @@ import Foundation
 
 // People who stand in a panel: where they are, where their mouths are, and how they come along when panels move.
 
-public extension Sticker {
+extension Sticker {
     /// Where the whole picture lands on the page, before it is turned.
-    func placed(_ picture: CGSize) -> CGRect { CGRect(center: center, size: CGSize(width: width, height: width * picture.height / max(picture.width, 1))) }
+    public func placed(_ picture: CGSize) -> CGRect {
+        CGRect(center: center, size: CGSize(width: width, height: width * picture.height / max(picture.width, 1)))
+    }
 
     /// Page position of a point given in picture coordinates (0...1, from the top left).
-    func pagePoint(_ u: CGPoint, of picture: CGSize) -> CGPoint {
+    public func pagePoint(_ u: CGPoint, of picture: CGSize) -> CGPoint {
         let r = placed(picture)
         return CGPoint(x: r.minX + (flipped ? 1 - u.x : u.x) * r.width, y: r.minY + u.y * r.height).rotated(around: center, by: rotation)
     }
 
     /// Where a point of the page is in the picture.
-    func picturePoint(_ p: CGPoint, of picture: CGSize) -> CGPoint {
-        let r = placed(picture), q = p.rotated(around: center, by: -rotation), x = (q.x - r.minX) / max(r.width, 0.001)
+    public func picturePoint(_ p: CGPoint, of picture: CGSize) -> CGPoint {
+        let r = placed(picture)
+        let q = p.rotated(around: center, by: -rotation)
+        let x = (q.x - r.minX) / max(r.width, 0.001)
         return CGPoint(x: flipped ? 1 - x : x, y: (q.y - r.minY) / max(r.height, 0.001))
     }
 
     /// The box around a part of the picture, on the page.
-    func pageRect(_ r: CGRect, of picture: CGSize) -> CGRect {
-        Polygon([r.origin, CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)].map { pagePoint($0, of: picture) }).bounds
+    public func pageRect(_ r: CGRect, of picture: CGSize) -> CGRect {
+        Polygon(
+            [r.origin, CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)].map {
+                pagePoint($0, of: picture)
+            }
+        ).bounds
     }
 }
 
@@ -36,20 +44,28 @@ extension Sticker {
     /// Somebody in a panel that has changed shape. They grow with its height, so their feet stay where they were.
     func carried(from a: CGRect, to b: CGRect) -> Sticker {
         var s = self
-        s.center = center.carried(from: a, to: b); s.width = min(max(width * b.height / max(a.height, 1), 4), 6000)
+        s.center = center.carried(from: a, to: b)
+        s.width = min(max(width * b.height / max(a.height, 1), 4), 6000)
         return s
     }
 }
 
-public extension AssetStore {
+extension AssetStore {
     /// The faces of somebody standing in a panel. Where nobody can find a face, on a toy or a drawing, the top of it has to do.
-    func faces(of s: Sticker, known only: Bool = false) -> [SceneInfo.Face] {
+    public func faces(of s: Sticker, known only: Bool = false) -> [SceneInfo.Face] {
         guard let scene = only ? knownScene(s.asset) : scene(s.asset) else { return [] }
         var faces = scene.faces
         if s.who != nil {
-            if let main = faces.max(by: { $0.box.area < $1.box.area }) { faces = [main] } else {
-                let b = extent(s.asset).box, h = min(b.height * 0.4, b.width * size(s.asset).width / max(size(s.asset).height, 1))
-                faces = [.init(box: CGRect(x: b.minX + b.width * 0.15, y: b.minY, width: b.width * 0.7, height: h), mouth: CGPoint(x: b.midX, y: b.minY + h * 0.7))]
+            if let main = faces.max(by: { $0.box.area < $1.box.area }) {
+                faces = [main]
+            } else {
+                let b = extent(s.asset).box
+                let h = min(b.height * 0.4, b.width * size(s.asset).width / max(size(s.asset).height, 1))
+                faces = [
+                    .init(
+                        box: CGRect(x: b.minX + b.width * 0.15, y: b.minY, width: b.width * 0.7, height: h),
+                        mouth: CGPoint(x: b.midX, y: b.minY + h * 0.7))
+                ]
             }
         }
         let size = size(s.asset)
@@ -57,34 +73,36 @@ public extension AssetStore {
     }
 }
 
-public extension PageLayout {
+extension PageLayout {
     /// The panel something belongs to: the one somebody stands in, or the one under it.
-    func home(of e: Element) -> PlacedPanel? {
+    public func home(of e: Element) -> PlacedPanel? {
         if case .sticker(let s) = e, let p = s.within.flatMap(placed) { return p }
         return panel(near: e.center)
     }
 }
 
-public extension Page {
+extension Page {
     /// Whether there is nothing to see in a panel yet: no picture, and nobody standing in it.
-    func isEmpty(_ p: Panel) -> Bool { p.picture == nil && figures(in: p.id).isEmpty }
-    var isEmpty: Bool { root.panels.allSatisfy(isEmpty) }
+    public func isEmpty(_ p: Panel) -> Bool { p.picture == nil && figures(in: p.id).isEmpty }
+    public var isEmpty: Bool { root.panels.allSatisfy(isEmpty) }
 
     /// Puts somebody somewhere else. The tails of what they say stay on their mouth.
-    mutating func move(_ new: Sticker, picture: CGSize) {
+    public mutating func move(_ new: Sticker, picture: CGSize) {
         guard let k = elements.firstIndex(where: { $0.id == new.id }), case .sticker(let old) = elements[k] else { return }
         elements[k] = .sticker(new)
         guard let who = old.who, old.within != nil, old.within == new.within else { return }
         let reach = max(old.width, old.placed(picture).height) * 0.75
         for i in elements.indices {
             guard case .balloon(var b) = elements[i], b.speaker == who else { continue }
-            for t in b.tails.indices where b.tails[t].tip.distance(to: old.center) < reach { b.tails[t].tip = new.pagePoint(old.picturePoint(b.tails[t].tip, of: picture), of: picture) }
+            for t in b.tails.indices where b.tails[t].tip.distance(to: old.center) < reach {
+                b.tails[t].tip = new.pagePoint(old.picturePoint(b.tails[t].tip, of: picture), of: picture)
+            }
             elements[i] = .balloon(b)
         }
     }
 
     /// Everybody goes where their panel went, for when panels are swapped for others. Whoever has nowhere to go leaves.
-    mutating func rehouse(_ panels: [UUID: UUID]) {
+    public mutating func rehouse(_ panels: [UUID: UUID]) {
         elements = elements.compactMap { e in
             guard case .sticker(var s) = e, let was = s.within else { return e }
             guard let now = panels[was] else { return nil }
@@ -94,17 +112,25 @@ public extension Page {
     }
 
     /// The same page with new identities.
-    func copied() -> Page {
+    public func copied() -> Page {
         var copy = self
-        copy.id = UUID(); copy.root = root.copied()
+        copy.id = UUID()
+        copy.root = root.copied()
         copy.rehouse(Dictionary(uniqueKeysWithValues: zip(root.panels.map(\.id), copy.root.panels.map(\.id))))
         // Joined balloons have to point at their copies.
         let ids = Dictionary(uniqueKeysWithValues: copy.elements.map { ($0.id, UUID()) })
         copy.elements = copy.elements.map { e in
             switch e {
-            case .balloon(var b): b.id = ids[b.id]!; b.joinedTo = b.joinedTo.flatMap { ids[$0] }; return .balloon(b)
-            case .effect(var x): x.id = ids[x.id]!; return .effect(x)
-            case .sticker(var s): s.id = ids[s.id]!; return .sticker(s)
+            case .balloon(var b):
+                b.id = ids[b.id]!
+                b.joinedTo = b.joinedTo.flatMap { ids[$0] }
+                return .balloon(b)
+            case .effect(var x):
+                x.id = ids[x.id]!
+                return .effect(x)
+            case .sticker(var s):
+                s.id = ids[s.id]!
+                return .sticker(s)
             }
         }
         return copy

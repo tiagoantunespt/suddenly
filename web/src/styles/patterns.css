@@ -1,11 +1,50 @@
 /* What pages are printed on. Every pattern is made of the page's own ink. */
-.pattern { position: absolute; inset: 0; pointer-events: none; --p: color-mix(in oklab, currentColor 15%, transparent); --p2: color-mix(in oklab, currentColor 9%, transparent); }
-.pattern.none { display: none; }
-.pattern.dots { background: radial-gradient(circle at 50% 50%, var(--p) 0 27%, #0000 29%) 0 0 / 11px 11px, radial-gradient(circle at 50% 50%, var(--p) 0 27%, #0000 29%) 5.5px 5.5px / 11px 11px; mask-image: linear-gradient(20deg, #000 0, #0006 45%, #0000 80%); -webkit-mask-image: linear-gradient(20deg, #000 0, #0006 45%, #0000 80%); }
-.pattern.stripes { background: repeating-linear-gradient(90deg, var(--p2) 0 26px, #0000 26px 52px); }
-.pattern.grid { background: linear-gradient(var(--p2) 1px, #0000 1px) 0 0 / 28px 28px, linear-gradient(90deg, var(--p2) 1px, #0000 1px) 0 0 / 28px 28px; }
-.pattern.rays { background: repeating-conic-gradient(from 4deg at 50% 38%, var(--p2) 0 7deg, #0000 7deg 15deg); }
-.pattern.stars { background:
-  radial-gradient(1.2px 1.2px at 22px 34px, currentColor 99%, #0000), radial-gradient(1.7px 1.7px at 148px 92px, currentColor 99%, #0000), radial-gradient(1px 1px at 236px 41px, currentColor 99%, #0000), radial-gradient(1.4px 1.4px at 84px 187px, currentColor 99%, #0000), radial-gradient(1px 1px at 201px 214px, currentColor 99%, #0000), radial-gradient(1.2px 1.2px at 279px 151px, currentColor 99%, #0000);
-  background-size: 310px 260px; opacity: 0.55; }
-.pattern.specks { background: radial-gradient(1px 0.7px at 12px 17px, currentColor 99%, #0000), radial-gradient(0.6px 1.300px at 71px 43px, currentColor 99%, #0000), radial-gradient(1.400px 0.500px at 118px 88px, currentColor 99%, #0000), radial-gradient(0.800px 0.800px at 34px 121px, currentColor 99%, #0000), radial-gradient(0.500px 1px at 93px 139px, currentColor 99%, #0000); background-size: 149px 163px; opacity: 0.42; }
+.pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --p: color-mix(in oklab, currentColor 15%, transparent);
+  --p2: color-mix(in oklab, currentColor 9%, transparent);
+}
+.pattern.none {
+  display: none;
+}
+.pattern.dots {
+  background:
+    radial-gradient(circle at 50% 50%, var(--p) 0 27%, #0000 29%) 0 0 / 11px 11px,
+    radial-gradient(circle at 50% 50%, var(--p) 0 27%, #0000 29%) 5.5px 5.5px / 11px 11px;
+  mask-image: linear-gradient(20deg, #000 0, #0006 45%, #0000 80%);
+  -webkit-mask-image: linear-gradient(20deg, #000 0, #0006 45%, #0000 80%);
+}
+.pattern.stripes {
+  background: repeating-linear-gradient(90deg, var(--p2) 0 26px, #0000 26px 52px);
+}
+.pattern.grid {
+  background:
+    linear-gradient(var(--p2) 1px, #0000 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--p2) 1px, #0000 1px) 0 0 / 28px 28px;
+}
+.pattern.rays {
+  background: repeating-conic-gradient(from 4deg at 50% 38%, var(--p2) 0 7deg, #0000 7deg 15deg);
+}
+.pattern.stars {
+  background:
+    radial-gradient(1.2px 1.2px at 22px 34px, currentColor 99%, #0000),
+    radial-gradient(1.7px 1.7px at 148px 92px, currentColor 99%, #0000),
+    radial-gradient(1px 1px at 236px 41px, currentColor 99%, #0000),
+    radial-gradient(1.4px 1.4px at 84px 187px, currentColor 99%, #0000),
+    radial-gradient(1px 1px at 201px 214px, currentColor 99%, #0000),
+    radial-gradient(1.2px 1.2px at 279px 151px, currentColor 99%, #0000);
+  background-size: 310px 260px;
+  opacity: 0.55;
+}
+.pattern.specks {
+  background:
+    radial-gradient(1px 0.7px at 12px 17px, currentColor 99%, #0000),
+    radial-gradient(0.6px 1.3px at 71px 43px, currentColor 99%, #0000),
+    radial-gradient(1.4px 0.5px at 118px 88px, currentColor 99%, #0000),
+    radial-gradient(0.8px 0.8px at 34px 121px, currentColor 99%, #0000),
+    radial-gradient(0.5px 1px at 93px 139px, currentColor 99%, #0000);
+  background-size: 149px 163px;
+  opacity: 0.42;
+}

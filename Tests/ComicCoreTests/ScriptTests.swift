@@ -1,32 +1,34 @@
 import XCTest
+
 @testable import ComicCore
 
 final class ScriptTests: XCTestCase {
     let text = """
-    Title: The Long Walk
+        Title: The Long Walk
 
-    PAGE ONE
-    Panel 1
-    Wide shot: the ice at dawn.
-    It goes on forever.
-    CAPTION: Day forty.
-    PENGUIN: Are we *there* yet?
-    REX (off-panel, shouting): "KEEP WALKING"
-    SFX: KRAKK
+        PAGE ONE
+        Panel 1
+        Wide shot: the ice at dawn.
+        It goes on forever.
+        CAPTION: Day forty.
+        PENGUIN: Are we *there* yet?
+        REX (off-panel, shouting): "KEEP WALKING"
+        SFX: KRAKK
 
-    Panel 2 - Close on Penguin.
-    Penguin (thinking): He always says that.
-    RADIO (radio): Weather at eleven: more of the same.
+        Panel 2 - Close on Penguin.
+        Penguin (thinking): He always says that.
+        RADIO (radio): Weather at eleven: more of the same.
 
-    Page 2
-    MIA: (I think he heard us.)
-    """
+        Page 2
+        MIA: (I think he heard us.)
+        """
 
     func testReadsAScript() {
         let s = Script(parsing: text)
         XCTAssertEqual(s.title, "The Long Walk")
         XCTAssertEqual(s.pages.map(\.panels.count), [2, 1])
-        let one = s.pages[0].panels[0], two = s.pages[0].panels[1]
+        let one = s.pages[0].panels[0]
+        let two = s.pages[0].panels[1]
         XCTAssertEqual(one.description, "Wide shot: the ice at dawn. It goes on forever.")
         XCTAssertEqual(one.lines.map(\.kind), [.balloon(.caption), .balloon(.speech), .balloon(.shout), .effect])
         XCTAssertEqual(one.lines[2].text, "KEEP WALKING")
@@ -41,11 +43,13 @@ final class ScriptTests: XCTestCase {
     func testWritingAndReadingAgainChangesNothing() {
         let once = Script(parsing: text)
         XCTAssertEqual(Script(parsing: once.text).text, once.text)
-        XCTAssertEqual(Script(parsing: once.text).pages.map { $0.panels.map(\.lines.count) }, once.pages.map { $0.panels.map(\.lines.count) })
+        XCTAssertEqual(
+            Script(parsing: once.text).pages.map { $0.panels.map(\.lines.count) }, once.pages.map { $0.panels.map(\.lines.count) })
     }
 
     func testOrdinaryWritingIsNotMistakenForDialogue() {
-        let s = Script(parsing: "Panel 1: Panels of light fall on the floor.\nShe stops. The clock says 6:40.\nThere are two of them: both asleep.")
+        let s = Script(
+            parsing: "Panel 1: Panels of light fall on the floor.\nShe stops. The clock says 6:40.\nThere are two of them: both asleep.")
         XCTAssertEqual(s.pages[0].panels.count, 1)
         XCTAssertTrue(s.pages[0].panels[0].lines.isEmpty)
         XCTAssertTrue(s.pages[0].panels[0].description.contains("6:40"))
@@ -86,26 +90,31 @@ final class ScriptTests: XCTestCase {
 
     func testATitleOnTheFirstLine() {
         let titled = Script(parsing: "The Keeper\nby Someone\n\nPAGE 1\nPANEL 1: Night.\nMIA: Hi.")
-        XCTAssertEqual(titled.title, "The Keeper"); XCTAssertEqual(titled.pages.count, 1); XCTAssertEqual(titled.pages[0].panels.map(\.description), ["Night."])
+        XCTAssertEqual(titled.title, "The Keeper")
+        XCTAssertEqual(titled.pages.count, 1)
+        XCTAssertEqual(titled.pages[0].panels.map(\.description), ["Night."])
         XCTAssertEqual(Script(parsing: "TITLE: Real\nDraft two\nPANEL 1: Night.").title, "Real")
         let loose = Script(parsing: "Two people on a hill.\nMIA: Hi.")
-        XCTAssertEqual(loose.title, ""); XCTAssertEqual(loose.pages[0].panels[0].description, "Two people on a hill."); XCTAssertEqual(loose.lineCount, 1)
+        XCTAssertEqual(loose.title, "")
+        XCTAssertEqual(loose.pages[0].panels[0].description, "Two people on a hill.")
+        XCTAssertEqual(loose.lineCount, 1)
         XCTAssertEqual(Script(parsing: "Just a thought").pages[0].panels[0].description, "Just a thought")
     }
 
     func testMarksFollowTheParser() {
         let text = """
-        The Keeper
+            The Keeper
 
-          PAGE 1 - Night
-        PANEL 1: A rock. Émile’s 🐈 waits.
-        CAPTION: It was *late*.
-        Sfx: KLANG
+              PAGE 1 - Night
+            PANEL 1: A rock. Émile’s 🐈 waits.
+            CAPTION: It was *late*.
+            Sfx: KLANG
 
-        MIA (thinking): *No* fish, *no* deal.
-            None at all.
-        """
-        let all = text as NSString, marks = Script.marks(in: text)
+            MIA (thinking): *No* fish, *no* deal.
+                None at all.
+            """
+        let all = text as NSString
+        let marks = Script.marks(in: text)
         func words(_ k: ScriptMark.Kind) -> [String] { marks.filter { $0.kind == k }.map { all.substring(with: $0.range) } }
         XCTAssertEqual(words(.title), ["The Keeper"])
         XCTAssertEqual(words(.page), ["PAGE 1 - "])
@@ -121,7 +130,8 @@ final class ScriptTests: XCTestCase {
         var dice = Dice(7)
         let bits = ["PAGE", "PANEL 2:", "\n", " ", ":", "*", "**", "MIA: ", "🐈", "é", "\t", "\r\n", "(", ")", "SFX:", "\u{2028}", "words"]
         for _ in 0..<400 {
-            let text = (0..<Int(dice.next() * 24)).map { _ in bits[Int(dice.next() * Double(bits.count))] }.joined(), length = (text as NSString).length
+            let text = (0..<Int(dice.next() * 24)).map { _ in bits[Int(dice.next() * Double(bits.count))] }.joined()
+            let length = (text as NSString).length
             for m in Script.marks(in: text) { XCTAssertLessThanOrEqual(NSMaxRange(m.range), length, text.debugDescription) }
         }
     }

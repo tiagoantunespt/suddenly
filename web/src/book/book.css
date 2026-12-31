@@ -1,68 +1,324 @@
 /* The cover swings by itself: were the whole transform animated, a book getting thicker would swallow its cover on the way. */
-@property --open { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
-.book { position: relative; transition: --open 0.75s var(--out); width: var(--w); height: var(--h); perspective: calc(var(--w) * 5.2); flex: none; --open: 0deg; --s: 1; -webkit-user-select: none; user-select: none; }
-.book.rtl { --s: -1; }
-.book > .body { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--lean-x, 0deg)) rotateY(calc(var(--turn) * var(--s) + var(--lean-y, 0deg))); transition: transform 0.7s var(--out); }
-.book.lively:hover > .body { transition-duration: 0.25s; }
-.book .side, .book .leaves, .book .edge { position: absolute; }
-.book .side { inset: 0; }
+@property --open {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+.book {
+  position: relative;
+  transition: --open 0.75s var(--out);
+  width: var(--w);
+  height: var(--h);
+  perspective: calc(var(--w) * 5.2);
+  flex: none;
+  --open: 0deg;
+  --s: 1;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.book.rtl {
+  --s: -1;
+}
+.book > .body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--lean-x, 0deg)) rotateY(calc(var(--turn) * var(--s) + var(--lean-y, 0deg)));
+  transition: transform 0.7s var(--out);
+}
+.book.lively:hover > .body {
+  transition-duration: 0.25s;
+}
+.book .side,
+.book .leaves,
+.book .edge {
+  position: absolute;
+}
+.book .side {
+  inset: 0;
+}
 
-.book .front { transform-origin: 0 50%; transform: translateZ(calc(var(--d) / 2)) rotateY(var(--open)); transform-style: preserve-3d; }
-.book.rtl .front { transform-origin: 100% 50%; }
-.book .cover { display: block; width: 100%; height: 100%; backface-visibility: hidden; background: #fff; }
-.book .inside { position: absolute; inset: 0; background: linear-gradient(90deg, #0000 80%, #0002), #f3ebdc; transform: rotateY(180deg); backface-visibility: hidden; }
-.book .first { transform: translateZ(calc(var(--d) / 2 - 0.6px)); background: #fff; overflow: hidden; }
-.book .first img { width: 100%; height: 100%; object-fit: cover; }
-.book .first::after { content: ''; position: absolute; inset: 0; background: linear-gradient(calc(90deg * var(--s)), #0005, #0001 14%, #0000 34%); }
-.book .rear { transform: translateZ(calc(var(--d) / -2)) rotateY(180deg); background: var(--spine); backface-visibility: hidden; }
-.book .spine { width: var(--d); right: auto; transform: translateX(-50%) rotateY(-90deg); background: var(--spine); backface-visibility: hidden; }
-.book.rtl .spine { left: auto; right: 0; transform: translateX(50%) rotateY(90deg); }
-.book .spine svg { width: 100%; height: 100%; display: block; }
-.book .spine::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0003, #fff3 28%, #0000 55%, #0002); }
+.book .front {
+  transform-origin: 0 50%;
+  transform: translateZ(calc(var(--d) / 2)) rotateY(var(--open));
+  transform-style: preserve-3d;
+}
+.book.rtl .front {
+  transform-origin: 100% 50%;
+}
+.book .cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  background: #fff;
+}
+.book .inside {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0000 80%, #0002), #f3ebdc;
+  transform: rotateY(180deg);
+  backface-visibility: hidden;
+}
+.book .first {
+  transform: translateZ(calc(var(--d) / 2 - 0.6px));
+  background: #fff;
+  overflow: hidden;
+}
+.book .first img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.book .first::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(calc(90deg * var(--s)), #0005, #0001 14%, #0000 34%);
+}
+.book .rear {
+  transform: translateZ(calc(var(--d) / -2)) rotateY(180deg);
+  background: var(--spine);
+  backface-visibility: hidden;
+}
+.book .spine {
+  width: var(--d);
+  right: auto;
+  transform: translateX(-50%) rotateY(-90deg);
+  background: var(--spine);
+  backface-visibility: hidden;
+}
+.book.rtl .spine {
+  left: auto;
+  right: 0;
+  transform: translateX(50%) rotateY(90deg);
+}
+.book .spine svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.book .spine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0003, #fff3 28%, #0000 55%, #0002);
+}
 
 /* What it says on the back. */
-.book .blurb { position: absolute; inset: 0; padding: 9% 9% 7%; display: flex; flex-direction: column; gap: 5%; font: 500 calc(var(--w) * 0.043)/1.42 'Schibsted Grotesk Variable', sans-serif; overflow: hidden; }
-.book .blurb > strong { font-size: 2.05em; line-height: 1.02; text-wrap: balance; }
-.book .blurb > p { white-space: pre-line; flex: 1; min-height: 0; overflow: hidden; }
-.book .blurb footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 8%; margin-top: auto; }
-.book .blurb small { font-size: 0.86em; white-space: pre-line; opacity: 0.86; }
-.book .blurb svg { width: 36%; height: auto; flex: none; }
+.book .blurb {
+  position: absolute;
+  inset: 0;
+  padding: 9% 9% 7%;
+  display: flex;
+  flex-direction: column;
+  gap: 5%;
+  font:
+    500 calc(var(--w) * 0.043) / 1.42 "Schibsted Grotesk Variable",
+    sans-serif;
+  overflow: hidden;
+}
+.book .blurb > strong {
+  font-size: 2.05em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.book .blurb > p {
+  white-space: pre-line;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.book .blurb footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8%;
+  margin-top: auto;
+}
+.book .blurb small {
+  font-size: 0.86em;
+  white-space: pre-line;
+  opacity: 0.86;
+}
+.book .blurb svg {
+  width: 36%;
+  height: auto;
+  flex: none;
+}
 
 /* The pages between the covers. */
-.book .leaves { inset: 0; transform-style: preserve-3d; --in: 0px; }
-.book .edge.fore { top: var(--in); bottom: var(--in); width: calc(var(--d) - 1px); right: var(--in); transform: translateX(50%) rotateY(90deg); background: repeating-linear-gradient(90deg, #fbf8f1 0 1px, #d9d3c5 1px 2px); }
-.book.rtl .edge.fore { right: auto; left: var(--in); transform: translateX(-50%) rotateY(-90deg); }
-.book .edge.high, .book .edge.low { left: 1px; right: var(--in); height: calc(var(--d) - 1px); background: repeating-linear-gradient(0deg, #fbf8f1 0 1px, #d9d3c5 1px 2px); }
-.book .edge.high { top: var(--in); transform: translateY(-50%) rotateX(90deg); }
-.book .edge.low { bottom: var(--in); transform: translateY(50%) rotateX(-90deg); }
+.book .leaves {
+  inset: 0;
+  transform-style: preserve-3d;
+  --in: 0px;
+}
+.book .edge.fore {
+  top: var(--in);
+  bottom: var(--in);
+  width: calc(var(--d) - 1px);
+  right: var(--in);
+  transform: translateX(50%) rotateY(90deg);
+  background: repeating-linear-gradient(90deg, #fbf8f1 0 1px, #d9d3c5 1px 2px);
+}
+.book.rtl .edge.fore {
+  right: auto;
+  left: var(--in);
+  transform: translateX(-50%) rotateY(-90deg);
+}
+.book .edge.high,
+.book .edge.low {
+  left: 1px;
+  right: var(--in);
+  height: calc(var(--d) - 1px);
+  background: repeating-linear-gradient(0deg, #fbf8f1 0 1px, #d9d3c5 1px 2px);
+}
+.book .edge.high {
+  top: var(--in);
+  transform: translateY(-50%) rotateX(90deg);
+}
+.book .edge.low {
+  bottom: var(--in);
+  transform: translateY(50%) rotateX(-90deg);
+}
 
 /* A crease where the front bends, and light that slides over it. */
-.book .light { position: absolute; inset: 0; pointer-events: none; backface-visibility: hidden; background: linear-gradient(calc(90deg * var(--s)), #0000 0, #0000 2.2%, #0000002e 3.6%, #ffffff38 4.6%, #0000 7%); }
-.book.gloss .light::after { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, #fff0 34%, #ffffff3d 46%, #ffffff14 52%, #fff0 62%); background-size: 260% 100%; background-position: calc(50% - var(--shine, 0) * 90%) 0; transition: background-position 0.4s var(--out); }
-.book.worn .light::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 calc(var(--w) * 0.09) #8a6a3a59, inset 0 0 calc(var(--w) * 0.012) #fff9; background: linear-gradient(127deg, #fff0 86.6%, #fff8 87%, #0002 87.5%, #fff0 88.4%), linear-gradient(31deg, #fff0 91.6%, #fff6 92%, #0002 92.6%, #fff0 93.4%), linear-gradient(90deg, #fff0 9%, #fff4 9.4%, #0001 10%, #fff0 10.6%); }
+.book .light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  backface-visibility: hidden;
+  background: linear-gradient(calc(90deg * var(--s)), #0000 0, #0000 2.2%, #0000002e 3.6%, #ffffff38 4.6%, #0000 7%);
+}
+.book.gloss .light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, #fff0 34%, #ffffff3d 46%, #ffffff14 52%, #fff0 62%);
+  background-size: 260% 100%;
+  background-position: calc(50% - var(--shine, 0) * 90%) 0;
+  transition: background-position 0.4s var(--out);
+}
+.book.worn .light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 calc(var(--w) * 0.09) #8a6a3a59,
+    inset 0 0 calc(var(--w) * 0.012) #fff9;
+  background:
+    linear-gradient(127deg, #fff0 86.6%, #fff8 87%, #0002 87.5%, #fff0 88.4%),
+    linear-gradient(31deg, #fff0 91.6%, #fff6 92%, #0002 92.6%, #fff0 93.4%),
+    linear-gradient(90deg, #fff0 9%, #fff4 9.4%, #0001 10%, #fff0 10.6%);
+}
 
-.book .ground { position: absolute; left: 4%; right: -7%; bottom: -3.5%; height: 9%; background: radial-gradient(50% 50% at 50% 50%, #14121a80, #14121a26 55%, #0000); filter: blur(calc(var(--w) * 0.018)); transform-origin: 0 100%; }
-.book.rtl .ground { left: -7%; right: 4%; }
+.book .ground {
+  position: absolute;
+  left: 4%;
+  right: -7%;
+  bottom: -3.5%;
+  height: 9%;
+  background: radial-gradient(50% 50% at 50% 50%, #14121a80, #14121a26 55%, #0000);
+  filter: blur(calc(var(--w) * 0.018));
+  transform-origin: 0 100%;
+}
+.book.rtl .ground {
+  left: -7%;
+  right: 4%;
+}
 
 /* Bindings */
-.book.floppy:not(.thick) .spine::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#0000 21%, #8d8b95 21% 24%, #0000 24% 76%, #8d8b95 76% 79%, #0000 79%); }
-.book.hardcover .leaves { --in: calc(var(--w) * 0.018); }
-.book.hardcover .front::before { content: ''; position: absolute; z-index: 1; top: 0; bottom: 0; left: 0; width: 9%; background: linear-gradient(90deg, #0004, #fff2 40%, #0003 88%, #0000), var(--spine); backface-visibility: hidden; }
-.book.hardcover.rtl .front::before { left: auto; right: 0; transform: scaleX(-1); }
-.book.hardcover .first { inset: calc(var(--w) * 0.018) calc(var(--w) * 0.018) calc(var(--w) * 0.018) 0; }
-.book.hardcover .cover { border-radius: 0 calc(var(--w) * 0.012) calc(var(--w) * 0.012) 0; }
-.book.zine .front { rotate: 0.5deg; }
-.book.zine .cover { filter: contrast(1.05); }
-.book.spiral .front, .book.spiral .first { left: 0; }
-.book .rings { position: absolute; left: calc(var(--w) * -0.03); top: 2%; bottom: 2%; width: calc(var(--w) * 0.075); display: flex; flex-direction: column; justify-content: space-between; transform: translateZ(calc(var(--d) / 2 + 1px)); }
-.book.rtl .rings { left: auto; right: calc(var(--w) * -0.03); }
-.book .rings i { height: calc(var(--w) * 0.02); border-radius: 99px; background: linear-gradient(#fff, #9b99a6 45%, #4b4958); box-shadow: 0 1px 1px #0005; }
+.book.floppy:not(.thick) .spine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0000 21%, #8d8b95 21% 24%, #0000 24% 76%, #8d8b95 76% 79%, #0000 79%);
+}
+.book.hardcover .leaves {
+  --in: calc(var(--w) * 0.018);
+}
+.book.hardcover .front::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 9%;
+  background: linear-gradient(90deg, #0004, #fff2 40%, #0003 88%, #0000), var(--spine);
+  backface-visibility: hidden;
+}
+.book.hardcover.rtl .front::before {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+}
+.book.hardcover .first {
+  inset: calc(var(--w) * 0.018) calc(var(--w) * 0.018) calc(var(--w) * 0.018) 0;
+}
+.book.hardcover .cover {
+  border-radius: 0 calc(var(--w) * 0.012) calc(var(--w) * 0.012) 0;
+}
+.book.zine .front {
+  rotate: 0.5deg;
+}
+.book.zine .cover {
+  filter: contrast(1.05);
+}
+.book.spiral .front,
+.book.spiral .first {
+  left: 0;
+}
+.book .rings {
+  position: absolute;
+  left: calc(var(--w) * -0.03);
+  top: 2%;
+  bottom: 2%;
+  width: calc(var(--w) * 0.075);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transform: translateZ(calc(var(--d) / 2 + 1px));
+}
+.book.rtl .rings {
+  left: auto;
+  right: calc(var(--w) * -0.03);
+}
+.book .rings i {
+  height: calc(var(--w) * 0.02);
+  border-radius: 99px;
+  background: linear-gradient(#fff, #9b99a6 45%, #4b4958);
+  box-shadow: 0 1px 1px #0005;
+}
 
 /* Picked up: it turns to you and lets you peek inside. */
-.book.open, a:hover > .book.peeks, a:focus-visible > .book.peeks { --open: -68deg; }
-.book.rtl.open, a:hover > .book.rtl.peeks, a:focus-visible > .book.rtl.peeks { --open: 68deg; }
-.turntable { cursor: grab; touch-action: pan-y; }
-.turntable:active { cursor: grabbing; }
-.turntable .book > .body { transition: none; }
+.book.open,
+a:hover > .book.peeks,
+a:focus-visible > .book.peeks {
+  --open: -68deg;
+}
+.book.rtl.open,
+a:hover > .book.rtl.peeks,
+a:focus-visible > .book.rtl.peeks {
+  --open: 68deg;
+}
+.turntable {
+  cursor: grab;
+  touch-action: pan-y;
+}
+.turntable:active {
+  cursor: grabbing;
+}
+.turntable .book > .body {
+  transition: none;
+}
 
-@media (prefers-reduced-motion: reduce) { .book, .book > .body { transition: none; } a:hover > .book.peeks { --open: 0deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .book > .body {
+    transition: none;
+  }
+  a:hover > .book.peeks {
+    --open: 0deg;
+  }
+}

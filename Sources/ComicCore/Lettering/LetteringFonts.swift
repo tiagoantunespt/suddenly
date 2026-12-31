@@ -8,13 +8,18 @@ public enum Bundled {
     public static let app: Bundle? = {
         if Bundle.main.bundleURL.pathExtension == "app" { return Bundle.main }
         let here = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])).resolvingSymlinksInPath()
-        let around = sequence(first: here) { $0.path == "/" ? nil : $0.deletingLastPathComponent() }.first { $0.pathExtension == "app" }.flatMap(Bundle.init)
+        let around = sequence(first: here) { $0.path == "/" ? nil : $0.deletingLastPathComponent() }.first { $0.pathExtension == "app" }
+            .flatMap(Bundle.init)
         // Tests run inside Xcode, which is an app too.
         return around?.url(forResource: "Suddenly_ComicCore", withExtension: "bundle") == nil ? nil : around
     }()
 
     public static func url(_ path: String) -> URL? {
-        let roots = [app?.resourceURL?.appendingPathComponent("Suddenly_ComicCore.bundle"), Bundle.main.resourceURL, Bundle.main.resourceURL?.appendingPathComponent("Suddenly_ComicCore.bundle"), Bundle.main.bundleURL.appendingPathComponent("Suddenly_ComicCore.bundle")]
+        let roots = [
+            app?.resourceURL?.appendingPathComponent("Suddenly_ComicCore.bundle"), Bundle.main.resourceURL,
+            Bundle.main.resourceURL?.appendingPathComponent("Suddenly_ComicCore.bundle"),
+            Bundle.main.bundleURL.appendingPathComponent("Suddenly_ComicCore.bundle"),
+        ]
         for root in roots.compactMap({ $0 }) {
             for candidate in [root.appendingPathComponent(path), root.appendingPathComponent("Contents/Resources/\(path)")]
             where FileManager.default.fileExists(atPath: candidate.path) { return candidate }
@@ -33,12 +38,20 @@ public enum LetteringFonts {
     public static func register() { _ = once }
 
     private static let once: Void = {
-        guard let folder = Bundled.url("Fonts"), let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+        guard let folder = Bundled.url("Fonts"),
+            let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        else { return }
         for f in files where f.pathExtension == "ttf" { CTFontManagerRegisterFontsForURL(f as CFURL, .process, nil) }
     }()
 
-    public static let families: [String] = installed([defaultFamily, "Chalkboard SE", "Comic Sans MS", "Marker Felt", "Noteworthy", "Bradley Hand", "American Typewriter", "Futura", "Helvetica Neue"])
-    public static let effectFamilies: [String] = installed([effectFamily, defaultFamily, "Impact", "Phosphate", "Marker Felt", "Futura", "Chalkduster", "American Typewriter", "Didot", "Zapfino"])
+    public static let families: [String] = installed([
+        defaultFamily, "Chalkboard SE", "Comic Sans MS", "Marker Felt", "Noteworthy", "Bradley Hand", "American Typewriter", "Futura",
+        "Helvetica Neue",
+    ])
+    public static let effectFamilies: [String] = installed([
+        effectFamily, defaultFamily, "Impact", "Phosphate", "Marker Felt", "Futura", "Chalkduster", "American Typewriter", "Didot",
+        "Zapfino",
+    ])
 
     private static func installed(_ names: [String]) -> [String] {
         register()
@@ -60,7 +73,10 @@ public enum LetteringFonts {
         if italic { traits.insert(.italicFontMask) }
         let weight = bold ? 9 : 5
         if let f = NSFontManager.shared.font(withFamily: family, traits: traits, weight: weight, size: size)
-            ?? NSFontManager.shared.font(withFamily: family, traits: [], weight: weight, size: size) { return f as CTFont }
+            ?? NSFontManager.shared.font(withFamily: family, traits: [], weight: weight, size: size)
+        {
+            return f as CTFont
+        }
         return CTFontCreateWithName("SuddenlyLetters-Regular" as CFString, size, nil)
     }
 }
@@ -72,7 +88,10 @@ public enum LetteringRules {
     public static func capitals(_ text: String, alternates: Bool) -> String {
         let upper = text.uppercased()
         guard alternates else { return upper }
-        var out = "", word = "", recent: [Character: Int] = [:], position = 0
+        var out = ""
+        var word = ""
+        var recent: [Character: Int] = [:]
+        var position = 0
         func flush() {
             guard !word.isEmpty else { return }
             let bare = word.trimmingCharacters(in: CharacterSet.letters.inverted)
@@ -87,12 +106,20 @@ public enum LetteringRules {
                     let useSmall = (recent[c].map { position - abs($0) < 9 && $0 > 0 }) ?? false
                     recent[c] = useSmall ? -position : position
                     out += useSmall ? c.lowercased() : String(c)
-                } else { out.append(c) }
+                } else {
+                    out.append(c)
+                }
             }
             word = ""
         }
         for c in upper {
-            if c.isWhitespace { flush(); out.append(c); position += 1 } else { word.append(c) }
+            if c.isWhitespace {
+                flush()
+                out.append(c)
+                position += 1
+            } else {
+                word.append(c)
+            }
         }
         flush()
         return out
@@ -100,12 +127,17 @@ public enum LetteringRules {
 
     /// Splits `text` into plain and *stressed* runs.
     public static func runs(_ text: String) -> [(text: String, stressed: Bool)] {
-        var out: [(String, Bool)] = [], current = "", stressed = false
+        var out: [(String, Bool)] = []
+        var current = ""
+        var stressed = false
         scan(text) { c, _, isMark in
             if isMark {
                 if !current.isEmpty { out.append((current, stressed)) }
-                current = ""; stressed.toggle()
-            } else { current.append(c) }
+                current = ""
+                stressed.toggle()
+            } else {
+                current.append(c)
+            }
         }
         if !current.isEmpty { out.append((current, stressed)) }
         return out
@@ -121,9 +153,11 @@ public enum LetteringRules {
     /// Walks through `text`, telling stars that mark stress from stars that are just stars.
     private static func scan(_ text: String, _ body: (Character, Int, Bool) -> Void) {
         let chars = Array(text)
-        var stressed = false, at = 0
+        var stressed = false
+        var at = 0
         for (i, c) in chars.enumerated() {
-            let isMark = c == "*" && (stressed || (i + 1 < chars.count && !chars[i + 1].isWhitespace && chars[(i + 1)...].dropFirst().contains("*")))
+            let isMark =
+                c == "*" && (stressed || (i + 1 < chars.count && !chars[i + 1].isWhitespace && chars[(i + 1)...].dropFirst().contains("*")))
             if isMark { stressed.toggle() }
             body(c, at, isMark)
             at += c.utf16.count

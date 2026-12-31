@@ -1,23 +1,124 @@
 /* The bar on top. It folds up while someone reads on, and opens again on the way back. */
-.bar { position: fixed; z-index: 50; top: calc(var(--gutter) + 14px); left: calc(var(--gutter) + 16px); right: calc(var(--gutter) + 16px); display: flex; align-items: center; gap: 10px; pointer-events: none; }
-.bar > * { pointer-events: auto; }
-.home { position: relative; z-index: 2; width: 52px; height: 52px; flex: none; border-radius: 14px; transition: transform .5s var(--hit); }
-.home:hover { transform: rotate(-7deg) scale(1.07); }
-.bar nav { display: flex; gap: 7px; }
-.bar nav a { font: 700 1.02rem/1 Letters, sans-serif; text-decoration: none; background: #fff; border: 3px solid var(--ink); padding: 0.72em 0.85em 0.62em; transition: background .15s, transform .25s var(--hit); }
-.bar nav a:hover { background: var(--yellow); transform: rotate(-2deg) translateY(-2px); }
-.bar .more { width: 48px; height: 48px; display: grid; place-items: center; background: #fff; border: 3px solid var(--ink); visibility: hidden; position: absolute; left: 62px; transform: scale(0); transition: background .15s; }
-.bar .more:hover { background: var(--yellow); }
-.bar .more svg { width: 24px; height: 24px; }
-.bar .in { margin-left: auto; font: 700 1.02rem/1 Letters, sans-serif; text-decoration: none; background: #fff; border: 3px solid var(--ink); padding: 0.72em 0.85em 0.62em; transition: background .15s; }
-.bar .in:hover { background: var(--yellow); }
-.bar .in[hidden] { display: none; } .bar .in[hidden] + .get { margin-left: auto; }
-@media (max-width: 900px) {
-  .bar { top: calc(var(--gutter) + 9px); left: calc(var(--gutter) + 10px); right: calc(var(--gutter) + 10px); }
-  .home, .home img { width: 44px; height: 44px; }
-  .bar nav { position: absolute; top: 56px; left: 0; flex-direction: column; align-items: flex-start; visibility: hidden; }
-  .bar nav a { font-size: 1.15rem; }
-  .bar .get { font-size: 0.95rem; }
-  .bar .more { visibility: visible; transform: none; width: 44px; height: 44px; left: 52px; }
+.bar {
+  position: fixed;
+  z-index: 50;
+  top: calc(var(--gutter) + 14px);
+  left: calc(var(--gutter) + 16px);
+  right: calc(var(--gutter) + 16px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
 }
-.arriving .bar { opacity: 0; pointer-events: none; }
+.bar > * {
+  pointer-events: auto;
+}
+.home {
+  position: relative;
+  z-index: 2;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 14px;
+  transition: transform 0.5s var(--hit);
+}
+.home:hover {
+  transform: rotate(-7deg) scale(1.07);
+}
+.bar nav {
+  display: flex;
+  gap: 7px;
+}
+.bar nav a {
+  font:
+    700 1.02rem / 1 Letters,
+    sans-serif;
+  text-decoration: none;
+  background: #fff;
+  border: 3px solid var(--ink);
+  padding: 0.72em 0.85em 0.62em;
+  transition:
+    background 0.15s,
+    transform 0.25s var(--hit);
+}
+.bar nav a:hover {
+  background: var(--yellow);
+  transform: rotate(-2deg) translateY(-2px);
+}
+.bar .more {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 3px solid var(--ink);
+  visibility: hidden;
+  position: absolute;
+  left: 62px;
+  transform: scale(0);
+  transition: background 0.15s;
+}
+.bar .more:hover {
+  background: var(--yellow);
+}
+.bar .more svg {
+  width: 24px;
+  height: 24px;
+}
+.bar .in {
+  margin-left: auto;
+  font:
+    700 1.02rem / 1 Letters,
+    sans-serif;
+  text-decoration: none;
+  background: #fff;
+  border: 3px solid var(--ink);
+  padding: 0.72em 0.85em 0.62em;
+  transition: background 0.15s;
+}
+.bar .in:hover {
+  background: var(--yellow);
+}
+.bar .in[hidden] {
+  display: none;
+}
+.bar .in[hidden] + .get {
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .bar {
+    top: calc(var(--gutter) + 9px);
+    left: calc(var(--gutter) + 10px);
+    right: calc(var(--gutter) + 10px);
+  }
+  .home,
+  .home img {
+    width: 44px;
+    height: 44px;
+  }
+  .bar nav {
+    position: absolute;
+    top: 56px;
+    left: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    visibility: hidden;
+  }
+  .bar nav a {
+    font-size: 1.15rem;
+  }
+  .bar .get {
+    font-size: 0.95rem;
+  }
+  .bar .more {
+    visibility: visible;
+    transform: none;
+    width: 44px;
+    height: 44px;
+    left: 52px;
+  }
+}
+.arriving .bar {
+  opacity: 0;
+  pointer-events: none;
+}

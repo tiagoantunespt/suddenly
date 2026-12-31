@@ -63,14 +63,22 @@ struct Row {
 
 fn plus_months(t: OffsetDateTime, n: i32) -> OffsetDateTime {
     let total = t.year() * 12 + t.month() as i32 - 1 + n;
-    let (year, month) = (total.div_euclid(12), Month::try_from(total.rem_euclid(12) as u8 + 1).expect("1 to 12"));
+    let (year, month) = (
+        total.div_euclid(12),
+        Month::try_from(total.rem_euclid(12) as u8 + 1).expect("1 to 12"),
+    );
     let day = t.day().min(month.length(year));
-    t.replace_day(1).and_then(|t| t.replace_year(year)).and_then(|t| t.replace_month(month)).and_then(|t| t.replace_day(day)).unwrap_or(t)
+    t.replace_day(1)
+        .and_then(|t| t.replace_year(year))
+        .and_then(|t| t.replace_month(month))
+        .and_then(|t| t.replace_day(day))
+        .unwrap_or(t)
 }
 
 /// Pictures come every month, also when someone pays by the year. Finds the month we are in.
 fn month_around(start: OffsetDateTime, now: OffsetDateTime) -> (OffsetDateTime, OffsetDateTime) {
-    let mut n = ((now.year() - start.year()) * 12 + now.month() as i32 - start.month() as i32).max(0);
+    let mut n =
+        ((now.year() - start.year()) * 12 + now.month() as i32 - start.month() as i32).max(0);
     if n > 0 && plus_months(start, n) > now {
         n -= 1;
     }
@@ -85,7 +93,11 @@ pub async fn allowance(app: &App, who: Uuid) -> Reply<Allowance> {
     let row: Option<Row> = sqlx::query_as("select plan, every, status, starts_at, ends_at, ending, frozen from private.subscriptions where user_id = $1").bind(who).fetch_optional(&app.db).await?;
     let plans = &app.config.plans;
     let now = OffsetDateTime::now_utc();
-    let paid = row.as_ref().filter(|r| ["active", "trialing"].contains(&r.status.as_str())).and_then(|r| plans.get(&r.plan)).filter(|p| p.month > 0);
+    let paid = row
+        .as_ref()
+        .filter(|r| ["active", "trialing"].contains(&r.status.as_str()))
+        .and_then(|r| plans.get(&r.plan))
+        .filter(|p| p.month > 0);
     let (plan, since, until) = match (paid, row.as_ref().and_then(|r| r.starts_at)) {
         (Some(p), Some(start)) => {
             let (a, b) = month_around(start, now);
@@ -123,14 +135,41 @@ pub async fn plans(State(app): Ctx) -> Json<Value> {
 // MARK: Asking Stripe
 
 /// Stripe takes forms, with nested names like `line_items[0][price]`.
-pub async fn stripe(http: &reqwest::Client, c: &Config, method: reqwest::Method, path: &str, form: &[(String, String)], once: Option<String>) -> Reply<Value> {
-    let Some(key) = &c.stripe_key else { return Err(problem(503, "not_set_up", "This server can’t take payments yet (STRIPE_KEY).")) };
-    let mut r = http.request(method.clone(), format!("{}/v1/{path}", c.stripe_url)).bearer_auth(key).header("Stripe-Version", VERSION).timeout(Duration::from_secs(25));
-    r = if method == reqwest::Method::GET { r.query(form) } else { r.form(form) };
+pub async fn stripe(
+    http: &reqwest::Client,
+    c: &Config,
+    method: reqwest::Method,
+    path: &str,
+    form: &[(String, String)],
+    once: Option<String>,
+) -> Reply<Value> {
+    let Some(key) = &c.stripe_key else {
+        return Err(problem(
+            503,
+            "not_set_up",
+            "This server can’t take payments yet (STRIPE_KEY).",
+        ));
+    };
+    let mut r = http
+        .request(method.clone(), format!("{}/v1/{path}", c.stripe_url))
+        .bearer_auth(key)
+        .header("Stripe-Version", VERSION)
+        .timeout(Duration::from_secs(25));
+    r = if method == reqwest::Method::GET {
+        r.query(form)
+    } else {
+        r.form(form)
+    };
     if let Some(k) = once {
         r = r.header("Idempotency-Key", k);
     }
-    let away = || problem(502, "stripe_away", "The payment page can’t be reached right now. Try again in a moment.");
+    let away = || {
+        problem(
+            502,
+            "stripe_away",
+            "The payment page can’t be reached right now. Try again in a moment.",
+        )
+    };
     let a = r.send().await.map_err(|e| {
         tracing::error!("stripe: {}", e.without_url());
         away()
@@ -140,12 +179,19 @@ pub async fn stripe(http: &reqwest::Client, c: &Config, method: reqwest::Method,
     if ok {
         return Ok(root);
     }
-    tracing::error!("stripe refused {path}: {} {}", root["error"]["code"], root["error"]["message"]);
+    tracing::error!(
+        "stripe refused {path}: {} {}",
+        root["error"]["code"],
+        root["error"]["message"]
+    );
     Err(away())
 }
 
 fn f(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-    pairs.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+    pairs
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
 }
 
 fn product(plan: &str) -> String {
@@ -157,12 +203,32 @@ fn lookup(plan: &str, every: &str) -> String {
 }
 
 async fn customer(app: &App, who: Uuid) -> Reply<String> {
-    if let Some((Some(id),)) = sqlx::query_as::<_, (Option<String>,)>("select customer from private.subscriptions where user_id = $1").bind(who).fetch_optional(&app.db).await? {
+    if let Some((Some(id),)) = sqlx::query_as::<_, (Option<String>,)>(
+        "select customer from private.subscriptions where user_id = $1",
+    )
+    .bind(who)
+    .fetch_optional(&app.db)
+    .await?
+    {
         return Ok(id);
     }
-    let (email,): (String,) = sqlx::query_as("select email from private.users where id = $1").bind(who).fetch_one(&app.db).await?;
-    let c = stripe(&app.http, &app.config, reqwest::Method::POST, "customers", &f(&[("email", &email), ("metadata[user]", &who.to_string())]), Some(format!("customer-{who}"))).await?;
-    let id = c["id"].as_str().ok_or_else(|| anyhow::anyhow!("a customer without an id"))?.to_owned();
+    let (email,): (String,) = sqlx::query_as("select email from private.users where id = $1")
+        .bind(who)
+        .fetch_one(&app.db)
+        .await?;
+    let c = stripe(
+        &app.http,
+        &app.config,
+        reqwest::Method::POST,
+        "customers",
+        &f(&[("email", &email), ("metadata[user]", &who.to_string())]),
+        Some(format!("customer-{who}")),
+    )
+    .await?;
+    let id = c["id"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("a customer without an id"))?
+        .to_owned();
     // Two tabs at once: the first one in stays.
     let (kept,): (String,) = sqlx::query_as("insert into private.subscriptions (user_id, customer) values ($1, $2) on conflict (user_id) do update set customer = coalesce(private.subscriptions.customer, excluded.customer) returning customer").bind(who).bind(&id).fetch_one(&app.db).await?;
     Ok(kept)
@@ -180,15 +246,34 @@ pub fn home(c: &Config) -> &str {
 
 /// Sends someone to Stripe to pay. Those who already subscribe go to the portal instead, or they would pay twice.
 pub async fn checkout(State(app): Ctx, member: Member, Body(b): Body<Buy>) -> Reply<Json<Value>> {
-    let plan = app.config.plans.get(&b.plan).filter(|p| p.month > 0).ok_or_else(|| problem(400, "no_plan", "There is no such plan."))?;
+    let plan = app
+        .config
+        .plans
+        .get(&b.plan)
+        .filter(|p| p.month > 0)
+        .ok_or_else(|| problem(400, "no_plan", "There is no such plan."))?;
     let every = if b.every == "year" { "year" } else { "month" };
     let now = allowance(&app, member.id).await?;
     if ["active", "trialing", "past_due", "unpaid"].contains(&now.status.as_str()) {
         return portal(State(app), member).await;
     }
-    let prices = stripe(&app.http, &app.config, reqwest::Method::GET, "prices", &f(&[("lookup_keys[]", &lookup(&plan.id, every)), ("active", "true")]), None).await?;
+    let prices = stripe(
+        &app.http,
+        &app.config,
+        reqwest::Method::GET,
+        "prices",
+        &f(&[
+            ("lookup_keys[]", &lookup(&plan.id, every)),
+            ("active", "true"),
+        ]),
+        None,
+    )
+    .await?;
     let price = prices["data"][0]["id"].as_str().ok_or_else(|| {
-        tracing::error!("Stripe has no price called {}. Run scripts/stripe.sh.", lookup(&plan.id, every));
+        tracing::error!(
+            "Stripe has no price called {}. Run scripts/stripe.sh.",
+            lookup(&plan.id, every)
+        );
         problem(503, "not_set_up", "This plan isn’t on sale yet.")
     })?;
     let home = home(&app.config);
@@ -204,26 +289,62 @@ pub async fn checkout(State(app): Ctx, member: Member, Body(b): Body<Buy>) -> Re
         ("allow_promotion_codes", "true"),
     ]);
     if app.config.stripe_tax {
-        form.extend(f(&[("automatic_tax[enabled]", "true"), ("customer_update[address]", "auto"), ("tax_id_collection[enabled]", "true"), ("customer_update[name]", "auto")]));
+        form.extend(f(&[
+            ("automatic_tax[enabled]", "true"),
+            ("customer_update[address]", "auto"),
+            ("tax_id_collection[enabled]", "true"),
+            ("customer_update[name]", "auto"),
+        ]));
     }
-    let s = stripe(&app.http, &app.config, reqwest::Method::POST, "checkout/sessions", &form, None).await?;
+    let s = stripe(
+        &app.http,
+        &app.config,
+        reqwest::Method::POST,
+        "checkout/sessions",
+        &form,
+        None,
+    )
+    .await?;
     Ok(Json(json!({ "url": s["url"] })))
 }
 
 /// Changing plan, card or address, receipts, and leaving: all on Stripe’s own page.
 pub async fn portal(State(app): Ctx, member: Member) -> Reply<Json<Value>> {
     let c = customer(&app, member.id).await?;
-    let s = stripe(&app.http, &app.config, reqwest::Method::POST, "billing_portal/sessions", &f(&[("customer", &c), ("return_url", &format!("{}/app/plan", home(&app.config)))]), None).await?;
+    let s = stripe(
+        &app.http,
+        &app.config,
+        reqwest::Method::POST,
+        "billing_portal/sessions",
+        &f(&[
+            ("customer", &c),
+            ("return_url", &format!("{}/app/plan", home(&app.config))),
+        ]),
+        None,
+    )
+    .await?;
     Ok(Json(json!({ "url": s["url"] })))
 }
 
 /// Ends a subscription at once, for someone closing their account.
 pub async fn end_now(app: &App, who: Uuid) -> Reply<()> {
-    let row: Option<(Option<String>, String)> = sqlx::query_as("select subscription, status from private.subscriptions where user_id = $1").bind(who).fetch_optional(&app.db).await?;
+    let row: Option<(Option<String>, String)> =
+        sqlx::query_as("select subscription, status from private.subscriptions where user_id = $1")
+            .bind(who)
+            .fetch_optional(&app.db)
+            .await?;
     if let Some((Some(id), status)) = row
         && !["canceled", "incomplete_expired", "none"].contains(&status.as_str())
     {
-        stripe(&app.http, &app.config, reqwest::Method::DELETE, &format!("subscriptions/{id}"), &[], None).await?;
+        stripe(
+            &app.http,
+            &app.config,
+            reqwest::Method::DELETE,
+            &format!("subscriptions/{id}"),
+            &[],
+            None,
+        )
+        .await?;
     }
     Ok(())
 }
@@ -241,27 +362,55 @@ fn is_signed(secret: &str, header: &str, body: &[u8], now: i64) -> bool {
             _ => {}
         }
     }
-    let Some(at) = at.filter(|t| (now - t).abs() <= 300) else { return false };
+    let Some(at) = at.filter(|t| (now - t).abs() <= 300) else {
+        return false;
+    };
     let mut signed = format!("{at}.").into_bytes();
     signed.extend_from_slice(body);
     let want = sign(secret, &signed);
-    signatures.iter().any(|s| bool::from(subtle::ConstantTimeEq::ct_eq(s.as_slice(), want.as_slice())))
+    signatures
+        .iter()
+        .any(|s| bool::from(subtle::ConstantTimeEq::ct_eq(s.as_slice(), want.as_slice())))
 }
 
 pub async fn webhook(State(app): Ctx, headers: HeaderMap, body: Bytes) -> Reply<Json<Value>> {
-    let secret = app.config.stripe_webhook_secret.as_deref().ok_or_else(|| problem(503, "not_set_up", "STRIPE_WEBHOOK_SECRET is missing."))?;
-    let header = headers.get("stripe-signature").and_then(|v| v.to_str().ok()).unwrap_or_default();
-    if !is_signed(secret, header, &body, OffsetDateTime::now_utc().unix_timestamp()) {
-        return Err(problem(400, "bad_signature", "That didn’t come from Stripe."));
+    let secret = app
+        .config
+        .stripe_webhook_secret
+        .as_deref()
+        .ok_or_else(|| problem(503, "not_set_up", "STRIPE_WEBHOOK_SECRET is missing."))?;
+    let header = headers
+        .get("stripe-signature")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    if !is_signed(
+        secret,
+        header,
+        &body,
+        OffsetDateTime::now_utc().unix_timestamp(),
+    ) {
+        return Err(problem(
+            400,
+            "bad_signature",
+            "That didn’t come from Stripe.",
+        ));
     }
     let event: Value = serde_json::from_slice(&body)?;
     let id = event["id"].as_str().unwrap_or_default();
-    if sqlx::query("select 1 from private.stripe_events where id = $1").bind(id).fetch_optional(&app.db).await?.is_some() {
+    if sqlx::query("select 1 from private.stripe_events where id = $1")
+        .bind(id)
+        .fetch_optional(&app.db)
+        .await?
+        .is_some()
+    {
         return Ok(Json(json!({ "seen": true })));
     }
     handle(&app, &event).await?;
     // Written down last: if anything above failed, Stripe tries again.
-    sqlx::query("insert into private.stripe_events (id) values ($1) on conflict do nothing").bind(id).execute(&app.db).await?;
+    sqlx::query("insert into private.stripe_events (id) values ($1) on conflict do nothing")
+        .bind(id)
+        .execute(&app.db)
+        .await?;
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -270,7 +419,9 @@ async fn handle(app: &App, event: &Value) -> Reply<()> {
     let o = &event["data"]["object"];
     let id = |v: &Value| v.as_str().or_else(|| v["id"].as_str()).map(str::to_owned);
     match kind {
-        "checkout.session.completed" | "checkout.session.async_payment_succeeded" | "checkout.session.async_payment_failed" => {
+        "checkout.session.completed"
+        | "checkout.session.async_payment_succeeded"
+        | "checkout.session.async_payment_failed" => {
             if let Some(s) = id(&o["subscription"]) {
                 sync(app, &s).await?;
             }
@@ -282,11 +433,15 @@ async fn handle(app: &App, event: &Value) -> Reply<()> {
         }
         "invoice.paid" | "invoice.payment_failed" => {
             // Newer versions of the API moved this one level down.
-            if let Some(s) = id(&o["parent"]["subscription_details"]["subscription"]).or_else(|| id(&o["subscription"])) {
+            if let Some(s) = id(&o["parent"]["subscription_details"]["subscription"])
+                .or_else(|| id(&o["subscription"]))
+            {
                 sync(app, &s).await?;
             }
         }
-        "charge.dispute.created" | "radar.early_fraud_warning.created" => freeze(app, o, true).await?,
+        "charge.dispute.created" | "radar.early_fraud_warning.created" => {
+            freeze(app, o, true).await?
+        }
         "charge.dispute.closed" if o["status"] == "won" => freeze(app, o, false).await?,
         // The money is back with them. Whether the plan goes on is a decision for a person, in Stripe.
         "charge.refunded" => tracing::info!("refunded: {}", o["id"]),
@@ -297,30 +452,67 @@ async fn handle(app: &App, event: &Value) -> Reply<()> {
 
 /// A dispute names a charge, and the charge names the customer.
 async fn freeze(app: &App, o: &Value, frozen: bool) -> Reply<()> {
-    let Some(charge) = o["charge"].as_str() else { return Ok(()) };
-    let c = stripe(&app.http, &app.config, reqwest::Method::GET, &format!("charges/{charge}"), &[], None).await?;
+    let Some(charge) = o["charge"].as_str() else {
+        return Ok(());
+    };
+    let c = stripe(
+        &app.http,
+        &app.config,
+        reqwest::Method::GET,
+        &format!("charges/{charge}"),
+        &[],
+        None,
+    )
+    .await?;
     if let Some(customer) = c["customer"].as_str() {
-        tracing::warn!("drawing {} for {customer}", if frozen { "paused" } else { "back on" });
-        sqlx::query("update private.subscriptions set frozen = $2, updated_at = now() where customer = $1").bind(customer).bind(frozen).execute(&app.db).await?;
+        tracing::warn!(
+            "drawing {} for {customer}",
+            if frozen { "paused" } else { "back on" }
+        );
+        sqlx::query(
+            "update private.subscriptions set frozen = $2, updated_at = now() where customer = $1",
+        )
+        .bind(customer)
+        .bind(frozen)
+        .execute(&app.db)
+        .await?;
     }
     Ok(())
 }
 
 /// Copies how a subscription stands.
 async fn sync(app: &App, subscription: &str) -> Reply<()> {
-    let s = stripe(&app.http, &app.config, reqwest::Method::GET, &format!("subscriptions/{subscription}"), &f(&[("expand[]", "items.data.price")]), None).await?;
+    let s = stripe(
+        &app.http,
+        &app.config,
+        reqwest::Method::GET,
+        &format!("subscriptions/{subscription}"),
+        &f(&[("expand[]", "items.data.price")]),
+        None,
+    )
+    .await?;
     let item = &s["items"]["data"][0];
-    let at = |v: &Value| v.as_i64().and_then(|t| OffsetDateTime::from_unix_timestamp(t).ok());
+    let at = |v: &Value| {
+        v.as_i64()
+            .and_then(|t| OffsetDateTime::from_unix_timestamp(t).ok())
+    };
     let starts = at(&item["current_period_start"]).or_else(|| at(&s["current_period_start"]));
     let ends = at(&item["current_period_end"]).or_else(|| at(&s["current_period_end"]));
     let key = item["price"]["lookup_key"].as_str().unwrap_or_default();
     // After a price change the name belongs to the new price, but people go on paying the old one: then the product tells.
     let made = item["price"]["product"].as_str().unwrap_or_default();
-    let Some(plan) = app.config.plans.plans.iter().find(|p| product(&p.id) == made || ["month", "year"].iter().any(|e| lookup(&p.id, e) == key)) else {
-        tracing::error!("subscription {subscription} is for a price we don’t know: {key:?} of {made:?}");
+    let Some(plan) = app.config.plans.plans.iter().find(|p| {
+        product(&p.id) == made || ["month", "year"].iter().any(|e| lookup(&p.id, e) == key)
+    }) else {
+        tracing::error!(
+            "subscription {subscription} is for a price we don’t know: {key:?} of {made:?}"
+        );
         return Ok(());
     };
-    let customer = s["customer"].as_str().or_else(|| s["customer"]["id"].as_str()).unwrap_or_default();
+    let customer = s["customer"]
+        .as_str()
+        .or_else(|| s["customer"]["id"].as_str())
+        .unwrap_or_default();
     // An old subscription ending must not undo a newer one that is running.
     let r = sqlx::query(
         "update private.subscriptions set subscription = $2, plan = $3, every = $4, status = $5, starts_at = $6, ends_at = $7, ending = $8, updated_at = now()
@@ -337,7 +529,9 @@ async fn sync(app: &App, subscription: &str) -> Reply<()> {
     .execute(&app.db)
     .await?;
     if r.rows_affected() == 0 {
-        tracing::warn!("subscription {subscription} belongs to nobody we know, or to someone with a newer one");
+        tracing::warn!(
+            "subscription {subscription} belongs to nobody we know, or to someone with a newer one"
+        );
     }
     Ok(())
 }
@@ -351,27 +545,83 @@ pub async fn set_up(c: &Config) -> anyhow::Result<()> {
     let plain = |p: Problem| anyhow::anyhow!("{}", p.message);
     for plan in c.plans.plans.iter().filter(|p| p.month > 0) {
         let product = product(&plan.id);
-        let form = f(&[("name", &format!("Suddenly {}", plan.name)), ("description", &plan.words)]);
-        let known = stripe(&http, c, reqwest::Method::GET, "products", &f(&[("ids[]", &product)]), None).await.map_err(plain)?;
+        let form = f(&[
+            ("name", &format!("Suddenly {}", plan.name)),
+            ("description", &plan.words),
+        ]);
+        let known = stripe(
+            &http,
+            c,
+            reqwest::Method::GET,
+            "products",
+            &f(&[("ids[]", &product)]),
+            None,
+        )
+        .await
+        .map_err(plain)?;
         if known["data"].as_array().is_some_and(|a| !a.is_empty()) {
-            stripe(&http, c, reqwest::Method::POST, &format!("products/{product}"), &form, None).await.map_err(plain)?;
+            stripe(
+                &http,
+                c,
+                reqwest::Method::POST,
+                &format!("products/{product}"),
+                &form,
+                None,
+            )
+            .await
+            .map_err(plain)?;
         } else {
-            stripe(&http, c, reqwest::Method::POST, "products", &[form, f(&[("id", &product)])].concat(), None).await.map_err(plain)?;
+            stripe(
+                &http,
+                c,
+                reqwest::Method::POST,
+                "products",
+                &[form, f(&[("id", &product)])].concat(),
+                None,
+            )
+            .await
+            .map_err(plain)?;
         }
         for (every, amount) in [("month", plan.month), ("year", plan.year)] {
             let (key, cents) = (lookup(&plan.id, every), (amount * 100).to_string());
-            let old = stripe(&http, c, reqwest::Method::GET, "prices", &f(&[("lookup_keys[]", &key), ("active", "true")]), None).await.map_err(plain)?;
-            if old["data"][0]["unit_amount"].to_string() == cents && old["data"][0]["currency"] == c.plans.currency.as_str() {
+            let old = stripe(
+                &http,
+                c,
+                reqwest::Method::GET,
+                "prices",
+                &f(&[("lookup_keys[]", &key), ("active", "true")]),
+                None,
+            )
+            .await
+            .map_err(plain)?;
+            if old["data"][0]["unit_amount"].to_string() == cents
+                && old["data"][0]["currency"] == c.plans.currency.as_str()
+            {
                 println!("{key}: already right");
                 continue;
             }
-            let form = f(&[("product", &product), ("currency", &c.plans.currency), ("unit_amount", &cents), ("recurring[interval]", every), ("lookup_key", &key), ("transfer_lookup_key", "true")]);
-            stripe(&http, c, reqwest::Method::POST, "prices", &form, None).await.map_err(plain)?;
+            let form = f(&[
+                ("product", &product),
+                ("currency", &c.plans.currency),
+                ("unit_amount", &cents),
+                ("recurring[interval]", every),
+                ("lookup_key", &key),
+                ("transfer_lookup_key", "true"),
+            ]);
+            stripe(&http, c, reqwest::Method::POST, "prices", &form, None)
+                .await
+                .map_err(plain)?;
             println!("{key}: {amount} {} a {every}", c.plans.currency);
         }
     }
-    println!("\nNow add a webhook in Stripe for {}/api/stripe/webhook with these events:\n  {}\nand put its signing secret in STRIPE_WEBHOOK_SECRET.", c.public_url, EVENTS.join("\n  "));
-    println!("In the customer portal’s settings, let people switch between these products and cancel.");
+    println!(
+        "\nNow add a webhook in Stripe for {}/api/stripe/webhook with these events:\n  {}\nand put its signing secret in STRIPE_WEBHOOK_SECRET.",
+        c.public_url,
+        EVENTS.join("\n  ")
+    );
+    println!(
+        "In the customer portal’s settings, let people switch between these products and cancel."
+    );
     Ok(())
 }
 
@@ -398,7 +648,13 @@ pub fn signature(secret: &str, body: &[u8], at: i64) -> String {
 }
 
 pub fn parse_form(body: &str) -> HashMap<String, String> {
-    reqwest::Url::parse(&format!("http://x/?{body}")).map(|u| u.query_pairs().map(|(a, b)| (a.into_owned(), b.into_owned())).collect()).unwrap_or_default()
+    reqwest::Url::parse(&format!("http://x/?{body}"))
+        .map(|u| {
+            u.query_pairs()
+                .map(|(a, b)| (a.into_owned(), b.into_owned()))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -409,11 +665,29 @@ mod tests {
     #[test]
     fn months_end_where_months_end() {
         let start = datetime!(2026-01-31 10:00 UTC);
-        assert_eq!(month_around(start, datetime!(2026-02-10 0:00 UTC)), (start, datetime!(2026-02-28 10:00 UTC)));
-        assert_eq!(month_around(start, datetime!(2026-02-28 11:00 UTC)), (datetime!(2026-02-28 10:00 UTC), datetime!(2026-03-31 10:00 UTC)));
-        assert_eq!(month_around(start, start), (start, datetime!(2026-02-28 10:00 UTC)));
+        assert_eq!(
+            month_around(start, datetime!(2026-02-10 0:00 UTC)),
+            (start, datetime!(2026-02-28 10:00 UTC))
+        );
+        assert_eq!(
+            month_around(start, datetime!(2026-02-28 11:00 UTC)),
+            (
+                datetime!(2026-02-28 10:00 UTC),
+                datetime!(2026-03-31 10:00 UTC)
+            )
+        );
+        assert_eq!(
+            month_around(start, start),
+            (start, datetime!(2026-02-28 10:00 UTC))
+        );
         let year = datetime!(2026-12-15 8:00 UTC);
-        assert_eq!(month_around(year, datetime!(2027-06-14 0:00 UTC)), (datetime!(2027-05-15 8:00 UTC), datetime!(2027-06-15 8:00 UTC)));
+        assert_eq!(
+            month_around(year, datetime!(2027-06-14 0:00 UTC)),
+            (
+                datetime!(2027-05-15 8:00 UTC),
+                datetime!(2027-06-15 8:00 UTC)
+            )
+        );
     }
 
     #[test]
@@ -423,7 +697,10 @@ mod tests {
         assert!(is_signed(secret, &good, body, at + 10));
         assert!(is_signed(secret, &format!("{good},v1=00"), body, at));
         assert!(!is_signed(secret, &good, body, at + 301), "too old");
-        assert!(!is_signed(secret, &good, b"{\"id\":\"evt_2\"}", at), "another body");
+        assert!(
+            !is_signed(secret, &good, b"{\"id\":\"evt_2\"}", at),
+            "another body"
+        );
         assert!(!is_signed("other", &good, body, at));
         assert!(!is_signed(secret, "", body, at));
         assert!(!is_signed(secret, "t=1800000000", body, at));

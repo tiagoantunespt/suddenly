@@ -18,7 +18,10 @@ use tower_http::{
     services::{ServeDir, ServeFile},
 };
 
-use crate::{App, Ctx, admin, ai, auth, billing, books, counting, files, google, pages, passwords, problem::problem, rest};
+use crate::{
+    App, Ctx, admin, ai, auth, billing, books, counting, files, google, pages, passwords,
+    problem::problem, rest,
+};
 
 pub fn router(app: Arc<App>) -> Router {
     let api = Router::new()
@@ -39,12 +42,21 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/device/token", post(auth::collect))
         .route("/device/{code}", get(auth::pairing))
         .route("/device/{code}/approve", post(auth::approve))
-        .route("/editions", post(books::begin).layer(DefaultBodyLimit::max(6 << 20)))
+        .route(
+            "/editions",
+            post(books::begin).layer(DefaultBodyLimit::max(6 << 20)),
+        )
         .route("/editions/{id}/publish", post(books::publish))
         .route("/books/{id}", delete(books::delete))
         .route("/books/{id}/visibility", post(books::open_to))
-        .route("/files", post(files::post).layer(DefaultBodyLimit::max(files::LARGEST)))
-        .route("/files/{hash}", put(files::put).layer(DefaultBodyLimit::max(files::LARGEST)))
+        .route(
+            "/files",
+            post(files::post).layer(DefaultBodyLimit::max(files::LARGEST)),
+        )
+        .route(
+            "/files/{hash}",
+            put(files::put).layer(DefaultBodyLimit::max(files::LARGEST)),
+        )
         .route("/plans", get(billing::plans))
         .route("/billing/checkout", post(billing::checkout))
         .route("/billing/portal", post(billing::portal))
@@ -66,7 +78,10 @@ pub fn router(app: Arc<App>) -> Router {
         .nest("/api", api)
         .route("/rest/{*path}", any(rest::proxy))
         .route("/ai/v1/chat/completions", post(ai::chat))
-        .route("/ai/v1/images", post(ai::images).layer(DefaultBodyLimit::max(18 << 20)))
+        .route(
+            "/ai/v1/images",
+            post(ai::images).layer(DefaultBodyLimit::max(18 << 20)),
+        )
         .route("/files/{id}/{name}", get(files::get))
         .route("/@{handle}", get(pages::page_html))
         .route("/@{handle}/feed.xml", get(pages::feed))
@@ -79,20 +94,36 @@ pub fn router(app: Arc<App>) -> Router {
         .route_service("/signin", shell.clone())
         .route_service("/admin", shell.clone())
         .route_service("/admin/{handle}", shell.clone())
-        .nest_service("/app/assets", ServeDir::new(web.join("assets")).precompressed_br())
+        .nest_service(
+            "/app/assets",
+            ServeDir::new(web.join("assets")).precompressed_br(),
+        )
         .nest_service("/app/art", ServeDir::new(web.join("art")))
         .route_service("/app", shell.clone())
         .route_service("/app/{*path}", shell);
     // The landing page, once it is built.
-    all = if app.config.site.join("index.html").exists() { all.fallback_service(ServeDir::new(&app.config.site)) } else { all.fallback(async || Redirect::temporary("/app")) };
+    all = if app.config.site.join("index.html").exists() {
+        all.fallback_service(ServeDir::new(&app.config.site))
+    } else {
+        all.fallback(async || Redirect::temporary("/app"))
+    };
 
-    all.layer(middleware::from_fn_with_state(app.clone(), auth::same_origin)).layer(middleware::from_fn_with_state(app.clone(), headers)).layer(CompressionLayer::new().compress_when(squeezable())).with_state(app)
+    all.layer(middleware::from_fn_with_state(
+        app.clone(),
+        auth::same_origin,
+    ))
+    .layer(middleware::from_fn_with_state(app.clone(), headers))
+    .layer(CompressionLayer::new().compress_when(squeezable()))
+    .with_state(app)
 }
 
 /// Text gets smaller. Films don't, and a compressed answer has no length, so it can't be sent in parts, which Safari
 /// needs to play one. Cloudflare always asks for a compressed answer.
 fn squeezable() -> impl Predicate {
-    DefaultPredicate::new().and(NotForContentType::const_new("video/")).and(NotForContentType::const_new("audio/")).and(NotForContentType::const_new("application/zip"))
+    DefaultPredicate::new()
+        .and(NotForContentType::const_new("video/"))
+        .and(NotForContentType::const_new("audio/"))
+        .and(NotForContentType::const_new("application/zip"))
 }
 
 async fn health(State(app): Ctx) -> Response {
@@ -118,15 +149,33 @@ async fn headers(State(_): Ctx, request: Request<axum::body::Body>, next: Next) 
         }
     };
     set(h, header::X_CONTENT_TYPE_OPTIONS, "nosniff");
-    set(h, header::REFERRER_POLICY, "strict-origin-when-cross-origin");
-    if h.get(header::CONTENT_TYPE).is_some_and(|t| t.as_bytes().starts_with(b"text/html")) {
+    set(
+        h,
+        header::REFERRER_POLICY,
+        "strict-origin-when-cross-origin",
+    );
+    if h.get(header::CONTENT_TYPE)
+        .is_some_and(|t| t.as_bytes().starts_with(b"text/html"))
+    {
         // A comic may sit in a frame on any site. Nothing else may.
-        let frames = if path.starts_with("/@") && path.ends_with("/embed") { "*" } else { "'self'" };
-        set(h, header::CONTENT_SECURITY_POLICY, &format!("{POLICY}; frame-ancestors {frames}"));
+        let frames = if path.starts_with("/@") && path.ends_with("/embed") {
+            "*"
+        } else {
+            "'self'"
+        };
+        set(
+            h,
+            header::CONTENT_SECURITY_POLICY,
+            &format!("{POLICY}; frame-ancestors {frames}"),
+        );
         set(h, header::CACHE_CONTROL, "no-cache");
     } else if path.starts_with("/app/assets/") {
         // Built files carry their contents in their names.
-        set(h, header::CACHE_CONTROL, "public, max-age=31536000, immutable");
+        set(
+            h,
+            header::CACHE_CONTROL,
+            "public, max-age=31536000, immutable",
+        );
     } else if path.starts_with("/api/") || path.starts_with("/files/") {
         // Pictures say themselves how long they keep. This is for the ones that can't be seen, or not yet.
         set(h, header::CACHE_CONTROL, "no-store");

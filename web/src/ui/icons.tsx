@@ -19,7 +19,8 @@ const PATHS = {
   more: 'M4.8 10h.01M10 10h.01M15.2 10h.01',
   lock: 'M5 9h10v7.2H5zM7 9V6.6a3 3 0 0 1 6 0V9',
   link: 'M8.6 11.4a3 3 0 0 0 4.3 0l2.6-2.6a3 3 0 0 0-4.3-4.3l-1 1M11.4 8.6a3 3 0 0 0-4.3 0l-2.6 2.6a3 3 0 0 0 4.3 4.3l1-1',
-  globe: 'M10 3.4a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 0 1 0-13.2M3.6 10h12.8M10 3.4c-4.4 4-4.4 9.200 0 13.200M10 3.400c4.400 4 4.400 9.200 0 13.200',
+  globe:
+    'M10 3.4a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 0 1 0-13.2M3.6 10h12.8M10 3.4c-4.4 4-4.4 9.200 0 13.200M10 3.400c4.400 4 4.400 9.200 0 13.200',
   bin: 'M4.200 6h11.600M8 6V4h4v2M5.600 6l.8 10.200h7.200L14.400 6M8.700 9v4.400M11.300 9v4.400',
   grip: 'M7.400 5.200h.01M12.600 5.200h.01M7.400 10h.01M12.600 10h.01M7.400 14.800h.01M12.600 14.800h.01',
   phone: 'M6 3.400h8v13.200H6zM9.200 14.400h1.600',
@@ -29,7 +30,8 @@ const PATHS = {
   mac: 'M4.600 4.800h10.800v7.600H4.600zM2.800 15h14.400',
   download: 'M10 3.800v8.400M6.400 8.800l3.600 3.600 3.600-3.600M4 16h12',
   pen: 'M4 16l.9-3.700 8.300-8.300 2.800 2.800-8.300 8.300zM11.400 5.800l2.800 2.800',
-  brush: 'M16.200 3.800c-3.400 1.200-6.600 4-8 6.400l1.700 1.700c2.400-1.400 5.100-4.700 6.300-8.100zM7.600 11.200c-2 0-2.600 1.400-2.700 2.600-.1 1-.6 1.700-1.500 2 2.400.9 5.900.3 5.900-2.700z',
+  brush:
+    'M16.200 3.800c-3.400 1.200-6.600 4-8 6.400l1.700 1.700c2.400-1.400 5.100-4.700 6.300-8.100zM7.600 11.200c-2 0-2.600 1.400-2.700 2.600-.1 1-.6 1.700-1.500 2 2.400.9 5.900.3 5.900-2.700z',
   type: 'M3 15.600 7 4.400l4 11.200M4.400 12h5.200M17 15.600V9.200M17 12.400a2.500 3.200 0 1 1-5 0 2.500 3.200 0 0 1 5 0',
   stack: 'M3.400 4h13.200v3.600H3.400zM3.400 10h7.200v6H3.400zM12.800 10h3.800v6h-3.800z',
   star: 'm10 3.200 2 4.500 4.900.5-3.700 3.200 1.100 4.800L10 13.700l-4.300 2.500 1.100-4.800L3.100 8.200 8 7.700z',
@@ -51,5 +53,20 @@ export type IconName = keyof typeof PATHS
 
 export function Icon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   const dots = name === 'more' || name === 'grip'
-  return <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={dots ? 2.6 : 1.55} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>
+  return (
+    <svg
+      className={`icon ${className}`}
+      width={size}
+      height={size}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={dots ? 2.6 : 1.55}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  )
 }

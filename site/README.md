@@ -31,14 +31,14 @@ The workbench follows the app's rules for cutting, inking and lettering, written
 
 Everything is the app's own work or shows the app itself.
 
-| In `public/` | What it is | How to make it again |
-| --- | --- | --- |
-| `art`, `photos`, `looks` | The toys, plain and drawn by the app | `art/toys.sh`, then `art/images.mjs` |
-| `comics` | Pages exported from the app | `art/comics.sh`, then `art/images.mjs` |
-| `windows` | The real app, photographed by itself | `art/windows.sh`, then `art/images.mjs` |
-| `film` | The film from `video/` | `art/film.sh` |
-| `fonts` | The app's fonts | `art/fonts.mjs` |
+| In `public/`                                     | What it is                                                                                                  | How to make it again                          |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `art`, `photos`, `looks`                         | The toys, plain and drawn by the app                                                                        | `art/toys.sh`, then `art/images.mjs`          |
+| `comics`                                         | Pages exported from the app                                                                                 | `art/comics.sh`, then `art/images.mjs`        |
+| `windows`                                        | The real app, photographed by itself                                                                        | `art/windows.sh`, then `art/images.mjs`       |
+| `film`                                           | The film from `video/`                                                                                      | `art/film.sh`                                 |
+| `fonts`                                          | The app's fonts                                                                                             | `art/fonts.mjs`                               |
 | `share/page-*`, `share/book-*`, `share/reader.*` | Screenshots of the web app: one page in its eight designs, one comic in eight covers, the reader on a phone | By hand, from a server with a few books on it |
-| `share/snail-*` | A comic Claude made through the app's agent connection, in the four states the page went through | By hand |
+| `share/snail-*`                                  | A comic Claude made through the app's agent connection, in the four states the page went through            | By hand                                       |
 
 Without scripts, or without WebGL, the page shows finished pictures instead of the workbench. With less motion asked for, it stands still.

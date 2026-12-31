@@ -25,9 +25,15 @@ public enum Element: Codable, Equatable, Identifiable, Sendable {
         }
         set {
             switch self {
-            case .balloon(var b): b.center = newValue; self = .balloon(b)
-            case .effect(var e): e.center = newValue; self = .effect(e)
-            case .sticker(var s): s.center = newValue; self = .sticker(s)
+            case .balloon(var b):
+                b.center = newValue
+                self = .balloon(b)
+            case .effect(var e):
+                e.center = newValue
+                self = .effect(e)
+            case .sticker(var s):
+                s.center = newValue
+                self = .sticker(s)
             }
         }
     }
@@ -36,11 +42,16 @@ public enum Element: Codable, Equatable, Identifiable, Sendable {
         var copy = self
         switch copy {
         case .balloon(var b):
-            b.id = UUID(); b.joinedTo = nil
+            b.id = UUID()
+            b.joinedTo = nil
             b.tails = b.tails.map { Tail(tip: CGPoint(x: $0.tip.x + offset, y: $0.tip.y + offset), bend: $0.bend, width: $0.width) }
             copy = .balloon(b)
-        case .effect(var e): e.id = UUID(); copy = .effect(e)
-        case .sticker(var s): s.id = UUID(); copy = .sticker(s)
+        case .effect(var e):
+            e.id = UUID()
+            copy = .effect(e)
+        case .sticker(var s):
+            s.id = UUID()
+            copy = .sticker(s)
         }
         copy.center = CGPoint(x: center.x + offset, y: center.y + offset)
         return copy
@@ -79,8 +90,10 @@ public struct Balloon: Codable, Equatable, Identifiable, Sendable {
     public var textColor: Ink?
     public var font: String?
 
-    public init(id: UUID = UUID(), kind: Kind = .speech, text: String, center: CGPoint, width: Double? = nil, tails: [Tail] = [],
-                joinedTo: UUID? = nil, speaker: String = "", scale: Double = 1, fill: Ink? = nil, textColor: Ink? = nil, font: String? = nil) {
+    public init(
+        id: UUID = UUID(), kind: Kind = .speech, text: String, center: CGPoint, width: Double? = nil, tails: [Tail] = [],
+        joinedTo: UUID? = nil, speaker: String = "", scale: Double = 1, fill: Ink? = nil, textColor: Ink? = nil, font: String? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.text = text
@@ -141,9 +154,11 @@ public struct SoundEffect: Codable, Equatable, Identifiable, Sendable {
     public var depth: Double
     public var burst: Ink?
 
-    public init(id: UUID = UUID(), text: String, center: CGPoint, size: Double = 64, rotation: Double = -0.12, shape: Shape = .rise,
-                amount: Double = 0.5, font: String = LetteringFonts.effectFamily, top: Ink = .yellow, bottom: Ink = .orange, outline: Ink = .black,
-                outlineWidth: Double = 3, halo: Ink? = .white, depth: Double = 5, burst: Ink? = nil) {
+    public init(
+        id: UUID = UUID(), text: String, center: CGPoint, size: Double = 64, rotation: Double = -0.12, shape: Shape = .rise,
+        amount: Double = 0.5, font: String = LetteringFonts.effectFamily, top: Ink = .yellow, bottom: Ink = .orange, outline: Ink = .black,
+        outlineWidth: Double = 3, halo: Ink? = .white, depth: Double = 5, burst: Ink? = nil
+    ) {
         self.id = id
         self.text = text
         self.center = center
@@ -180,7 +195,10 @@ public struct Sticker: Codable, Equatable, Identifiable, Sendable {
     /// Who it is, by their name in the cast.
     public var who: String?
 
-    public init(id: UUID = UUID(), asset: String, center: CGPoint, width: Double, rotation: Double = 0, flipped: Bool = false, cutout: Bool = true, edge: Double = 4, look: Look? = nil, within: UUID? = nil, who: String? = nil) {
+    public init(
+        id: UUID = UUID(), asset: String, center: CGPoint, width: Double, rotation: Double = 0, flipped: Bool = false, cutout: Bool = true,
+        edge: Double = 4, look: Look? = nil, within: UUID? = nil, who: String? = nil
+    ) {
         self.id = id
         self.asset = asset
         self.center = center
@@ -196,8 +214,12 @@ public struct Sticker: Codable, Equatable, Identifiable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(id: try c.decode(UUID.self, forKey: .id), asset: try c.decode(String.self, forKey: .asset), center: try c.decode(CGPoint.self, forKey: .center), width: try c.decode(Double.self, forKey: .width),
-                  rotation: try c.decode(Double.self, forKey: .rotation), flipped: try c.decodeIfPresent(Bool.self, forKey: .flipped) ?? false, cutout: try c.decode(Bool.self, forKey: .cutout), edge: try c.decode(Double.self, forKey: .edge),
-                  look: try c.decodeIfPresent(Look.self, forKey: .look), within: try c.decodeIfPresent(UUID.self, forKey: .within), who: try c.decodeIfPresent(String.self, forKey: .who))
+        self.init(
+            id: try c.decode(UUID.self, forKey: .id), asset: try c.decode(String.self, forKey: .asset),
+            center: try c.decode(CGPoint.self, forKey: .center), width: try c.decode(Double.self, forKey: .width),
+            rotation: try c.decode(Double.self, forKey: .rotation), flipped: try c.decodeIfPresent(Bool.self, forKey: .flipped) ?? false,
+            cutout: try c.decode(Bool.self, forKey: .cutout), edge: try c.decode(Double.self, forKey: .edge),
+            look: try c.decodeIfPresent(Look.self, forKey: .look), within: try c.decodeIfPresent(UUID.self, forKey: .within),
+            who: try c.decodeIfPresent(String.self, forKey: .who))
     }
 }

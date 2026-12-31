@@ -72,10 +72,20 @@ type Target = { texture: WebGLTexture; frame: WebGLFramebuffer }
 
 /** How dark and light a picture is, so a dim snapshot and a bright one ink the same way. */
 const levelsOf = (image: CanvasImageSource): Level => {
-  const n = 48, c = document.createElement('canvas'); c.width = c.height = n
-  const x = c.getContext('2d', { willReadFrequently: true })!; x.imageSmoothingQuality = 'high'; x.drawImage(image, 0, 0, n, n)
-  const d = x.getImageData(0, 0, n, n).data, g = Array.from({ length: n * n }, (_, i) => (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255).sort((a, b) => a - b)
-  const low = Math.min(g[Math.floor(g.length * 0.02)], 0.25), high = Math.max(g[Math.floor(g.length * 0.98)], 0.55), mid = Math.max(0.03, Math.min(0.97, (g[g.length >> 1] - low) / (high - low)))
+  const n = 48,
+    c = document.createElement('canvas')
+  c.width = c.height = n
+  const x = c.getContext('2d', { willReadFrequently: true })!
+  x.imageSmoothingQuality = 'high'
+  x.drawImage(image, 0, 0, n, n)
+  const d = x.getImageData(0, 0, n, n).data,
+    g = Array.from(
+      { length: n * n },
+      (_, i) => (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255,
+    ).sort((a, b) => a - b)
+  const low = Math.min(g[Math.floor(g.length * 0.02)], 0.25),
+    high = Math.max(g[Math.floor(g.length * 0.98)], 0.55),
+    mid = Math.max(0.03, Math.min(0.97, (g[g.length >> 1] - low) / (high - low)))
   return [low, high, Math.max(0.55, Math.min(1.5, Math.log(0.54) / Math.log(mid)))]
 }
 
@@ -89,71 +99,191 @@ export class Inker {
   readonly canvas = document.createElement('canvas')
 
   /** Null where the browser has no WebGL 2. */
-  static make() { try { return new Inker() } catch { return null } }
-
-  private constructor() {
-    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
-    if (!gl) throw new Error('no WebGL 2')
-    this.#gl = gl; this.#deep = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear')
-    gl.bindVertexArray(gl.createVertexArray())
-    for (const [name, code] of Object.entries({ seat, flatten, blur, press })) {
-      const p = gl.createProgram()!
-      for (const [kind, text] of [[gl.VERTEX_SHADER, quad], [gl.FRAGMENT_SHADER, code]] as const) { const s = gl.createShader(kind)!; gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`${name}: ${gl.getShaderInfoLog(s)}`); gl.attachShader(p, s) }
-      gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${name}: ${gl.getProgramInfoLog(p)}`)
-      const known = new Map<string, WebGLUniformLocation | null>()
-      this.#programs.set(name, { p, at: (n) => { if (!known.has(n)) known.set(n, gl.getUniformLocation(p, n)); return known.get(n)! } })
+  static make() {
+    try {
+      return new Inker()
+    } catch {
+      return null
     }
   }
 
-  get lost() { return this.#gl.isContextLost() }
+  private constructor() {
+    const gl = this.canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    })
+    if (!gl) throw new Error('no WebGL 2')
+    this.#gl = gl
+    this.#deep = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float')
+    gl.getExtension('OES_texture_float_linear')
+    gl.bindVertexArray(gl.createVertexArray())
+    for (const [name, code] of Object.entries({ seat, flatten, blur, press })) {
+      const p = gl.createProgram()!
+      for (const [kind, text] of [
+        [gl.VERTEX_SHADER, quad],
+        [gl.FRAGMENT_SHADER, code],
+      ] as const) {
+        const s = gl.createShader(kind)!
+        gl.shaderSource(s, text)
+        gl.compileShader(s)
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost())
+          throw new Error(`${name}: ${gl.getShaderInfoLog(s)}`)
+        gl.attachShader(p, s)
+      }
+      gl.linkProgram(p)
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${name}: ${gl.getProgramInfoLog(p)}`)
+      const known = new Map<string, WebGLUniformLocation | null>()
+      this.#programs.set(name, {
+        p,
+        at: (n) => {
+          if (!known.has(n)) known.set(n, gl.getUniformLocation(p, n))
+          return known.get(n)!
+        },
+      })
+    }
+  }
+
+  get lost() {
+    return this.#gl.isContextLost()
+  }
 
   #texture(w: number, h: number, deep: boolean) {
-    const gl = this.#gl, t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t)
-    if (deep) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+    const gl = this.#gl,
+      t = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D, t)
+    if (deep) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null)
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    for (const [k, v] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ])
+      gl.texParameteri(gl.TEXTURE_2D, k, v)
     return t
   }
 
   #room(w: number, h: number) {
-    const gl = this.#gl; if (this.#size[0] === w && this.#size[1] === h) return
-    this.#targets.forEach((t) => { gl.deleteTexture(t.texture); gl.deleteFramebuffer(t.frame) }); this.#size = [w, h]
-    this.#targets = Array.from({ length: 4 }, () => { const texture = this.#texture(w, h, this.#deep), frame = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0); return { texture, frame } })
-    if (this.#deep && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { this.#deep = false; this.#size = [0, 0]; this.#room(w, h) }
+    const gl = this.#gl
+    if (this.#size[0] === w && this.#size[1] === h) return
+    this.#targets.forEach((t) => {
+      gl.deleteTexture(t.texture)
+      gl.deleteFramebuffer(t.frame)
+    })
+    this.#size = [w, h]
+    this.#targets = Array.from({ length: 4 }, () => {
+      const texture = this.#texture(w, h, this.#deep),
+        frame = gl.createFramebuffer()!
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+      return { texture, frame }
+    })
+    if (this.#deep && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      this.#deep = false
+      this.#size = [0, 0]
+      this.#room(w, h)
+    }
   }
 
   #source(image: HTMLImageElement | ImageBitmap) {
-    const known = this.#sources.get(image); if (known) return known
-    const gl = this.#gl, texture = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D)
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
-    const made = { texture, levels: levelsOf(image) }; this.#sources.set(image, made); return made
+    const known = this.#sources.get(image)
+    if (known) return known
+    const gl = this.#gl,
+      texture = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    for (const [k, v] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ])
+      gl.texParameteri(gl.TEXTURE_2D, k, v)
+    const made = { texture, levels: levelsOf(image) }
+    this.#sources.set(image, made)
+    return made
   }
 
-  #pass(name: string, to: Target | null, inputs: Record<string, WebGLTexture>, values: Record<string, number | number[]>) {
-    const gl = this.#gl, { p, at } = this.#programs.get(name)!, [w, h] = this.#size
-    gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, to?.frame ?? null); gl.viewport(0, 0, w, h)
-    Object.entries(inputs).forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(at(n), i) })
+  #pass(
+    name: string,
+    to: Target | null,
+    inputs: Record<string, WebGLTexture>,
+    values: Record<string, number | number[]>,
+  ) {
+    const gl = this.#gl,
+      { p, at } = this.#programs.get(name)!,
+      [w, h] = this.#size
+    gl.useProgram(p)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to?.frame ?? null)
+    gl.viewport(0, 0, w, h)
+    Object.entries(inputs).forEach(([n, t], i) => {
+      gl.activeTexture(gl.TEXTURE0 + i)
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.uniform1i(at(n), i)
+    })
     gl.uniform2f(at('size'), w, h)
-    for (const [n, v] of Object.entries(values)) { if (typeof v === 'number') gl.uniform1f(at(n), v); else if (v.length === 2) gl.uniform2fv(at(n), v); else if (v.length === 3) gl.uniform3fv(at(n), v); else gl.uniform4fv(at(n), v) }
+    for (const [n, v] of Object.entries(values)) {
+      if (typeof v === 'number') gl.uniform1f(at(n), v)
+      else if (v.length === 2) gl.uniform2fv(at(n), v)
+      else if (v.length === 3) gl.uniform3fv(at(n), v)
+      else gl.uniform4fv(at(n), v)
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
   /** Inks the part of a picture that shows in `region`. `s` is pixels per point; the result covers `region` exactly, rounded up to whole pixels. */
   ink(picture: Picture, region: Box, look: Look, s: number, strength = 1): HTMLCanvasElement {
-    const w = Math.max(1, Math.ceil(region.w * s)), h = Math.max(1, Math.ceil(region.h * s)), out = document.createElement('canvas'), placed = placement(picture, region); out.width = w; out.height = h
+    const w = Math.max(1, Math.ceil(region.w * s)),
+      h = Math.max(1, Math.ceil(region.h * s)),
+      out = document.createElement('canvas'),
+      placed = placement(picture, region)
+    out.width = w
+    out.height = h
     const to = out.getContext('2d')!
-    if (look === 'original') { to.imageSmoothingQuality = 'high'; to.drawImage(picture.asset.image, (placed.x - region.x) * s, (placed.y - region.y) * s, placed.w * s, placed.h * s); return out }
+    if (look === 'original') {
+      to.imageSmoothingQuality = 'high'
+      to.drawImage(
+        picture.asset.image,
+        (placed.x - region.x) * s,
+        (placed.y - region.y) * s,
+        placed.w * s,
+        placed.h * s,
+      )
+      return out
+    }
     const { texture, levels } = this.#source(picture.asset.image)
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h }
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w
+      this.canvas.height = h
+    }
     this.#room(w, h)
-    const [a, b, c, d] = this.#targets, code = { original: 0, ink: 1, newsprint: 2, pop: 3, noir: 4, manga: 5 }[look]
-    const detail = { pop: 3.4, noir: 2.2, manga: 2 }[look as string] ?? 2.5, pitch = { pop: 5.2, newsprint: 2.9, manga: 2.5, noir: 2.8 }[look as string] ?? 3.1, sigma = Math.max(0.55, 0.62 * s)
-    this.#pass('seat', a, { src: texture }, { placed: [(placed.x - region.x) * s, (placed.y - region.y) * s, placed.w * s, placed.h * s] })
+    const [a, b, c, d] = this.#targets,
+      code = { original: 0, ink: 1, newsprint: 2, pop: 3, noir: 4, manga: 5 }[look]
+    const detail = { pop: 3.4, noir: 2.2, manga: 2 }[look as string] ?? 2.5,
+      pitch = { pop: 5.2, newsprint: 2.9, manga: 2.5, noir: 2.8 }[look as string] ?? 3.1,
+      sigma = Math.max(0.55, 0.62 * s)
+    this.#pass(
+      'seat',
+      a,
+      { src: texture },
+      { placed: [(placed.x - region.x) * s, (placed.y - region.y) * s, placed.w * s, placed.h * s] },
+    )
     this.#pass('flatten', b, { src: a.texture }, { radius: Math.max(1.5, detail * s * (0.45 + 0.55 * strength)) })
-    this.#pass('blur', a, { src: b.texture }, { way: [1, 0], sigma: sigma * 0.8 }); this.#pass('blur', c, { src: a.texture }, { way: [0, 1], sigma: sigma * 0.8 })
-    this.#pass('blur', a, { src: b.texture }, { way: [1, 0], sigma: sigma * 1.9 }); this.#pass('blur', d, { src: a.texture }, { way: [0, 1], sigma: sigma * 1.9 })
+    this.#pass('blur', a, { src: b.texture }, { way: [1, 0], sigma: sigma * 0.8 })
+    this.#pass('blur', c, { src: a.texture }, { way: [0, 1], sigma: sigma * 0.8 })
+    this.#pass('blur', a, { src: b.texture }, { way: [1, 0], sigma: sigma * 1.9 })
+    this.#pass('blur', d, { src: a.texture }, { way: [0, 1], sigma: sigma * 1.9 })
     // The dots are locked to the page, not to the picture, so they never crawl.
-    this.#pass('press', null, { flat_: b.texture, fine: c.texture, wide: d.texture }, { set: [code, strength, Math.max(2.2, pitch * s), s], phase: [region.x * s, -(region.y + region.h) * s], levels })
+    this.#pass(
+      'press',
+      null,
+      { flat_: b.texture, fine: c.texture, wide: d.texture },
+      { set: [code, strength, Math.max(2.2, pitch * s), s], phase: [region.x * s, -(region.y + region.h) * s], levels },
+    )
     to.drawImage(this.canvas, 0, 0)
     return out
   }

@@ -1,8 +1,34 @@
-@font-face { font-family: Boom; src: url('/fonts/boom.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: Letters; src: url('/fonts/letters.woff2') format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: Letters; src: url('/fonts/letters-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: Letters; src: url('/fonts/letters-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: Letters; src: url('/fonts/letters-bold-italic.woff2') format('woff2'); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face {
+  font-family: Boom;
+  src: url("/fonts/boom.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: Letters;
+  src: url("/fonts/letters.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Letters;
+  src: url("/fonts/letters-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Letters;
+  src: url("/fonts/letters-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: Letters;
+  src: url("/fonts/letters-bold-italic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
 
 /* The app's own inks. */
 :root {
@@ -19,7 +45,7 @@
   --newsprint: #f3ebdc;
   --light: #fffbe0;
 
-  --mac: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif;
+  --mac: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
   --gutter: clamp(9px, 1.15vw, 18px);
   --line: clamp(3px, 0.34vw, 5px);
   --slant: clamp(14px, 3.2vw, 58px);
@@ -33,60 +59,290 @@
   --hit: cubic-bezier(0.34, 1.7, 0.5, 1);
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-* { margin: 0; }
-html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; scroll-padding-top: 90px; }
-html.lenis, html.lenis body { height: auto; }
-.lenis.lenis-smooth { scroll-behavior: auto !important; }
-.lenis.lenis-stopped { overflow: hidden; }
-body { font: 400 var(--body)/1.5 var(--mac); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: clip; padding: var(--gutter); }
-img, svg, video, canvas { display: block; max-width: 100%; }
-img { height: auto; }
-a { color: inherit; }
-button, input, textarea { font: inherit; color: inherit; }
-button { background: none; border: 0; padding: 0; cursor: pointer; }
-h1, h2, h3 { font: 400 1em/1 Boom, Impact, sans-serif; text-wrap: balance; }
-p { text-wrap: pretty; }
-em { font-style: italic; }
-ul, ol { padding: 0; list-style: none; }
-::selection { background: var(--yellow); color: var(--ink); }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+* {
+  margin: 0;
+}
+html {
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 90px;
+}
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+body {
+  font: 400 var(--body) / 1.5 var(--mac);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+  padding: var(--gutter);
+}
+img,
+svg,
+video,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+img {
+  height: auto;
+}
+a {
+  color: inherit;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+h1,
+h2,
+h3 {
+  font:
+    400 1em / 1 Boom,
+    Impact,
+    sans-serif;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+em {
+  font-style: italic;
+}
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+::selection {
+  background: var(--yellow);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
 
-.away { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.skip { position: fixed; z-index: 99; top: 10px; left: 10px; background: var(--yellow); border: 3px solid var(--ink); padding: 8px 16px; font: 700 1rem Letters, sans-serif; transform: translateY(-200%); }
-.skip:focus { transform: none; }
+.away {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: fixed;
+  z-index: 99;
+  top: 10px;
+  left: 10px;
+  background: var(--yellow);
+  border: 3px solid var(--ink);
+  padding: 8px 16px;
+  font:
+    700 1rem Letters,
+    sans-serif;
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
 
 /* MARK: Panels. The page is a comic page: white gutters, ruled borders, slanted cuts. */
-.panel { position: relative; --a: 0px; --b: 0px; }
+.panel {
+  position: relative;
+  --a: 0px;
+  --b: 0px;
+}
 /* a and b: how far the top edge falls to the right (or, below zero, to the left), and the same for the bottom edge. */
-.panel > .frame { position: absolute; inset: 0; background: var(--ink); overflow: hidden; clip-path: polygon(0 max(0px, var(--a) * -1), 100% max(0px, var(--a)), 100% calc(100% - max(0px, var(--b) * -1)), 0 calc(100% - max(0px, var(--b)))); }
-.panel > .frame > .art { position: absolute; inset: var(--line); overflow: hidden; background: var(--fill, #fff); clip-path: polygon(0 max(0px, var(--a) * -1), 100% max(0px, var(--a)), 100% calc(100% - max(0px, var(--b) * -1)), 0 calc(100% - max(0px, var(--b)))); }
-.panel + .panel { margin-top: var(--gutter); }
-.panel.joined { margin-top: calc(var(--gutter) - var(--slant)); }
+.panel > .frame {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  overflow: hidden;
+  clip-path: polygon(
+    0 max(0px, var(--a) * -1),
+    100% max(0px, var(--a)),
+    100% calc(100% - max(0px, var(--b) * -1)),
+    0 calc(100% - max(0px, var(--b)))
+  );
+}
+.panel > .frame > .art {
+  position: absolute;
+  inset: var(--line);
+  overflow: hidden;
+  background: var(--fill, #fff);
+  clip-path: polygon(
+    0 max(0px, var(--a) * -1),
+    100% max(0px, var(--a)),
+    100% calc(100% - max(0px, var(--b) * -1)),
+    0 calc(100% - max(0px, var(--b)))
+  );
+}
+.panel + .panel {
+  margin-top: var(--gutter);
+}
+.panel.joined {
+  margin-top: calc(var(--gutter) - var(--slant));
+}
 
-.tone { position: absolute; inset: 0; background: var(--tone, #0002); -webkit-mask: var(--dots, var(--dots-down)) 0 0 repeat-x; mask: var(--dots, var(--dots-down)) 0 0 repeat-x; pointer-events: none; }
-.tone.foot { -webkit-mask-position: 0 100%; mask-position: 0 100%; --dots: var(--dots-foot); }
+.tone {
+  position: absolute;
+  inset: 0;
+  background: var(--tone, #0002);
+  -webkit-mask: var(--dots, var(--dots-down)) 0 0 repeat-x;
+  mask: var(--dots, var(--dots-down)) 0 0 repeat-x;
+  pointer-events: none;
+}
+.tone.foot {
+  -webkit-mask-position: 0 100%;
+  mask-position: 0 100%;
+  --dots: var(--dots-foot);
+}
 
 /* Below a floating bar, headings need a little room. */
-@media (max-width: 1100px) { :is(.what, .make, .ideas, .desk, .share, .ask, .plans, .talk) > .inside { padding-top: calc(var(--slant) + 78px) !important; } }
+@media (max-width: 1100px) {
+  :is(.what, .make, .ideas, .desk, .share, .ask, .plans, .talk) > .inside {
+    padding-top: calc(var(--slant) + 78px) !important;
+  }
+}
 
 /* MARK: Lettering */
-.title { font: 400 var(--title)/0.92 Boom, Impact, sans-serif; letter-spacing: -0.004em; }
-.lead { font-size: clamp(1.1rem, 1rem + 0.5vw, 1.4rem); line-height: 1.42; font-weight: 500; max-width: 37ch; }
-.box { display: inline-block; background: var(--yellow); border: var(--line) solid var(--ink); font: 700 1em/1.08 Letters, sans-serif; padding: 0.24em 0.44em 0.2em; }
-.word { display: inline-block; white-space: nowrap; }
-.letter { display: inline-block; will-change: transform; }
+.title {
+  font:
+    400 var(--title) / 0.92 Boom,
+    Impact,
+    sans-serif;
+  letter-spacing: -0.004em;
+}
+.lead {
+  font-size: clamp(1.1rem, 1rem + 0.5vw, 1.4rem);
+  line-height: 1.42;
+  font-weight: 500;
+  max-width: 37ch;
+}
+.box {
+  display: inline-block;
+  background: var(--yellow);
+  border: var(--line) solid var(--ink);
+  font:
+    700 1em / 1.08 Letters,
+    sans-serif;
+  padding: 0.24em 0.44em 0.2em;
+}
+.word {
+  display: inline-block;
+  white-space: nowrap;
+}
+.letter {
+  display: inline-block;
+  will-change: transform;
+}
 
 /* MARK: Balloon buttons. The outline is drawn by script; without it they are plain pills. */
-.btn { --face: var(--red); --text: #fff; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; font: 700 clamp(1.1rem, 1.02rem + 0.35vw, 1.35rem)/1 Letters, sans-serif; color: var(--text); text-decoration: none; padding: 0.92em 1.5em 0.84em; background: var(--face); border: 3px solid var(--ink); border-radius: 99px; box-shadow: 4px 5px 0 var(--ink); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-.btn.drawn { background: none; border-color: transparent; box-shadow: none; }
-.btn > .shape { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.btn > span { position: relative; white-space: nowrap; }
-.btn > .mark { position: relative; width: 0.95em; height: 0.95em; flex: none; margin-top: -0.12em; }
-.btn.white { --face: #fff; --text: var(--ink); }
-.btn.yellow { --face: var(--yellow); --text: var(--ink); }
-.btn.small { font-size: 1.02rem; padding: 0.8em 1.2em 0.72em; }
-.btn:focus-visible { outline: none; box-shadow: none; }
-.btn:focus-visible::after { content: ''; position: absolute; inset: -7px; border: 3px solid var(--ink); border-radius: 99px; box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px #fff; }
+.btn {
+  --face: var(--red);
+  --text: #fff;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  font:
+    700 clamp(1.1rem, 1.02rem + 0.35vw, 1.35rem) / 1 Letters,
+    sans-serif;
+  color: var(--text);
+  text-decoration: none;
+  padding: 0.92em 1.5em 0.84em;
+  background: var(--face);
+  border: 3px solid var(--ink);
+  border-radius: 99px;
+  box-shadow: 4px 5px 0 var(--ink);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.btn.drawn {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+.btn > .shape {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.btn > span {
+  position: relative;
+  white-space: nowrap;
+}
+.btn > .mark {
+  position: relative;
+  width: 0.95em;
+  height: 0.95em;
+  flex: none;
+  margin-top: -0.12em;
+}
+.btn.white {
+  --face: #fff;
+  --text: var(--ink);
+}
+.btn.yellow {
+  --face: var(--yellow);
+  --text: var(--ink);
+}
+.btn.small {
+  font-size: 1.02rem;
+  padding: 0.8em 1.2em 0.72em;
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.btn:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 3px solid var(--ink);
+  border-radius: 99px;
+  box-shadow:
+    inset 0 0 0 2px #fff,
+    0 0 0 2px #fff;
+}
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

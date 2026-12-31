@@ -16,7 +16,11 @@ pub struct Problem {
 }
 
 pub fn problem(status: u16, code: &'static str, message: impl Into<String>) -> Problem {
-    Problem { status: StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR), code, message: message.into() }
+    Problem {
+        status: StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+        code,
+        message: message.into(),
+    }
 }
 
 pub fn missing(what: &str) -> Problem {
@@ -25,7 +29,11 @@ pub fn missing(what: &str) -> Problem {
 
 impl IntoResponse for Problem {
     fn into_response(self) -> Response {
-        (self.status, Json(json!({ "error": { "code": self.code, "message": self.message } }))).into_response()
+        (
+            self.status,
+            Json(json!({ "error": { "code": self.code, "message": self.message } })),
+        )
+            .into_response()
     }
 }
 
@@ -40,7 +48,11 @@ impl From<JsonRejection> for Problem {
             413 => problem(413, "too_big", "That’s too much to send at once."),
             _ => {
                 tracing::debug!("{e}");
-                problem(400, "garbled", "That request is missing something, or has something in it that doesn’t belong.")
+                problem(
+                    400,
+                    "garbled",
+                    "That request is missing something, or has something in it that doesn’t belong.",
+                )
             }
         }
     }
@@ -48,7 +60,11 @@ impl From<JsonRejection> for Problem {
 
 fn broken(e: impl std::fmt::Debug) -> Problem {
     tracing::error!("{e:?}");
-    problem(500, "broken", "Something broke on our side. Try again in a moment.")
+    problem(
+        500,
+        "broken",
+        "Something broke on our side. Try again in a moment.",
+    )
 }
 
 impl From<sqlx::Error> for Problem {

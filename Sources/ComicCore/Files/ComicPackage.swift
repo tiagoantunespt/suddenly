@@ -41,23 +41,36 @@ public enum ComicPackage {
 
     static func encode(_ p: Publication) throws -> Data { try tidy.encode(p) }
     static func faces(of comic: Comic, _ store: AssetStore) throws -> Data? {
-        let used = comic.assetIDs, faces = store.namedFaces.filter { used.contains($0.key) }
+        let used = comic.assetIDs
+        let faces = store.namedFaces.filter { used.contains($0.key) }
         return faces.isEmpty ? nil : try tidy.encode(faces)
     }
-    static func thumbnail(_ comic: Comic, _ store: AssetStore) -> Data? { comic.pages.first.flatMap { Exporter(comic, store: store).bitmap($0, scale: 1) }.flatMap(Exporter.png) }
-    private static var tidy: JSONEncoder { let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys]; return e }
+    static func thumbnail(_ comic: Comic, _ store: AssetStore) -> Data? {
+        comic.pages.first.flatMap { Exporter(comic, store: store).bitmap($0, scale: 1) }.flatMap(Exporter.png)
+    }
+    private static var tidy: JSONEncoder {
+        let e = JSONEncoder()
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return e
+    }
 
     public static func decode(_ data: Data) throws -> Comic {
         struct Version: Decodable { var formatVersion: Int }
         let d = JSONDecoder()
         d.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
         if let v = try? d.decode(Version.self, from: data), v.formatVersion > Comic.newestFormat { throw Failure.tooNew(v.formatVersion) }
-        do { var comic = try d.decode(Comic.self, from: data); comic.formatVersion = 1; return comic } catch { throw Failure.notAComic }
+        do {
+            var comic = try d.decode(Comic.self, from: data)
+            comic.formatVersion = 1
+            return comic
+        } catch { throw Failure.notAComic }
     }
 
     /// The comic as a package. Given the package it was last read from or written to, only what has changed is replaced,
     /// so saving a comic full of photographs doesn't write them all again.
-    public static func wrapper(_ comic: Comic, store: AssetStore, thumbnail: Data? = nil, publication: Publication? = nil, updating last: FileWrapper? = nil) throws -> FileWrapper {
+    public static func wrapper(
+        _ comic: Comic, store: AssetStore, thumbnail: Data? = nil, publication: Publication? = nil, updating last: FileWrapper? = nil
+    ) throws -> FileWrapper {
         let package = last?.isDirectory == true ? last! : FileWrapper(directoryWithFileWrappers: [:])
         func put(_ name: String, _ data: Data?, in folder: FileWrapper) {
             let old = folder.fileWrappers?[name]
@@ -66,14 +79,19 @@ public enum ComicPackage {
             if let data { folder.addRegularFile(withContents: data, preferredFilename: name) }
         }
         func folder(_ name: String) -> FileWrapper {
-            if let old = package.fileWrappers?[name] { if old.isDirectory { return old }; package.removeFileWrapper(old) }
+            if let old = package.fileWrappers?[name] {
+                if old.isDirectory { return old }
+                package.removeFileWrapper(old)
+            }
             let new = FileWrapper(directoryWithFileWrappers: [:])
-            new.preferredFilename = name; package.addFileWrapper(new)
+            new.preferredFilename = name
+            package.addFileWrapper(new)
             return new
         }
         put("comic.json", try encode(comic), in: package)
 
-        let used = comic.assetIDs, images = folder("images")
+        let used = comic.assetIDs
+        let images = folder("images")
         for (name, file) in images.fileWrappers ?? [:] where !used.contains(name) { images.removeFileWrapper(file) }
         // A picture is named after its contents, so one that is already there is the right one.
         for id in used where images.fileWrappers?[id] == nil { put(id, store.data(id), in: images) }
@@ -88,7 +106,11 @@ public enum ComicPackage {
         guard let items = wrapper.fileWrappers, let json = items["comic.json"]?.regularFileContents else { throw Failure.notAComic }
         let store = AssetStore()
         for (name, file) in items["images"]?.fileWrappers ?? [:] { if let data = file.regularFileContents { store.restore(name, data) } }
-        if let data = items["faces.json"]?.regularFileContents, let faces = try? JSONDecoder().decode([String: [SceneInfo.Face]].self, from: data) { store.restore(faces) }
+        if let data = items["faces.json"]?.regularFileContents,
+            let faces = try? JSONDecoder().decode([String: [SceneInfo.Face]].self, from: data)
+        {
+            store.restore(faces)
+        }
         return (try decode(json), store)
     }
 

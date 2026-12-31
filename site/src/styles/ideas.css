@@ -1,23 +1,164 @@
-.ideas { --a: calc(var(--slant) * 0); --b: calc(var(--slant) * 0.85); }
-.ideas .art { --fill: var(--red); }
-.ideas .tone { --tone: #c9200f; }
-.ideas .inside { position: relative; padding: calc(var(--pad) * 0.95) 0 calc(var(--slant) + var(--pad) * 0.7); }
-.ideas .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; padding-inline: var(--pad); color: #fff; }
-.ideas .title .line { display: block; } .ideas .title .line + .line { margin-left: 0.5em; }
-.turn { display: flex; gap: 14px; padding-bottom: 1.2em; }
-.turn .btn { width: 66px; height: 54px; padding: 0; } .turn .mark { width: 1.35em; height: 1.35em; margin: 0; }
-.rail { position: relative; margin: clamp(30px, 4vw, 64px) var(--line) 0; overflow: hidden; padding: 26px 0 34px; outline-offset: -6px; }
-.cards { display: flex; align-items: stretch; gap: clamp(16px, 1.9vw, 30px); width: max-content; padding-inline: calc(var(--pad) - var(--line)); touch-action: pan-y; }
-.card { --c: #fff; flex: none; display: flex; flex-direction: column; width: clamp(262px, 27vw, 420px); background: var(--c); border: var(--line) solid var(--ink); padding: clamp(18px, 1.7vw, 28px); cursor: grab; -webkit-user-select: none; user-select: none; will-change: transform; }
-.card.wide { width: clamp(300px, 45vw, 700px); }
-.card.cyan { --c: #58c4f0; } .card.yellow { --c: var(--yellow); } .card.green { --c: #6acb6d; } .card.magenta { --c: #ff8fc0; } .card.violet { --c: #b9a4f2; } .card.orange { --c: #ffab58; }
-.card .leaf { --leaf: clamp(280px, min(34vw, 46svh), 540px); flex: 1; min-height: var(--leaf); display: flex; align-items: center; justify-content: center; }
-.card .leaf picture { display: block; rotate: var(--r, -2deg); max-width: 100%; transition: rotate .5s var(--hit), scale .5s var(--hit); }
-.card:nth-child(even) { --r: 1.8deg; }
-.card .leaf img { display: block; width: auto; height: auto; max-width: 100%; max-height: var(--leaf); outline: var(--line) solid var(--ink); box-shadow: 9px 11px 0 var(--line) #14121a38; -webkit-user-drag: none; }
-.card:hover .leaf picture { rotate: 0deg; scale: 1.02; }
-.card h3 { font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.6rem); line-height: 0.96; margin-top: 0.85em; }
-.card p { font-size: clamp(1rem, 0.95rem + 0.24vw, 1.15rem); font-weight: 500; line-height: 1.38; margin-top: 0.5em; max-width: 34ch; min-height: 2.8em; }
-.grip { position: absolute; left: 0; top: 0; pointer-events: none; font-size: 1.15rem; opacity: 0; transform: scale(0); z-index: 3; }
-html:not(.js) .rail { overflow-x: auto; }
-@media (max-width: 760px) { .turn { display: none; } .card .leaf { height: auto; min-height: 300px; } .ideas .title { font-size: clamp(2.9rem, 15vw, 5rem); } }
+.ideas {
+  --a: calc(var(--slant) * 0);
+  --b: calc(var(--slant) * 0.85);
+}
+.ideas .art {
+  --fill: var(--red);
+}
+.ideas .tone {
+  --tone: #c9200f;
+}
+.ideas .inside {
+  position: relative;
+  padding: calc(var(--pad) * 0.95) 0 calc(var(--slant) + var(--pad) * 0.7);
+}
+.ideas .head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 30px;
+  padding-inline: var(--pad);
+  color: #fff;
+}
+.ideas .title .line {
+  display: block;
+}
+.ideas .title .line + .line {
+  margin-left: 0.5em;
+}
+.turn {
+  display: flex;
+  gap: 14px;
+  padding-bottom: 1.2em;
+}
+.turn .btn {
+  width: 66px;
+  height: 54px;
+  padding: 0;
+}
+.turn .mark {
+  width: 1.35em;
+  height: 1.35em;
+  margin: 0;
+}
+.rail {
+  position: relative;
+  margin: clamp(30px, 4vw, 64px) var(--line) 0;
+  overflow: hidden;
+  padding: 26px 0 34px;
+  outline-offset: -6px;
+}
+.cards {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(16px, 1.9vw, 30px);
+  width: max-content;
+  padding-inline: calc(var(--pad) - var(--line));
+  touch-action: pan-y;
+}
+.card {
+  --c: #fff;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: clamp(262px, 27vw, 420px);
+  background: var(--c);
+  border: var(--line) solid var(--ink);
+  padding: clamp(18px, 1.7vw, 28px);
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  will-change: transform;
+}
+.card.wide {
+  width: clamp(300px, 45vw, 700px);
+}
+.card.cyan {
+  --c: #58c4f0;
+}
+.card.yellow {
+  --c: var(--yellow);
+}
+.card.green {
+  --c: #6acb6d;
+}
+.card.magenta {
+  --c: #ff8fc0;
+}
+.card.violet {
+  --c: #b9a4f2;
+}
+.card.orange {
+  --c: #ffab58;
+}
+.card .leaf {
+  --leaf: clamp(280px, min(34vw, 46svh), 540px);
+  flex: 1;
+  min-height: var(--leaf);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card .leaf picture {
+  display: block;
+  rotate: var(--r, -2deg);
+  max-width: 100%;
+  transition:
+    rotate 0.5s var(--hit),
+    scale 0.5s var(--hit);
+}
+.card:nth-child(even) {
+  --r: 1.8deg;
+}
+.card .leaf img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: var(--leaf);
+  outline: var(--line) solid var(--ink);
+  box-shadow: 9px 11px 0 var(--line) #14121a38;
+  -webkit-user-drag: none;
+}
+.card:hover .leaf picture {
+  rotate: 0deg;
+  scale: 1.02;
+}
+.card h3 {
+  font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.6rem);
+  line-height: 0.96;
+  margin-top: 0.85em;
+}
+.card p {
+  font-size: clamp(1rem, 0.95rem + 0.24vw, 1.15rem);
+  font-weight: 500;
+  line-height: 1.38;
+  margin-top: 0.5em;
+  max-width: 34ch;
+  min-height: 2.8em;
+}
+.grip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  font-size: 1.15rem;
+  opacity: 0;
+  transform: scale(0);
+  z-index: 3;
+}
+html:not(.js) .rail {
+  overflow-x: auto;
+}
+@media (max-width: 760px) {
+  .turn {
+    display: none;
+  }
+  .card .leaf {
+    height: auto;
+    min-height: 300px;
+  }
+  .ideas .title {
+    font-size: clamp(2.9rem, 15vw, 5rem);
+  }
+}

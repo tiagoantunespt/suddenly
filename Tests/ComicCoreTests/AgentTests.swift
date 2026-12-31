@@ -1,6 +1,7 @@
 import CoreGraphics
 import PDFKit
 import XCTest
+
 @testable import ComicCore
 
 /// An agent at the other end of the line.
@@ -8,16 +9,28 @@ private final class Agent: @unchecked Sendable {
     private let lock = NSLock()
     private var said: [[String: Any]] = [], n = 0
     private(set) var server: AgentServer!
-    init() { server = AgentServer { [unowned self] d in let m = try! JSONSerialization.jsonObject(with: d) as! [String: Any]; lock.withLock { said.append(m) } } }
+    init() {
+        server = AgentServer { [unowned self] d in
+            let m = try! JSONSerialization.jsonObject(with: d) as! [String: Any]
+            lock.withLock { said.append(m) }
+        }
+    }
 
     var all: [[String: Any]] { lock.withLock { said } }
-    func send(_ m: [String: Any]) { server.receive(String(decoding: try! JSONSerialization.data(withJSONObject: m.merging(["jsonrpc": "2.0"]) { a, _ in a }), as: UTF8.self)) }
+    func send(_ m: [String: Any]) {
+        server.receive(
+            String(decoding: try! JSONSerialization.data(withJSONObject: m.merging(["jsonrpc": "2.0"]) { a, _ in a }), as: UTF8.self))
+    }
 
     func ask(_ method: String, _ params: [String: Any] = [:]) async throws -> [String: Any] {
-        n += 1; let id = n
+        n += 1
+        let id = n
         send(["id": id, "method": method, "params": params])
         for _ in 0..<6000 {
-            if let m = all.first(where: { $0["id"] as? Int == id }) { XCTAssertEqual(m["jsonrpc"] as? String, "2.0"); return m }
+            if let m = all.first(where: { $0["id"] as? Int == id }) {
+                XCTAssertEqual(m["jsonrpc"] as? String, "2.0")
+                return m
+            }
             try await Task.sleep(for: .milliseconds(5))
         }
         throw Bench.Trouble("no answer to \(method)")
@@ -39,15 +52,24 @@ private final class Agent: @unchecked Sendable {
 final class AgentTests: XCTestCase {
     private var folder: URL!
     override func setUpWithError() throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("suddenly-tests-\(UUID().uuidString)").resolvingSymlinksInPath()
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("suddenly-tests-\(UUID().uuidString)")
+            .resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        setenv("SUDDENLY_COMICS", folder.appendingPathComponent("Comics").path, 1); setenv("SUDDENLY_ACCOUNT", folder.appendingPathComponent("account.json").path, 1); setenv("SUDDENLY_FAKE_AI", "", 1)
+        setenv("SUDDENLY_COMICS", folder.appendingPathComponent("Comics").path, 1)
+        setenv("SUDDENLY_ACCOUNT", folder.appendingPathComponent("account.json").path, 1)
+        setenv("SUDDENLY_FAKE_AI", "", 1)
         unsetenv("OPENROUTER_API_KEY")
     }
-    override func tearDown() { for v in ["SUDDENLY_COMICS", "SUDDENLY_ACCOUNT", "SUDDENLY_FAKE_AI"] { unsetenv(v) }; try? FileManager.default.removeItem(at: folder) }
+    override func tearDown() {
+        for v in ["SUDDENLY_COMICS", "SUDDENLY_ACCOUNT", "SUDDENLY_FAKE_AI"] { unsetenv(v) }
+        try? FileManager.default.removeItem(at: folder)
+    }
 
     private func fails(_ part: String, _ body: () async throws -> Void, line: UInt = #line) async {
-        do { try await body(); XCTFail("should have been refused", line: line) } catch { XCTAssertTrue(error.localizedDescription.contains(part), error.localizedDescription, line: line) }
+        do {
+            try await body()
+            XCTFail("should have been refused", line: line)
+        } catch { XCTAssertTrue(error.localizedDescription.contains(part), error.localizedDescription, line: line) }
     }
 
     // MARK: Talking
@@ -55,7 +77,11 @@ final class AgentTests: XCTestCase {
     func testOldAndNewClientsAreUnderstood() async throws {
         let a = Agent()
         for v in AgentServer.older {
-            let r = try await a.ask("initialize", ["protocolVersion": v, "capabilities": [:] as [String: Any], "clientInfo": ["name": "claude-ai", "version": "1"]])["result"] as? [String: Any]
+            let r =
+                try await a.ask(
+                    "initialize",
+                    ["protocolVersion": v, "capabilities": [:] as [String: Any], "clientInfo": ["name": "claude-ai", "version": "1"]])[
+                    "result"] as? [String: Any]
             XCTAssertEqual(r?["protocolVersion"] as? String, v)
             XCTAssertLessThan((r?["instructions"] as? String ?? "").count, 2000, "some clients cut it off there")
         }
@@ -65,52 +91,70 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(a.server.bench.who, "Claude")
 
         // Since July 2026 every request says which version it speaks, and nothing comes before it.
-        let b = Agent(), meta: [String: Any] = ["io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": ["name": "codex-cli"]]
+        let b = Agent()
+        let meta: [String: Any] = [
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": ["name": "codex-cli"],
+        ]
         let list = try await b.ask("tools/list", ["_meta": meta])["result"] as? [String: Any]
-        XCTAssertEqual(list?["resultType"] as? String, "complete"); XCTAssertNotNil(list?["ttlMs"]); XCTAssertEqual(list?["cacheScope"] as? String, "public")
+        XCTAssertEqual(list?["resultType"] as? String, "complete")
+        XCTAssertNotNil(list?["ttlMs"])
+        XCTAssertEqual(list?["cacheScope"] as? String, "public")
         XCTAssertEqual(b.server.bench.who, "Codex")
         let found = try await b.ask("server/discover", ["_meta": meta])["result"] as? [String: Any]
         XCTAssertEqual(found?["supportedVersions"] as? [String], ["2026-07-28"])
-        let refused = try await b.ask("tools/list", ["_meta": ["io.modelcontextprotocol/protocolVersion": "2031-01-01"]])["error"] as? [String: Any]
+        let refused =
+            try await b.ask("tools/list", ["_meta": ["io.modelcontextprotocol/protocolVersion": "2031-01-01"]])["error"] as? [String: Any]
         XCTAssertEqual(refused?["code"] as? Int, -32022)
     }
 
     func testToolsDescribeThemselves() async throws {
-        let r = try await Agent().ask("tools/list")["result"] as? [String: Any], tools = try XCTUnwrap(r?["tools"] as? [[String: Any]])
+        let r = try await Agent().ask("tools/list")["result"] as? [String: Any]
+        let tools = try XCTUnwrap(r?["tools"] as? [[String: Any]])
         XCTAssertEqual(tools.count, 16)
         XCTAssertNil(r?["resultType"], "older clients don't know about it")
         for t in tools {
-            let name = t["name"] as! String, schema = t["inputSchema"] as! [String: Any], fields = schema["properties"] as! [String: Any]
-            XCTAssertNotNil(name.wholeMatch(of: #/[a-z_]{1,64}/#)); XCTAssertEqual(schema["type"] as? String, "object")
+            let name = t["name"] as! String
+            let schema = t["inputSchema"] as! [String: Any]
+            let fields = schema["properties"] as! [String: Any]
+            XCTAssertNotNil(name.wholeMatch(of: #/[a-z_]{1,64}/#))
+            XCTAssertEqual(schema["type"] as? String, "object")
             XCTAssertTrue((schema["required"] as? [String] ?? []).allSatisfy { fields[$0] != nil }, name)
             XCTAssertNotNil((t["annotations"] as? [String: Any])?["readOnlyHint"])
         }
-        let looks = Set(tools.filter { ($0["annotations"] as! [String: Any])["readOnlyHint"] as? Bool == true }.map { $0["name"] as! String })
+        let looks = Set(
+            tools.filter { ($0["annotations"] as! [String: Any])["readOnlyHint"] as? Bool == true }.map { $0["name"] as! String })
         XCTAssertEqual(looks, ["start_here", "list_comics", "read_comic", "look_at"])
     }
 
     func testMistakesAreAnswered() async throws {
         let a = Agent()
-        a.server.receive("  "); XCTAssertTrue(a.all.isEmpty)
+        a.server.receive("  ")
+        XCTAssertTrue(a.all.isEmpty)
         a.server.receive("{nonsense")
         XCTAssertEqual((a.all.first?["error"] as? [String: Any])?["code"] as? Int, -32700)
-        let unknown = try await a.ask("resources/list"); XCTAssertEqual((unknown["error"] as? [String: Any])?["code"] as? Int, -32601)
-        let tool = try await a.ask("tools/call", ["name": "format_disk"]); XCTAssertEqual((tool["error"] as? [String: Any])?["code"] as? Int, -32602)
+        let unknown = try await a.ask("resources/list")
+        XCTAssertEqual((unknown["error"] as? [String: Any])?["code"] as? Int, -32601)
+        let tool = try await a.ask("tools/call", ["name": "format_disk"])
+        XCTAssertEqual((tool["error"] as? [String: Any])?["code"] as? Int, -32602)
         // Words a model can act on.
         await fails("“title” is missing") { try await a.use("make_comic") }
         await fails("“title” should be text") { try await a.use("make_comic", ["title": 7]) }
         await fails("Which comic?") { try await a.use("read_comic") }
         await fails("There is no comic called “nope”") { try await a.use("read_comic", ["comic": "nope"]) }
         await fails("There is no comic at /nowhere.suddenly") { try await a.use("read_comic", ["comic": "/nowhere.suddenly"]) }
-        let ping = try await a.ask("ping"); XCTAssertNotNil(ping["result"])
+        let ping = try await a.ask("ping")
+        XCTAssertNotNil(ping["result"])
         // Nobody waits for an answer to these.
         let before = a.all.count
-        a.send(["method": "notifications/initialized"]); XCTAssertEqual(a.all.count, before)
+        a.send(["method": "notifications/initialized"])
+        XCTAssertEqual(a.all.count, before)
     }
 
     func testATakenBackRequestGetsNoAnswer() async throws {
         let a = Agent()
-        try await a.use("make_comic", ["title": "Long", "script": (1...6).map { "PAGE \($0)\nPANEL 1: Sea.\nCAPTION: \($0)" }.joined(separator: "\n"), "open": false])
+        try await a.use(
+            "make_comic",
+            ["title": "Long", "script": (1...6).map { "PAGE \($0)\nPANEL 1: Sea.\nCAPTION: \($0)" }.joined(separator: "\n"), "open": false])
         a.send(["id": "x", "method": "tools/call", "params": ["name": "look_at", "arguments": ["pages": [1, 2, 3, 4]]]])
         a.send(["method": "notifications/cancelled", "params": ["requestId": "x"]])
         for _ in 0..<3 { _ = try await a.use("look_at", ["pages": [1]]) }
@@ -119,30 +163,47 @@ final class AgentTests: XCTestCase {
 
     // MARK: Making a comic
 
-    private let story = "TITLE: The Door\nPAGE 1\nPANEL 1: A robot at a door.\nROBOT: Knock knock.\nPANEL 2: Nobody answers.\nROBOT (thinking): Rude.\nPANEL 3: The door falls over.\nSFX: BAM!"
-    private func room(_ color: String) -> String { "<svg viewBox=\"0 0 400 300\"><rect width=\"400\" height=\"300\" fill=\"\(color)\"/><circle cx=\"300\" cy=\"120\" r=\"60\" fill=\"#fff\" stroke=\"#111\" stroke-width=\"6\"/></svg>" }
+    private let story =
+        "TITLE: The Door\nPAGE 1\nPANEL 1: A robot at a door.\nROBOT: Knock knock.\nPANEL 2: Nobody answers.\nROBOT (thinking): Rude.\nPANEL 3: The door falls over.\nSFX: BAM!"
+    private func room(_ color: String) -> String {
+        "<svg viewBox=\"0 0 400 300\"><rect width=\"400\" height=\"300\" fill=\"\(color)\"/><circle cx=\"300\" cy=\"120\" r=\"60\" fill=\"#fff\" stroke=\"#111\" stroke-width=\"6\"/></svg>"
+    }
 
     func testAComicFromAScriptToAFile() async throws {
-        let a = Agent(), made = try await a.use("make_comic", ["title": "The Door", "script": story, "open": false])
+        let a = Agent()
+        let made = try await a.use("make_comic", ["title": "The Door", "script": story, "open": false])
         XCTAssertTrue(made.contains("Panel 3") && made.contains("BAM!"), made)
         let url = folder.appendingPathComponent("Comics/The Door.suddenly")
         XCTAssertEqual(try ComicFile.read(url).comic.pages[0].elements.count, 3)
 
         // Art in one panel, with somebody's face in it: the balloon points there.
-        try await a.use("add_pictures", ["pictures": [["page": 1, "panel": 1, "svg": room("#2255aa"), "people": [["name": "Robot", "x": 0.75, "y": 0.4, "size": 0.4]]]]])
-        let now = try ComicFile.read(url), first = now.comic.layout(now.comic.pages[0]).panels[0]
+        try await a.use(
+            "add_pictures",
+            [
+                "pictures": [
+                    ["page": 1, "panel": 1, "svg": room("#2255aa"), "people": [["name": "Robot", "x": 0.75, "y": 0.4, "size": 0.4]]]
+                ]
+            ])
+        let now = try ComicFile.read(url)
+        let first = now.comic.layout(now.comic.pages[0]).panels[0]
         XCTAssertNotNil(first.panel.picture)
-        guard case .balloon(let b) = try XCTUnwrap(now.comic.pages[0].elements.first(where: { $0.words == "Knock knock." })), let tip = b.tails.first?.tip else { return XCTFail() }
-        XCTAssertGreaterThan(tip.x, first.bounds.midX, "the speaker is on the right"); XCTAssertTrue(first.bounds.contains(tip))
+        guard case .balloon(let b) = try XCTUnwrap(now.comic.pages[0].elements.first(where: { $0.words == "Knock knock." })),
+            let tip = b.tails.first?.tip
+        else { return XCTFail() }
+        XCTAssertGreaterThan(tip.x, first.bounds.midX, "the speaker is on the right")
+        XCTAssertTrue(first.bounds.contains(tip))
         XCTAssertEqual(ComicFile.mark(on: url)?.what, "Add Picture")
 
         // The rest go into the empty panels, sent the way some agents do: as text with JSON in it.
-        let rest = String(decoding: try JSONSerialization.data(withJSONObject: [["svg": room("#aa5522")], ["svg": room("#22aa55")]]), as: UTF8.self)
+        let rest = String(
+            decoding: try JSONSerialization.data(withJSONObject: [["svg": room("#aa5522")], ["svg": room("#22aa55")]]), as: UTF8.self)
         try await a.use("add_pictures", ["pictures": rest])
         XCTAssertTrue(try ComicFile.read(url).comic.pages[0].root.panels.allSatisfy { $0.picture != nil })
 
-        let seen = try await a.content("look_at", ["pages": [1]]), jpeg = try XCTUnwrap(seen.compactMap { $0["data"] as? String }.first.flatMap { Data(base64Encoded: $0) })
-        XCTAssertNotNil(NSImage(data: jpeg)); XCTAssertLessThan(jpeg.count, 1_000_000, "agents have limits")
+        let seen = try await a.content("look_at", ["pages": [1]])
+        let jpeg = try XCTUnwrap(seen.compactMap { $0["data"] as? String }.first.flatMap { Data(base64Encoded: $0) })
+        XCTAssertNotNil(NSImage(data: jpeg))
+        XCTAssertLessThan(jpeg.count, 1_000_000, "agents have limits")
 
         try await a.use("letter", ["page": 1, "add": [["panel": 2, "kind": "caption", "text": "Three days later."]]])
         let words = try ComicFile.read(url).comic.pages[0].elements.compactMap(\.words)
@@ -150,20 +211,24 @@ final class AgentTests: XCTestCase {
 
         // Exports never replace anything.
         for name in ["The Door.pdf", "The Door 2.pdf"] {
-            let said = try await a.use("export_comic", ["format": "pdf"]); XCTAssertTrue(said.contains(name), said)
+            let said = try await a.use("export_comic", ["format": "pdf"])
+            XCTAssertTrue(said.contains(name), said)
         }
         XCTAssertEqual(PDFDocument(url: folder.appendingPathComponent("Comics/The Door 2.pdf"))?.pageCount, 1)
     }
 
     func testChangingPages() async throws {
-        let a = Agent(), url = folder.appendingPathComponent("Comics/The Door.suddenly")
+        let a = Agent()
+        let url = folder.appendingPathComponent("Comics/The Door.suddenly")
         try await a.use("make_comic", ["title": "The Door", "script": story, "open": false])
         try await a.use("add_pictures", ["pictures": [["svg": room("#225")], ["svg": room("#522")], ["svg": room("#252")]]])
         let pictures = try ComicFile.read(url).comic.pages[0].root.panels.compactMap(\.picture?.asset)
         try await a.use("change_pages", ["action": "layout", "page": 1, "rows": [[1], [2, 1]], "slant": 0.06])
         let now = try ComicFile.read(url).comic
         XCTAssertEqual(now.layout(now.pages[0]).panels.compactMap(\.panel.picture?.asset), pictures, "in the same order")
-        for (e, p) in zip(now.pages[0].elements, now.layout(now.pages[0]).panels) { XCTAssertTrue(p.bounds.contains(e.center), "“\(e.words ?? "")” went along with its panel") }
+        for (e, p) in zip(now.pages[0].elements, now.layout(now.pages[0]).panels) {
+            XCTAssertTrue(p.bounds.contains(e.center), "“\(e.words ?? "")” went along with its panel")
+        }
         await fails("has 3 pictures") { try await a.use("change_pages", ["action": "layout", "rows": [[1, 1]]]) }
         await fails("It is the only page") { try await a.use("change_pages", ["action": "remove", "page": 1]) }
         try await a.use("change_pages", ["action": "add", "rows": [[1, 1]]])
@@ -176,104 +241,209 @@ final class AgentTests: XCTestCase {
 
     // MARK: People
 
-    private let kitchen = "PAGE 1\nPANEL 1: The kitchen. Dad and Mia stand there.\nMIA: Is it done?\nPANEL 2: Dad looks up.\nDAD: Nearly.\nPANEL 3: Biscuit waits.\nPANEL 4: Everybody laughs."
-    private func photo(_ p: Player, _ name: String) throws -> String { let url = folder.appendingPathComponent(name); try Exporter.png(TestArt.cutOut(p))!.write(to: url); return url.path }
+    private let kitchen =
+        "PAGE 1\nPANEL 1: The kitchen. Dad and Mia stand there.\nMIA: Is it done?\nPANEL 2: Dad looks up.\nDAD: Nearly.\nPANEL 3: Biscuit waits.\nPANEL 4: Everybody laughs."
+    private func photo(_ p: Player, _ name: String) throws -> String {
+        let url = folder.appendingPathComponent(name)
+        try Exporter.png(TestArt.cutOut(p))!.write(to: url)
+        return url.path
+    }
     private func family(_ a: Agent, _ more: [String: Any] = [:]) async throws -> URL {
-        let characters: [[String: Any]] = [["name": "Dad", "role": "the dad", "photos": [try photo(.grandpa, "dad.png")]], ["name": "MIA:", "role": "the daughter", "look": "a yellow coat"], ["name": "Biscuit", "role": "the dog"]]
-        try await a.use("make_comic", ["title": "Breakfast", "script": kitchen, "characters": characters, "open": false].merging(more) { $1 })
+        let characters: [[String: Any]] = [
+            ["name": "Dad", "role": "the dad", "photos": [try photo(.grandpa, "dad.png")]],
+            ["name": "MIA:", "role": "the daughter", "look": "a yellow coat"], ["name": "Biscuit", "role": "the dog"],
+        ]
+        try await a.use(
+            "make_comic", ["title": "Breakfast", "script": kitchen, "characters": characters, "open": false].merging(more) { $1 })
         return folder.appendingPathComponent("Comics/Breakfast.suddenly")
     }
-    private func who(_ url: URL) throws -> [Set<String>] { let c = try ComicFile.read(url).comic; return c.layout(c.pages[0]).panels.map { Set(c.pages[0].who(in: $0.id)) } }
+    private func who(_ url: URL) throws -> [Set<String>] {
+        let c = try ComicFile.read(url).comic
+        return c.layout(c.pages[0]).panels.map { Set(c.pages[0].who(in: $0.id)) }
+    }
 
     func testTheCastGoesOnThePages() async throws {
-        let a = Agent(), url = try await family(a), made = try ComicFile.read(url)
-        XCTAssertEqual(made.comic.cast.map(\.name), ["DAD", "MIA", "BISCUIT"]); XCTAssertEqual(made.comic.cast.map(\.photos.count), [1, 0, 0]); XCTAssertNotNil(made.store.image(made.comic.cast[0].photos[0]))
+        let a = Agent()
+        let url = try await family(a)
+        let made = try ComicFile.read(url)
+        XCTAssertEqual(made.comic.cast.map(\.name), ["DAD", "MIA", "BISCUIT"])
+        XCTAssertEqual(made.comic.cast.map(\.photos.count), [1, 0, 0])
+        XCTAssertNotNil(made.store.image(made.comic.cast[0].photos[0]))
         XCTAssertEqual(try who(url), [[], [], [], []], "nobody goes anywhere unasked")
 
         let said = try await a.use("stage_cast")
-        XCTAssertEqual(try who(url), [["DAD", "MIA"], ["DAD"], ["BISCUIT"], ["DAD", "MIA", "BISCUIT"]]); XCTAssertEqual(ComicFile.mark(on: url)?.what, "Place Cast")
-        XCTAssertTrue(said.contains("DAD standing at"), said); XCTAssertTrue(said.contains("BISCUIT: the dog. Played by a drawn dog."), said)
+        XCTAssertEqual(try who(url), [["DAD", "MIA"], ["DAD"], ["BISCUIT"], ["DAD", "MIA", "BISCUIT"]])
+        XCTAssertEqual(ComicFile.mark(on: url)?.what, "Place Cast")
+        XCTAssertTrue(said.contains("DAD standing at"), said)
+        XCTAssertTrue(said.contains("BISCUIT: the dog. Played by a drawn dog."), said)
         await fails("Every panel has a picture already") { try await a.use("stage_cast") }
 
         // Named panels are done again, as told. What is behind them stays unless there is a new place.
         let before = try ComicFile.read(url).comic.pages[0].root
         try await a.use("stage_cast", ["page": 1, "panels": [2], "who": ["mia"], "shot": "close"])
-        XCTAssertEqual(try who(url)[1], ["MIA"]); XCTAssertEqual(try ComicFile.read(url).comic.pages[0].root, before)
+        XCTAssertEqual(try who(url)[1], ["MIA"])
+        XCTAssertEqual(try ComicFile.read(url).comic.pages[0].root, before)
         try await a.use("stage_cast", ["page": 1, "panels": [2], "place": "Beach", "night": true])
-        XCTAssertEqual(try who(url)[1], ["MIA"], "whoever was there stays"); XCTAssertNotEqual(try ComicFile.read(url).comic.pages[0].root, before)
+        XCTAssertEqual(try who(url)[1], ["MIA"], "whoever was there stays")
+        XCTAssertNotEqual(try ComicFile.read(url).comic.pages[0].root, before)
         // Night falls where the script has them, too.
         let day = try ComicFile.read(url).comic.pages[0].root
         try await a.use("stage_cast", ["page": 1, "panels": [1], "night": true])
-        XCTAssertEqual(try who(url)[0], ["DAD", "MIA"]); XCTAssertNotEqual(try ComicFile.read(url).comic.pages[0].root, day)
-        try await a.use("stage_cast", ["page": 1, "panels": [3], "who": [String]()]); XCTAssertEqual(try who(url)[2], [])
+        XCTAssertEqual(try who(url)[0], ["DAD", "MIA"])
+        XCTAssertNotEqual(try ComicFile.read(url).comic.pages[0].root, day)
+        try await a.use("stage_cast", ["page": 1, "panels": [3], "who": [String]()])
+        XCTAssertEqual(try who(url)[2], [])
 
-        await fails("nobody called Rex") { try await a.use("stage_cast", ["who": ["Rex"]]) }; await fails("no place “moon”") { try await a.use("stage_cast", ["place": "moon"]) }; await fails("no shot") { try await a.use("stage_cast", ["shot": "huge"]) }
-        await fails("Which page") { try await a.use("stage_cast", ["panels": [1]]) }; await fails("no panel 9") { try await a.use("stage_cast", ["page": 1, "panels": [9]]) }
-        try await a.use("make_comic", ["title": "Empty", "script": story, "open": false]); await fails("Nobody is in the cast") { try await a.use("stage_cast") }
+        await fails("nobody called Rex") { try await a.use("stage_cast", ["who": ["Rex"]]) }
+        await fails("no place “moon”") { try await a.use("stage_cast", ["place": "moon"]) }
+        await fails("no shot") { try await a.use("stage_cast", ["shot": "huge"]) }
+        await fails("Which page") { try await a.use("stage_cast", ["panels": [1]]) }
+        await fails("no panel 9") { try await a.use("stage_cast", ["page": 1, "panels": [9]]) }
+        try await a.use("make_comic", ["title": "Empty", "script": story, "open": false])
+        await fails("Nobody is in the cast") { try await a.use("stage_cast") }
     }
 
     /// Whoever an agent draws needn't stand in front of the drawing, too. Whoever it doesn't, stays.
     func testADrawingBehindTheCast() async throws {
-        let a = Agent(), url = try await family(a)
+        let a = Agent()
+        let url = try await family(a)
         try await a.use("stage_cast")
-        try await a.use("add_pictures", ["pictures": [["page": 1, "panel": 1, "svg": room("#2255aa"), "people": [["name": "Mia", "x": 0.8, "y": 0.4, "size": 0.3]]], ["page": 1, "panel": 2, "svg": room("#22aa55")]]])
+        try await a.use(
+            "add_pictures",
+            [
+                "pictures": [
+                    ["page": 1, "panel": 1, "svg": room("#2255aa"), "people": [["name": "Mia", "x": 0.8, "y": 0.4, "size": 0.3]]],
+                    ["page": 1, "panel": 2, "svg": room("#22aa55")],
+                ]
+            ])
         XCTAssertEqual(try who(url), [["DAD"], ["DAD"], ["BISCUIT"], ["DAD", "MIA", "BISCUIT"]])
 
         // People are moved like words, and what they say goes on coming out of their mouth.
-        let c = try ComicFile.read(url), p = c.comic.layout(c.comic.pages[0]).panels[1], dad = try XCTUnwrap(c.comic.pages[0].figures(in: p.id).first)
-        func tip(_ c: ComicFile.Contents) throws -> CGPoint { guard case .balloon(let b) = try XCTUnwrap(c.comic.pages[0].elements.first { $0.words == "Nearly." }) else { throw Bench.Trouble("no balloon") }; return try XCTUnwrap(b.tails.first?.tip) }
-        let id = String(dad.id.uuidString.prefix(6)).lowercased(), from = try tip(c)
-        try await a.use("letter", ["page": 1, "change": [["id": id, "x": (dad.center.x + 25) / c.comic.size.width, "y": dad.center.y / c.comic.size.height]]])
-        let now = try ComicFile.read(url), moved = try XCTUnwrap(now.comic.pages[0].figures(in: p.id).first)
-        XCTAssertEqual(moved.center.x, dad.center.x + 25, accuracy: 0.5); XCTAssertEqual(moved.width, dad.width, accuracy: 0.01); XCTAssertEqual(try tip(now).x, from.x + 25, accuracy: 0.5)
+        let c = try ComicFile.read(url)
+        let p = c.comic.layout(c.comic.pages[0]).panels[1]
+        let dad = try XCTUnwrap(c.comic.pages[0].figures(in: p.id).first)
+        func tip(_ c: ComicFile.Contents) throws -> CGPoint {
+            guard case .balloon(let b) = try XCTUnwrap(c.comic.pages[0].elements.first { $0.words == "Nearly." }) else {
+                throw Bench.Trouble("no balloon")
+            }
+            return try XCTUnwrap(b.tails.first?.tip)
+        }
+        let id = String(dad.id.uuidString.prefix(6)).lowercased()
+        let from = try tip(c)
+        try await a.use(
+            "letter",
+            ["page": 1, "change": [["id": id, "x": (dad.center.x + 25) / c.comic.size.width, "y": dad.center.y / c.comic.size.height]]])
+        let now = try ComicFile.read(url)
+        let moved = try XCTUnwrap(now.comic.pages[0].figures(in: p.id).first)
+        XCTAssertEqual(moved.center.x, dad.center.x + 25, accuracy: 0.5)
+        XCTAssertEqual(moved.width, dad.width, accuracy: 0.01)
+        XCTAssertEqual(try tip(now).x, from.x + 25, accuracy: 0.5)
         try await a.use("letter", ["page": 1, "add": [["panel": 2, "kind": "speech", "speaker": "DAD", "text": "Almost there."]]])
-        let after = try ComicFile.read(url).comic.pages[0]; XCTAssertEqual(after.figures(in: p.id).map(\.id), [dad.id]); XCTAssertTrue(after.elements.contains { $0.words == "Almost there." })
+        let after = try ComicFile.read(url).comic.pages[0]
+        XCTAssertEqual(after.figures(in: p.id).map(\.id), [dad.id])
+        XCTAssertTrue(after.elements.contains { $0.words == "Almost there." })
     }
 
     func testPhotosStayWithTheirPeople() async throws {
-        let a = Agent(), url = try await family(a), face = try ComicFile.read(url).comic.cast[0].photos
+        let a = Agent()
+        let url = try await family(a)
+        let face = try ComicFile.read(url).comic.cast[0].photos
         try await a.use("stage_cast")
         // Nobody loses their photos for being left out of a list, or for getting a new description.
-        try await a.use("change_comic", ["characters": [["name": "MIA", "role": "the daughter", "look": "a red coat"], ["name": "ROBOT", "look": "tall"]]])
-        var now = try ComicFile.read(url).comic; XCTAssertEqual(now.cast.map(\.name), ["MIA", "ROBOT", "DAD"]); XCTAssertEqual(now.member("DAD")?.photos, face); XCTAssertEqual(ComicFile.mark(on: url)?.what, "Change Cast")
+        try await a.use(
+            "change_comic",
+            ["characters": [["name": "MIA", "role": "the daughter", "look": "a red coat"], ["name": "ROBOT", "look": "tall"]]])
+        var now = try ComicFile.read(url).comic
+        XCTAssertEqual(now.cast.map(\.name), ["MIA", "ROBOT", "DAD"])
+        XCTAssertEqual(now.member("DAD")?.photos, face)
+        XCTAssertEqual(ComicFile.mark(on: url)?.what, "Change Cast")
         // A new photo is on the pages at once.
         try await a.use("change_comic", ["characters": [["name": "MIA", "photos": [try photo(.hero, "mia.png")]]]])
-        now = try ComicFile.read(url).comic; let mia = try XCTUnwrap(now.member("MIA")?.photos.first)
-        XCTAssertEqual(now.member("MIA")?.look, "a red coat"); XCTAssertEqual(Set(now.pages[0].figures.filter { $0.who == "MIA" }.map(\.asset)), [mia]); XCTAssertEqual(now.pages[0].figures.filter { $0.who == "DAD" }.map(\.asset), [face[0], face[0], face[0]])
+        now = try ComicFile.read(url).comic
+        let mia = try XCTUnwrap(now.member("MIA")?.photos.first)
+        XCTAssertEqual(now.member("MIA")?.look, "a red coat")
+        XCTAssertEqual(Set(now.pages[0].figures.filter { $0.who == "MIA" }.map(\.asset)), [mia])
+        XCTAssertEqual(now.pages[0].figures.filter { $0.who == "DAD" }.map(\.asset), [face[0], face[0], face[0]])
 
         // They come along to the next comic.
         try await a.use("make_comic", ["title": "Lunch", "script": kitchen, "cast_from": "Breakfast", "open": false])
-        let next = try ComicFile.read(folder.appendingPathComponent("Comics/Lunch.suddenly")); XCTAssertEqual(next.comic.cast, now.cast); XCTAssertNotNil(next.store.image(mia))
-        for (path, why) in [("/nowhere/dad.jpg", "no file"), (try { let p = folder.appendingPathComponent("a.txt"); try Data("x".utf8).write(to: p); return p.path }(), "isn't a picture")] {
-            await fails(why) { try await a.use("make_comic", ["title": "Never", "characters": [["name": "DAD", "photos": [path]]], "open": false]) }
+        let next = try ComicFile.read(folder.appendingPathComponent("Comics/Lunch.suddenly"))
+        XCTAssertEqual(next.comic.cast, now.cast)
+        XCTAssertNotNil(next.store.image(mia))
+        for (path, why) in [
+            ("/nowhere/dad.jpg", "no file"),
+            (
+                try {
+                    let p = folder.appendingPathComponent("a.txt")
+                    try Data("x".utf8).write(to: p)
+                    return p.path
+                }(), "isn't a picture"
+            ),
+        ] {
+            await fails(why) {
+                try await a.use("make_comic", ["title": "Never", "characters": [["name": "DAD", "photos": [path]]], "open": false])
+            }
         }
-        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("Comics/Never.suddenly").path), "nothing is left behind")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent("Comics/Never.suddenly").path), "nothing is left behind")
     }
 
     func testAnAgentCanSeeWhoIsWho() async throws {
-        let a = Agent(); _ = try await family(a)
-        let seen = try await a.content("look_at", ["cast": true]), words = seen.compactMap { $0["text"] as? String }, pictures = seen.compactMap { ($0["data"] as? String).flatMap { Data(base64Encoded: $0) } }
-        XCTAssertEqual(words, ["DAD: the dad. Has a photo.", "MIA: the daughter. a yellow coat. Played by a drawn girl.", "BISCUIT: the dog. Played by a drawn dog."]); XCTAssertEqual(pictures.count, 3)
-        for p in pictures { XCTAssertNotNil(NSImage(data: p)); XCTAssertLessThan(p.count, 300_000) }
-        try await a.use("make_comic", ["title": "Empty", "open": false]); await fails("Nobody is in the cast") { try await a.use("look_at", ["cast": true]) }
+        let a = Agent()
+        _ = try await family(a)
+        let seen = try await a.content("look_at", ["cast": true])
+        let words = seen.compactMap { $0["text"] as? String }
+        let pictures = seen.compactMap { ($0["data"] as? String).flatMap { Data(base64Encoded: $0) } }
+        XCTAssertEqual(
+            words,
+            [
+                "DAD: the dad. Has a photo.", "MIA: the daughter. a yellow coat. Played by a drawn girl.",
+                "BISCUIT: the dog. Played by a drawn dog.",
+            ])
+        XCTAssertEqual(pictures.count, 3)
+        for p in pictures {
+            XCTAssertNotNil(NSImage(data: p))
+            XCTAssertLessThan(p.count, 300_000)
+        }
+        try await a.use("make_comic", ["title": "Empty", "open": false])
+        await fails("Nobody is in the cast") { try await a.use("look_at", ["cast": true]) }
     }
 
     /// The cast is painted on its own first when there are photos, and every panel after that is made to match.
     func testPaintingAComicWithPhotos() async throws {
         let png = Exporter.png(TestArt.plain(width: 90, height: 60))!.base64EncodedString()
-        FakeServer.calls = []; FakeServer.route = { _ in (200, ["data": [["b64_json": png]], "usage": ["cost": 0.04]]) }
-        setenv("OPENROUTER_API_KEY", "k", 1); Tools.session = FakeServer.session
-        defer { FakeServer.route = nil; Tools.session = .shared; unsetenv("OPENROUTER_API_KEY") }
-        let a = Agent(), url = try await family(a)
-        let said = try await a.use("draw_panels", ["style": "storybook"]), now = try ComicFile.read(url)
-        XCTAssertTrue(said.hasPrefix("Painted 4 panels, and the cast on its own before that."), said); XCTAssertEqual(ComicFile.mark(on: url)?.by, "An agent")
-        XCTAssertEqual(FakeServer.calls.count, 5); XCTAssertTrue((FakeServer.calls[0].body["prompt"] as? String)?.contains("cast sheet") ?? false)
-        XCTAssertTrue(FakeServer.calls.dropFirst().allSatisfy { ($0.body["input_references"] as? [Any])?.isEmpty == false }, "everybody has something to go by")
-        XCTAssertEqual(now.comic.sheet?.names, ["DAD", "MIA", "BISCUIT"]); XCTAssertNotNil(now.comic.sheet.flatMap { now.store.image($0.asset) }); XCTAssertTrue(now.comic.pages[0].root.panels.allSatisfy { $0.picture != nil })
+        FakeServer.calls = []
+        FakeServer.route = { _ in (200, ["data": [["b64_json": png]], "usage": ["cost": 0.04]]) }
+        setenv("OPENROUTER_API_KEY", "k", 1)
+        Tools.session = FakeServer.session
+        defer {
+            FakeServer.route = nil
+            Tools.session = .shared
+            unsetenv("OPENROUTER_API_KEY")
+        }
+        let a = Agent()
+        let url = try await family(a)
+        let said = try await a.use("draw_panels", ["style": "storybook"])
+        let now = try ComicFile.read(url)
+        XCTAssertTrue(said.hasPrefix("Painted 4 panels, and the cast on its own before that."), said)
+        XCTAssertEqual(ComicFile.mark(on: url)?.by, "An agent")
+        XCTAssertEqual(FakeServer.calls.count, 5)
+        XCTAssertTrue((FakeServer.calls[0].body["prompt"] as? String)?.contains("cast sheet") ?? false)
+        XCTAssertTrue(
+            FakeServer.calls.dropFirst().allSatisfy { ($0.body["input_references"] as? [Any])?.isEmpty == false },
+            "everybody has something to go by")
+        XCTAssertEqual(now.comic.sheet?.names, ["DAD", "MIA", "BISCUIT"])
+        XCTAssertNotNil(now.comic.sheet.flatMap { now.store.image($0.asset) })
+        XCTAssertTrue(now.comic.pages[0].root.panels.allSatisfy { $0.picture != nil })
         // Painted people replace the ones who stood there, and the sheet does for next time.
-        FakeServer.calls = []; try await a.use("stage_cast", ["page": 1, "panels": [2]]); let again = try await a.use("draw_panels", ["redraw": true, "style": "storybook"])
-        XCTAssertTrue(again.hasPrefix("Painted 4 panels."), again); XCTAssertEqual(FakeServer.calls.count, 4); XCTAssertTrue(try ComicFile.read(url).comic.pages[0].figures.isEmpty)
-        let seen = try await a.content("look_at", ["cast": true]); XCTAssertTrue(seen.contains { ($0["text"] as? String)?.contains("from left to right: DAD, MIA, BISCUIT") ?? false })
+        FakeServer.calls = []
+        try await a.use("stage_cast", ["page": 1, "panels": [2]])
+        let again = try await a.use("draw_panels", ["redraw": true, "style": "storybook"])
+        XCTAssertTrue(again.hasPrefix("Painted 4 panels."), again)
+        XCTAssertEqual(FakeServer.calls.count, 4)
+        XCTAssertTrue(try ComicFile.read(url).comic.pages[0].figures.isEmpty)
+        let seen = try await a.content("look_at", ["cast": true])
+        XCTAssertTrue(seen.contains { ($0["text"] as? String)?.contains("from left to right: DAD, MIA, BISCUIT") ?? false })
     }
 
     func testNothingIsPaintedOrPublishedWithoutAnAccount() async throws {
@@ -292,35 +462,53 @@ final class AgentTests: XCTestCase {
     func testVectorArt() throws {
         func pixel(_ i: CGImage, _ x: Double, _ y: Double) -> [UInt8] {
             var p = [UInt8](repeating: 0, count: 4)
-            let c = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let c = CGContext(
+                data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             c.draw(i, in: CGRect(x: -x * Double(i.width), y: -(1 - y) * Double(i.height), width: Double(i.width), height: Double(i.height)))
             return p
         }
         let i = try VectorArt.render(room("#2255aa"))
         XCTAssertEqual([i.width, i.height], [2000, 1500])
-        XCTAssertEqual(pixel(i, 0.1, 0.1).prefix(3).map { Int($0) / 16 }, [2, 5, 10]); XCTAssertEqual(pixel(i, 0.75, 0.4), [255, 255, 255, 255])
+        XCTAssertEqual(pixel(i, 0.1, 0.1).prefix(3).map { Int($0) / 16 }, [2, 5, 10])
+        XCTAssertEqual(pixel(i, 0.75, 0.4), [255, 255, 255, 255])
         XCTAssertThrowsError(try VectorArt.render("a drawing of a cat")) { XCTAssertEqual($0 as? VectorArt.Failure, .unreadable) }
-        XCTAssertThrowsError(try VectorArt.render("<svg viewBox=\"0 0 10 10\">\n<rect width=\"5\"></svg>")) { XCTAssertTrue($0.localizedDescription.contains("line 2"), $0.localizedDescription) }
+        XCTAssertThrowsError(try VectorArt.render("<svg viewBox=\"0 0 10 10\">\n<rect width=\"5\"></svg>")) {
+            XCTAssertTrue($0.localizedDescription.contains("line 2"), $0.localizedDescription)
+        }
         // However somebody writes the first tag.
-        for tag in ["<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'>", "<?xml version=\"1.0\"?>\n<svg\n  viewBox=\"0 0 4 4\"\n  xmlns = \"http://www.w3.org/2000/svg\">", "<svg xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 4 4'>", "<svg width='4' height='4'>"] {
+        for tag in [
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'>",
+            "<?xml version=\"1.0\"?>\n<svg\n  viewBox=\"0 0 4 4\"\n  xmlns = \"http://www.w3.org/2000/svg\">",
+            "<svg xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 4 4'>", "<svg width='4' height='4'>",
+        ] {
             XCTAssertNoThrow(try VectorArt.render(tag + "<circle r='3'/></svg>"), tag)
         }
         XCTAssertThrowsError(try VectorArt.render("<svg viewBox=\"0 0 10 10\"></svg>")) { XCTAssertEqual($0 as? VectorArt.Failure, .empty) }
         // A drawing can't bring in other files.
         let secret = folder.appendingPathComponent("secret.png")
         try Exporter.png(i)!.write(to: secret)
-        func drawing(_ href: String) -> String { "<svg xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 10 10\"><image \(href) width=\"10\" height=\"10\"/></svg>" }
-        for address in ["href=\"\(secret.absoluteString)\"", "xlink:href='\(secret.path)'", "href = \"https://x.test/a.png\""] { XCTAssertThrowsError(try VectorArt.render(drawing(address)), address) { XCTAssertEqual($0 as? VectorArt.Failure, .outside) } }
-        XCTAssertNoThrow(try VectorArt.render(drawing("href=\"data:image/png;base64,\(try Data(contentsOf: secret).base64EncodedString())\"")), "a picture inside the drawing is fine")
+        func drawing(_ href: String) -> String {
+            "<svg xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 10 10\"><image \(href) width=\"10\" height=\"10\"/></svg>"
+        }
+        for address in ["href=\"\(secret.absoluteString)\"", "xlink:href='\(secret.path)'", "href = \"https://x.test/a.png\""] {
+            XCTAssertThrowsError(try VectorArt.render(drawing(address)), address) { XCTAssertEqual($0 as? VectorArt.Failure, .outside) }
+        }
+        XCTAssertNoThrow(
+            try VectorArt.render(drawing("href=\"data:image/png;base64,\(try Data(contentsOf: secret).base64EncodedString())\"")),
+            "a picture inside the drawing is fine")
     }
 
     // MARK: Agents' own settings
 
-    private func setup() -> AgentSetup { AgentSetup(home: folder, helper: URL(fileURLWithPath: "/Applications/My \"Best\" Apps/Suddenly.app/Contents/Helpers/suddenly")) }
+    private func setup() -> AgentSetup {
+        AgentSetup(home: folder, helper: URL(fileURLWithPath: "/Applications/My \"Best\" Apps/Suddenly.app/Contents/Helpers/suddenly"))
+    }
     private func put(_ text: String, _ path: String) throws -> URL {
         let url = folder.appendingPathComponent(path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(text.utf8).write(to: url); return url
+        try Data(text.utf8).write(to: url)
+        return url
     }
 
     /// A setup whose Claude says yes to the add-on, in the folder of the one that is running.
@@ -330,52 +518,75 @@ final class AgentTests: XCTestCase {
     }
 
     func testClaudeGetsAnAddOn() async throws {
-        let s = setup(installingInto: "Claude"), support = folder.appendingPathComponent("Library/Application Support")
+        let s = setup(installingInto: "Claude")
+        let support = folder.appendingPathComponent("Library/Application Support")
         XCTAssertFalse(s.isHere(.claude))
         // The old way: an entry in its settings, next to what else is there.
-        let file = try put("{\"globalShortcut\": \"Cmd+J\", \"mcpServers\": {\"files\": {\"command\": \"npx\", \"args\": [\"a/b\", 1.5, true]}, \"suddenly\": {\"command\": \"/Applications/My \\\"Best\\\" Apps/Suddenly.app/Contents/Helpers/suddenly\", \"args\": [\"mcp\"]}}}", "Library/Application Support/Claude/claude_desktop_config.json")
+        let file = try put(
+            "{\"globalShortcut\": \"Cmd+J\", \"mcpServers\": {\"files\": {\"command\": \"npx\", \"args\": [\"a/b\", 1.5, true]}, \"suddenly\": {\"command\": \"/Applications/My \\\"Best\\\" Apps/Suddenly.app/Contents/Helpers/suddenly\", \"args\": [\"mcp\"]}}}",
+            "Library/Application Support/Claude/claude_desktop_config.json")
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-        XCTAssertTrue(s.isHere(.claude)); XCTAssertTrue(s.isConnected(.claude), "somebody who connected it before still is")
-        s.settle(); XCTAssertTrue(s.isConnected(.claude), "it is all there is, so it stays")
+        XCTAssertTrue(s.isHere(.claude))
+        XCTAssertTrue(s.isConnected(.claude), "somebody who connected it before still is")
+        s.settle()
+        XCTAssertTrue(s.isConnected(.claude), "it is all there is, so it stays")
 
         try await s.connect(.claude)
         let installed = support.appendingPathComponent("Claude/Claude Extensions/local.mcpb.suddenly.suddenly")
-        let m = try JSONSerialization.jsonObject(with: Data(contentsOf: installed.appendingPathComponent("manifest.json"))) as! [String: Any], run = (m["server"] as! [String: Any])["mcp_config"] as! [String: Any]
+        let m =
+            try JSONSerialization.jsonObject(with: Data(contentsOf: installed.appendingPathComponent("manifest.json"))) as! [String: Any]
+        let run = (m["server"] as! [String: Any])["mcp_config"] as! [String: Any]
         for key in ["manifest_version", "name", "version", "description", "author", "server"] { XCTAssertNotNil(m[key], key) }
         XCTAssertEqual(run["args"] as? [String], ["${__dirname}/server/start.sh", s.helper.path])
         XCTAssertEqual((m["tools"] as? [[String: String]])?.count, Tools.all.count)
         XCTAssertNotNil(NSImage(contentsOf: installed.appendingPathComponent("icon.png")))
         // With both, every tool would be there twice.
-        s.settle(); XCTAssertTrue(s.isConnected(.claude))
+        s.settle()
+        XCTAssertTrue(s.isConnected(.claude))
         let left = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! NSDictionary
-        XCTAssertEqual(left, ["globalShortcut": "Cmd+J", "mcpServers": ["files": ["command": "npx", "args": ["a/b", 1.5, true] as [Any]] as [String: Any]]] as NSDictionary)
+        XCTAssertEqual(
+            left,
+            [
+                "globalShortcut": "Cmd+J",
+                "mcpServers": ["files": ["command": "npx", "args": ["a/b", 1.5, true] as [Any]] as [String: Any]],
+            ] as NSDictionary)
         XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int, 0o600)
 
         // Another copy of the app, somewhere else, isn't this one. Nor does one count that is switched off.
         XCTAssertFalse(AgentSetup(home: folder, helper: URL(fileURLWithPath: "/tmp/suddenly")).isConnected(.claude))
         await fails("Extensions, and take Suddenly out") { try await s.disconnect(.claude) }
-        _ = try put("{\"isEnabled\": false}", "Library/Application Support/Claude/Claude Extensions Settings/local.mcpb.suddenly.suddenly.json")
+        _ = try put(
+            "{\"isEnabled\": false}", "Library/Application Support/Claude/Claude Extensions Settings/local.mcpb.suddenly.suddenly.json")
         XCTAssertFalse(s.isConnected(.claude))
     }
 
     func testTwoClaudesOnOneMac() async throws {
-        _ = try put("{}", "Library/Application Support/Claude/claude_desktop_config.json"); _ = try put("{}", "Library/Application Support/Claude-Work/Claude Extensions/x/manifest.json")
+        _ = try put("{}", "Library/Application Support/Claude/claude_desktop_config.json")
+        _ = try put("{}", "Library/Application Support/Claude-Work/Claude Extensions/x/manifest.json")
         // Something else that is only called that.
         _ = try put("{}", "Library/Application Support/Claude-notes/a.json")
         try await setup(installingInto: "Claude-Work").connect(.claude)
-        XCTAssertTrue(setup().reach == (1, 2)); XCTAssertTrue(setup().isConnected(.claude))
+        XCTAssertTrue(setup().reach == (1, 2))
+        XCTAssertTrue(setup().isConnected(.claude))
         try await setup(installingInto: "Claude").connect(.claude)
         XCTAssertTrue(setup().reach == (2, 2))
     }
 
     func testTheAddOnFindsTheAppAgain() throws {
         // As if somebody had moved it from where it was to the Applications folder in their home.
-        let helper = try put("#!/bin/sh\necho \"started $1\"\n", "Applications/Suddenly.app/Contents/Helpers/suddenly"), script = try put(AddOn.start, "start.sh")
+        let helper = try put("#!/bin/sh\necho \"started $1\"\n", "Applications/Suddenly.app/Contents/Helpers/suddenly")
+        let script = try put(AddOn.start, "start.sh")
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
-        for old in ["/gone/Suddenly.app/Contents/Helpers/suddenly", helper.path] where old == helper.path || !FileManager.default.fileExists(atPath: "/Applications/Suddenly.app") {
-            let p = Process(), out = Pipe()
-            p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = [script.path, old]; p.environment = ["HOME": folder.path]; p.standardOutput = out
-            try p.run(); p.waitUntilExit()
+        for old in ["/gone/Suddenly.app/Contents/Helpers/suddenly", helper.path]
+        where old == helper.path || !FileManager.default.fileExists(atPath: "/Applications/Suddenly.app") {
+            let p = Process()
+            let out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/bin/sh")
+            p.arguments = [script.path, old]
+            p.environment = ["HOME": folder.path]
+            p.standardOutput = out
+            try p.run()
+            p.waitUntilExit()
             XCTAssertEqual(String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), "started mcp\n", old)
         }
     }
@@ -387,23 +598,34 @@ final class AgentTests: XCTestCase {
         XCTAssertTrue(how.worked)
         for t in Tools.all where t.name != "start_here" { XCTAssertTrue(how.text.contains("  \(t.name): "), t.name) }
         XCTAssertTrue(how.text.contains("ASK WHAT ONLY THEY KNOW"))
-        let help = await AgentServer.once(["help", "make_comic"]); XCTAssertTrue(help.worked && help.text.contains("\"title\""))
-        let made = await AgentServer.once(["make_comic", "-"]) { "{\"title\": \"Fog\", \"open\": false, \"script\": \"PAGE 1\\nPANEL 1: Mia in the kitchen.\\nMIA: Oh.\", \"characters\": [{\"name\": \"MIA\", \"role\": \"girl\"}]}" }
+        let help = await AgentServer.once(["help", "make_comic"])
+        XCTAssertTrue(help.worked && help.text.contains("\"title\""))
+        let made = await AgentServer.once(["make_comic", "-"]) {
+            "{\"title\": \"Fog\", \"open\": false, \"script\": \"PAGE 1\\nPANEL 1: Mia in the kitchen.\\nMIA: Oh.\", \"characters\": [{\"name\": \"MIA\", \"role\": \"girl\"}]}"
+        }
         XCTAssertTrue(made.worked, made.text)
         let path = ComicFile.folder.appendingPathComponent("Fog.suddenly").path
-        let staged = await AgentServer.once(["stage_cast", "{\"comic\": \"\(path)\"}"]); XCTAssertTrue(staged.worked, staged.text)
+        let staged = await AgentServer.once(["stage_cast", "{\"comic\": \"\(path)\"}"])
+        XCTAssertTrue(staged.worked, staged.text)
         let seen = await AgentServer.once(["look_at", "{\"comic\": \"\(path)\"}"])
         let picture = try XCTUnwrap(seen.text.split(separator: "\n").first { $0.hasPrefix("Picture: ") }.map { String($0.dropFirst(9)) })
-        XCTAssertNotNil(NSImage(contentsOfFile: picture)); try FileManager.default.removeItem(at: URL(fileURLWithPath: picture).deletingLastPathComponent())
-        for (bad, says) in [(["fly"], "no tool called fly"), (["make_comic", "Fog"], "isn't a JSON object"), (["make_comic"], "“title” is missing")] {
-            let r = await AgentServer.once(bad); XCTAssertFalse(r.worked); XCTAssertTrue(r.text.contains(says), r.text)
+        XCTAssertNotNil(NSImage(contentsOfFile: picture))
+        try FileManager.default.removeItem(at: URL(fileURLWithPath: picture).deletingLastPathComponent())
+        for (bad, says) in [
+            (["fly"], "no tool called fly"), (["make_comic", "Fog"], "isn't a JSON object"), (["make_comic"], "“title” is missing"),
+        ] {
+            let r = await AgentServer.once(bad)
+            XCTAssertFalse(r.worked)
+            XCTAssertTrue(r.text.contains(says), r.text)
         }
     }
 
     func testAnAgentWithoutToolsIsToldWhatToDo() {
         for a in KnownAgent.allCases {
             let o = setup().opener(for: a)
-            XCTAssertTrue(o.contains("Ask me what you need to know")); XCTAssertTrue(o.contains("Helpers/suddenly\" agent")); XCTAssertTrue(o.contains("Connect next to \(a.name)"))
+            XCTAssertTrue(o.contains("Ask me what you need to know"))
+            XCTAssertTrue(o.contains("Helpers/suddenly\" agent"))
+            XCTAssertTrue(o.contains("Connect next to \(a.name)"))
         }
     }
 
@@ -413,47 +635,68 @@ final class AgentTests: XCTestCase {
             await fails("left alone") { try await self.setup().connect(.cursor) }
             XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), text)
         }
-        await fails("Applications folder") { try await AgentSetup(home: folder, helper: URL(fileURLWithPath: "/private/var/folders/x/AppTranslocation/y/Suddenly.app/Contents/Helpers/suddenly")).connect(.cursor) }
+        await fails("Applications folder") {
+            try await AgentSetup(
+                home: folder,
+                helper: URL(fileURLWithPath: "/private/var/folders/x/AppTranslocation/y/Suddenly.app/Contents/Helpers/suddenly")
+            ).connect(.cursor)
+        }
     }
 
     func testCodexSettings() async throws {
-        let s = setup(), mine = "[mcp_servers.suddenly]\ncommand = \"/Applications/My \\\"Best\\\" Apps/Suddenly.app/Contents/Helpers/suddenly\"\nargs = [\"mcp\"]\n"
+        let s = setup()
+        let mine =
+            "[mcp_servers.suddenly]\ncommand = \"/Applications/My \\\"Best\\\" Apps/Suddenly.app/Contents/Helpers/suddenly\"\nargs = [\"mcp\"]\n"
         // Settings kept elsewhere, with a link to them. The link stays.
-        let real = try put("# mine\nmodel = \"x\"\n\n[mcp_servers.other]\ncommand = \"a\" # why not\n", "dotfiles/codex.toml"), old = try String(contentsOf: real, encoding: .utf8)
+        let real = try put("# mine\nmodel = \"x\"\n\n[mcp_servers.other]\ncommand = \"a\" # why not\n", "dotfiles/codex.toml")
+        let old = try String(contentsOf: real, encoding: .utf8)
         try FileManager.default.createDirectory(at: folder.appendingPathComponent(".codex"), withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent(".codex/config.toml"), withDestinationURL: real)
         for _ in 0..<2 { try await s.connect(.codex) }
         XCTAssertTrue(s.isConnected(.codex))
         XCTAssertEqual(try String(contentsOf: real, encoding: .utf8), old + "\n" + mine)
-        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(".codex/config.toml").path)[.type] as? FileAttributeType, .typeSymbolicLink)
+        XCTAssertEqual(
+            try FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(".codex/config.toml").path)[.type]
+                as? FileAttributeType, .typeSymbolicLink)
         try await s.disconnect(.codex)
-        XCTAssertEqual(try String(contentsOf: real, encoding: .utf8).trimmingCharacters(in: .newlines), old.trimmingCharacters(in: .newlines))
+        XCTAssertEqual(
+            try String(contentsOf: real, encoding: .utf8).trimmingCharacters(in: .newlines), old.trimmingCharacters(in: .newlines))
         // An older entry in the middle, with a part of its own: replaced, and what follows is kept.
-        try Data("a = 1\n[mcp_servers.\"suddenly\"]\ncommand = \"/old\"\n[mcp_servers.suddenly.env]\nX = \"1\"\n\n[tui]\ntheme = \"[mcp_servers.suddenly]\"\n".utf8).write(to: real)
+        try Data(
+            "a = 1\n[mcp_servers.\"suddenly\"]\ncommand = \"/old\"\n[mcp_servers.suddenly.env]\nX = \"1\"\n\n[tui]\ntheme = \"[mcp_servers.suddenly]\"\n"
+                .utf8
+        ).write(to: real)
         XCTAssertFalse(s.isConnected(.codex))
         try await s.connect(.codex)
         XCTAssertEqual(try String(contentsOf: real, encoding: .utf8), "a = 1\n[tui]\ntheme = \"[mcp_servers.suddenly]\"\n\n" + mine)
     }
 
     func testClaudeCodeIsAskedThroughItsOwnCommand() async throws {
-        let s = setup(), command = try put("""
-        #!/usr/bin/python3
-        import json, os, sys
-        home = os.environ["HOME"]; open(home + "/log", "a").write(json.dumps(sys.argv[1:]) + "\\n")
-        path = home + "/.claude.json"; a = json.load(open(path)) if os.path.exists(path) else {"numStartups": 3}
-        servers = a.setdefault("mcpServers", {})
-        if sys.argv[2] == "remove":
-            if "suddenly" not in servers: sys.exit("No MCP server found with name: suddenly")
-            del servers["suddenly"]
-        else: servers["suddenly"] = {"type": "stdio", "command": sys.argv[7], "args": sys.argv[8:]}
-        json.dump(a, open(path, "w"))
-        """, ".local/bin/claude")
+        let s = setup()
+        let command = try put(
+            """
+            #!/usr/bin/python3
+            import json, os, sys
+            home = os.environ["HOME"]; open(home + "/log", "a").write(json.dumps(sys.argv[1:]) + "\\n")
+            path = home + "/.claude.json"; a = json.load(open(path)) if os.path.exists(path) else {"numStartups": 3}
+            servers = a.setdefault("mcpServers", {})
+            if sys.argv[2] == "remove":
+                if "suddenly" not in servers: sys.exit("No MCP server found with name: suddenly")
+                del servers["suddenly"]
+            else: servers["suddenly"] = {"type": "stdio", "command": sys.argv[7], "args": sys.argv[8:]}
+            json.dump(a, open(path, "w"))
+            """, ".local/bin/claude")
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: command.path)
-        XCTAssertTrue(s.isHere(.claudeCode)); XCTAssertFalse(s.isConnected(.claudeCode))
+        XCTAssertTrue(s.isHere(.claudeCode))
+        XCTAssertFalse(s.isConnected(.claudeCode))
         try await s.connect(.claudeCode)
         XCTAssertTrue(s.isConnected(.claudeCode))
-        let log = try String(contentsOf: folder.appendingPathComponent("log"), encoding: .utf8).split(separator: "\n").map { try! JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String] }
-        XCTAssertEqual(log, [["mcp", "remove", "--scope", "user", "suddenly"], ["mcp", "add", "--scope", "user", "suddenly", "--", s.helper.path, "mcp"]])
+        let log = try String(contentsOf: folder.appendingPathComponent("log"), encoding: .utf8).split(separator: "\n").map {
+            try! JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String]
+        }
+        XCTAssertEqual(
+            log,
+            [["mcp", "remove", "--scope", "user", "suddenly"], ["mcp", "add", "--scope", "user", "suddenly", "--", s.helper.path, "mcp"]])
         try await s.disconnect(.claudeCode)
         XCTAssertFalse(s.isConnected(.claudeCode))
         await fails("No MCP server found") { try await s.disconnect(.claudeCode) }
@@ -463,7 +706,8 @@ final class AgentTests: XCTestCase {
         let ask = "Two people + a dragon & 100% “love”?\nPage 2: C#"
         for (a, start) in [(KnownAgent.claude, "claude://claude.ai/new?q="), (.claudeCode, "claude-cli://open?q=")] {
             let u = try XCTUnwrap(a.address(asking: ask))
-            XCTAssertTrue(u.absoluteString.hasPrefix(start)); XCTAssertFalse(u.absoluteString.contains("+"))
+            XCTAssertTrue(u.absoluteString.hasPrefix(start))
+            XCTAssertFalse(u.absoluteString.contains("+"))
             XCTAssertEqual(URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, ask)
         }
         XCTAssertNil(KnownAgent.codex.address(asking: ask))

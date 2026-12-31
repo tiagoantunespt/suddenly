@@ -21,8 +21,17 @@ enum ExportPanel {
         var body: some View {
             Form {
                 Picker("Format:", selection: $o.format) { ForEach(Exporter.Format.allCases, id: \.self) { Text($0.name).tag($0) } }
-                Picker("Pictures:", selection: $o.fine) { Text("For screens (144 dpi)").tag(0); Text("For print (300 dpi)").tag(1); Text("Very large (600 dpi)").tag(2) }
-                if pages > 1 { Picker("Pages:", selection: $o.thisPageOnly) { Text("All \(pages) pages").tag(false); Text("This page only").tag(true) } }
+                Picker("Pictures:", selection: $o.fine) {
+                    Text("For screens (144 dpi)").tag(0)
+                    Text("For print (300 dpi)").tag(1)
+                    Text("Very large (600 dpi)").tag(2)
+                }
+                if pages > 1 {
+                    Picker("Pages:", selection: $o.thisPageOnly) {
+                        Text("All \(pages) pages").tag(false)
+                        Text("This page only").tag(true)
+                    }
+                }
             }
             .frame(width: 330).padding(.vertical, 14)
         }
@@ -31,14 +40,18 @@ enum ExportPanel {
     private static var changes: Any?
 
     static func show(for editor: Editor, over window: NSWindow) {
-        let panel = NSSavePanel(), o = Options()
+        let panel = NSSavePanel()
+        let o = Options()
         let name = editor.comic.title.isEmpty ? "Untitled" : editor.comic.title
-        panel.nameFieldStringValue = name; panel.canCreateDirectories = true; panel.isExtensionHidden = false
+        panel.nameFieldStringValue = name
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
         panel.accessoryView = NSHostingView(rootView: Choices(o: o, pages: editor.comic.pages.count))
         func types() {
             // Several PNGs go into a folder.
             let folder = o.format == .png && !o.thisPageOnly && editor.comic.pages.count > 1
-            panel.allowedContentTypes = o.format == .pdf ? [.pdf] : o.format == .cbz ? [UTType(filenameExtension: "cbz") ?? .zip] : folder ? [.folder] : [.png]
+            panel.allowedContentTypes =
+                o.format == .pdf ? [.pdf] : o.format == .cbz ? [UTType(filenameExtension: "cbz") ?? .zip] : folder ? [.folder] : [.png]
         }
         types()
         changes = o.objectWillChange.receive(on: RunLoop.main).sink { _ in types() }
@@ -52,7 +65,9 @@ enum ExportPanel {
     static func export(_ editor: Editor, _ o: Options, to url: URL) {
         var comic = editor.comic
         if o.thisPageOnly { comic.pages = [editor.page] }
-        let exporter = Exporter(comic, store: editor.store), format = o.format, scale = o.scale
+        let exporter = Exporter(comic, store: editor.store)
+        let format = o.format
+        let scale = o.scale
         editor.run("Exporting") { report in
             try await Task.detached(priority: .userInitiated) {
                 let step: (Double) -> Void = { p in Task { @MainActor in report(p) } }
@@ -64,8 +79,12 @@ enum ExportPanel {
                     if many { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
                     for (i, page) in exporter.comic.pages.enumerated() {
                         try Task.checkCancellation()
-                        guard let image = exporter.bitmap(page, scale: scale), let data = Exporter.png(image) else { throw Exporter.Failure.couldNotDraw }
-                        try data.write(to: many ? url.appendingPathComponent(String(format: "%@ %03d.png", url.lastPathComponent, i + 1)) : url, options: .atomic)
+                        guard let image = exporter.bitmap(page, scale: scale), let data = Exporter.png(image) else {
+                            throw Exporter.Failure.couldNotDraw
+                        }
+                        try data.write(
+                            to: many ? url.appendingPathComponent(String(format: "%@ %03d.png", url.lastPathComponent, i + 1)) : url,
+                            options: .atomic)
                         step(Double(i + 1) / Double(exporter.comic.pages.count))
                     }
                 }

@@ -9,9 +9,17 @@ const addresses: Plugin = {
   configureServer(s) {
     s.middlewares.use((q, a, next) => {
       const path = (q.url ?? '/').split('?')[0]
-      if (path === '/') { a.writeHead(302, { Location: '/app' }); a.end(); return }
+      if (path === '/') {
+        a.writeHead(302, { Location: '/app' })
+        a.end()
+        return
+      }
       if (/^\/@[a-z0-9-]+(\/[a-z0-9-]+)?(\/embed)?$/.test(path)) q.url = '/app/page.html'
-      else if (/^\/(signin|connect|app|admin(\/[a-z0-9-]+)?)$/.test(path) || /^\/app\/[a-z]+(\/[a-z0-9-]+)?$/.test(path)) q.url = '/app/index.html'
+      else if (
+        /^\/(signin|connect|app|admin(\/[a-z0-9-]+)?)$/.test(path) ||
+        /^\/app\/[a-z]+(\/[a-z0-9-]+)?$/.test(path)
+      )
+        q.url = '/app/index.html'
       next()
     })
   },

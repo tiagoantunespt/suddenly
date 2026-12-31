@@ -97,14 +97,27 @@ pub struct Pulse {
     zone: String,
 }
 
-const SCREENS: &[&str] = &["shelf", "books", "page", "agents", "plan", "settings", "signin", "connect"];
+const SCREENS: &[&str] = &[
+    "shelf", "books", "page", "agents", "plan", "settings", "signin", "connect",
+];
 
 async fn spot(app: &App, path: &str) -> Reply<Option<Spot>> {
     let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
     let screen = |s: &str| SCREENS.iter().find(|x| **x == s).copied();
-    let in_app = |s: &'static str| Some(Spot { area: "app", screen: Some(s), name: s.into(), ..Default::default() });
+    let in_app = |s: &'static str| {
+        Some(Spot {
+            area: "app",
+            screen: Some(s),
+            name: s.into(),
+            ..Default::default()
+        })
+    };
     Ok(match parts.as_slice() {
-        [] => Some(Spot { area: "landing", address: Some("/".into()), ..Default::default() }),
+        [] => Some(Spot {
+            area: "landing",
+            address: Some("/".into()),
+            ..Default::default()
+        }),
         ["app"] => in_app("home"),
         ["app", s, ..] | [s @ ("signin" | "connect")] => screen(s).and_then(in_app),
         [h, rest @ ..] if h.starts_with('@') => {
@@ -117,11 +130,24 @@ async fn spot(app: &App, path: &str) -> Reply<Option<Spot>> {
             .fetch_optional(&app.db)
             .await?;
             match (row, slug) {
-                (Some((id, handle, name, ..)), None) => Some(Spot { area: "page", owner: Some(id), name, address: Some(format!("/@{handle}")), ..Default::default() }),
+                (Some((id, handle, name, ..)), None) => Some(Spot {
+                    area: "page",
+                    owner: Some(id),
+                    name,
+                    address: Some(format!("/@{handle}")),
+                    ..Default::default()
+                }),
                 (Some((id, handle, _, Some(book), title, public)), Some(slug)) => {
                     // What isn't public has no name here either.
                     let public = public == Some(true);
-                    Some(Spot { area: "book", owner: Some(id), book: Some(book), name: title.filter(|_| public).unwrap_or_default(), address: public.then(|| format!("/@{handle}/{slug}")), ..Default::default() })
+                    Some(Spot {
+                        area: "book",
+                        owner: Some(id),
+                        book: Some(book),
+                        name: title.filter(|_| public).unwrap_or_default(),
+                        address: public.then(|| format!("/@{handle}/{slug}")),
+                        ..Default::default()
+                    })
                 }
                 _ => None,
             }
@@ -131,24 +157,53 @@ async fn spot(app: &App, path: &str) -> Reply<Option<Spot>> {
 }
 
 fn system(agent: &str) -> &'static str {
-    [("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Macintosh", "Mac"), ("Windows", "Windows"), ("CrOS", "ChromeOS"), ("Linux", "Linux")].iter().find(|(k, _)| agent.contains(k)).map_or("Something else", |(_, n)| n)
+    [
+        ("iPhone", "iPhone"),
+        ("iPad", "iPad"),
+        ("Android", "Android"),
+        ("Macintosh", "Mac"),
+        ("Windows", "Windows"),
+        ("CrOS", "ChromeOS"),
+        ("Linux", "Linux"),
+    ]
+    .iter()
+    .find(|(k, _)| agent.contains(k))
+    .map_or("Something else", |(_, n)| n)
 }
 
 fn browser(agent: &str) -> &'static str {
-    [("Edg", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"), ("Firefox/", "Firefox"), ("FxiOS", "Firefox"), ("CriOS", "Chrome"), ("Chrome/", "Chrome"), ("Safari/", "Safari")]
-        .iter()
-        .find(|(k, _)| agent.contains(k))
-        .map_or("Something else", |(_, n)| n)
+    [
+        ("Edg", "Edge"),
+        ("OPR/", "Opera"),
+        ("SamsungBrowser", "Samsung Internet"),
+        ("Firefox/", "Firefox"),
+        ("FxiOS", "Firefox"),
+        ("CriOS", "Chrome"),
+        ("Chrome/", "Chrome"),
+        ("Safari/", "Safari"),
+    ]
+    .iter()
+    .find(|(k, _)| agent.contains(k))
+    .map_or("Something else", |(_, n)| n)
 }
 
 /// The site someone came from, without the page there: that could say something about them.
 fn source(from: &str, ours: &str) -> Option<String> {
-    let host = |s: &str| reqwest::Url::parse(s).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_lowercase()));
+    let host = |s: &str| {
+        reqwest::Url::parse(s).ok().and_then(|u| {
+            u.host_str()
+                .map(|h| h.trim_start_matches("www.").to_lowercase())
+        })
+    };
     let name = host(from).unwrap_or_else(|| from.trim().to_lowercase());
     if host(ours).as_ref() == Some(&name) {
         return None;
     }
-    let plain = !name.is_empty() && name.len() <= 80 && name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'_'));
+    let plain = !name.is_empty()
+        && name.len() <= 80
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'_'));
     Some(if plain { name } else { "direct".into() })
 }
 
@@ -180,16 +235,35 @@ async fn zone(app: &App, name: &str) -> Reply<Option<String>> {
     let all = app
         .zones
         .get_or_try_init(async || {
-            let rows: Vec<(String,)> = sqlx::query_as("select name from pg_timezone_names where name like '%/%'").fetch_all(&app.db).await?;
+            let rows: Vec<(String,)> =
+                sqlx::query_as("select name from pg_timezone_names where name like '%/%'")
+                    .fetch_all(&app.db)
+                    .await?;
             Ok::<_, sqlx::Error>(rows.into_iter().map(|r| r.0).collect::<HashSet<_>>())
         })
         .await?;
-    Ok(all.get(RENAMED.iter().find(|(old, _)| *old == name).map_or(name, |(_, new)| new)).cloned())
+    Ok(all
+        .get(
+            RENAMED
+                .iter()
+                .find(|(old, _)| *old == name)
+                .map_or(name, |(_, new)| new),
+        )
+        .cloned())
 }
 
-pub async fn pulse(State(app): Ctx, From(ip): From, headers: HeaderMap, Body(p): Body<Pulse>) -> Reply<StatusCode> {
-    app.limits.knock(format!("pulse|{ip}"), 3000, Duration::from_secs(3600))?;
-    let agent = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or_default();
+pub async fn pulse(
+    State(app): Ctx,
+    From(ip): From,
+    headers: HeaderMap,
+    Body(p): Body<Pulse>,
+) -> Reply<StatusCode> {
+    app.limits
+        .knock(format!("pulse|{ip}"), 3000, Duration::from_secs(3600))?;
+    let agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
     if is_bot(agent) || p.path.len() > 300 {
         return Ok(StatusCode::NO_CONTENT);
     }
@@ -229,7 +303,18 @@ pub async fn pulse(State(app): Ctx, From(ip): From, headers: HeaderMap, Body(p):
             .execute(&app.db)
             .await?;
     }
-    app.here.came(visitor, Guest { spot, place, system, since: Instant::now(), you, path: p.path, seen: Instant::now() });
+    app.here.came(
+        visitor,
+        Guest {
+            spot,
+            place,
+            system,
+            since: Instant::now(),
+            you,
+            path: p.path,
+            seen: Instant::now(),
+        },
+    );
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -242,7 +327,11 @@ pub async fn active(app: &App, user: Uuid) -> Reply<()> {
 /// A bit more than a year is enough to compare with.
 pub async fn forget_old(app: &App) -> Reply<()> {
     for table in ["views", "active", "ai_trouble"] {
-        sqlx::query(&format!("delete from private.{table} where at < now() - interval '400 days'")).execute(&app.db).await?;
+        sqlx::query(&format!(
+            "delete from private.{table} where at < now() - interval '400 days'"
+        ))
+        .execute(&app.db)
+        .await?;
     }
     Ok(())
 }
@@ -250,9 +339,16 @@ pub async fn forget_old(app: &App) -> Reply<()> {
 #[test]
 fn only_the_site_people_came_from_is_kept() {
     let from = |s| source(s, "https://comics.example");
-    assert_eq!(from("https://www.Example.org/private/diary?name=me").as_deref(), Some("example.org"));
+    assert_eq!(
+        from("https://www.Example.org/private/diary?name=me").as_deref(),
+        Some("example.org")
+    );
     assert_eq!(from("newsletter").as_deref(), Some("newsletter"));
-    assert_eq!(from("https://comics.example/@the-cat"), None, "they were here already");
+    assert_eq!(
+        from("https://comics.example/@the-cat"),
+        None,
+        "they were here already"
+    );
     for nothing in ["", "<script>", "a b c", &"x".repeat(90)] {
         assert_eq!(from(nothing).as_deref(), Some("direct"));
     }
@@ -263,12 +359,28 @@ fn tells_devices_apart() {
     let safari = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
     let edge = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0";
     let phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0 Mobile/15E148 Safari/604.1";
-    assert_eq!([safari, edge, phone, ""].map(|a| (system(a), browser(a))), [("Mac", "Safari"), ("Windows", "Edge"), ("iPhone", "Chrome"), ("Something else", "Something else")]);
+    assert_eq!(
+        [safari, edge, phone, ""].map(|a| (system(a), browser(a))),
+        [
+            ("Mac", "Safari"),
+            ("Windows", "Edge"),
+            ("iPhone", "Chrome"),
+            ("Something else", "Something else")
+        ]
+    );
 }
 
 #[test]
 fn people_leave() {
-    let (here, guest) = (Here::default(), |path: &str| Guest { spot: Spot::default(), place: None, system: "Mac", since: Instant::now(), you: false, path: path.into(), seen: Instant::now() });
+    let (here, guest) = (Here::default(), |path: &str| Guest {
+        spot: Spot::default(),
+        place: None,
+        system: "Mac",
+        since: Instant::now(),
+        you: false,
+        path: path.into(),
+        seen: Instant::now(),
+    });
     here.came(1, guest("/"));
     here.came(2, guest("/@a"));
     here.came(1, guest("/@a/b"));
@@ -277,6 +389,12 @@ fn people_leave() {
     assert_eq!(here.all().len(), 2, "already somewhere else");
     here.left(1, "/@a/b");
     assert_eq!(here.all().len(), 1);
-    here.came(3, Guest { seen: Instant::now() - PATIENCE, ..guest("/") });
+    here.came(
+        3,
+        Guest {
+            seen: Instant::now() - PATIENCE,
+            ..guest("/")
+        },
+    );
     assert_eq!(here.all().len(), 1, "gone quiet");
 }

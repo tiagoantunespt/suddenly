@@ -54,8 +54,15 @@ pub struct App {
 impl App {
     pub async fn new(config: Config) -> anyhow::Result<Arc<App>> {
         anyhow::ensure!(!config.database_url.is_empty(), "DATABASE_URL is missing");
-        let db = PgPoolOptions::new().max_connections(config.connections).acquire_timeout(std::time::Duration::from_secs(8)).connect(&config.database_url).await?;
-        let http = reqwest::Client::builder().user_agent("Suddenly/1.0").connect_timeout(std::time::Duration::from_secs(10)).build()?;
+        let db = PgPoolOptions::new()
+            .max_connections(config.connections)
+            .acquire_timeout(std::time::Duration::from_secs(8))
+            .connect(&config.database_url)
+            .await?;
+        let http = reqwest::Client::builder()
+            .user_agent("Suddenly/1.0")
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .build()?;
         tokio::fs::create_dir_all(config.data.join("cards")).await?;
         Ok(Arc::new(App {
             mail: mail::Mailer::new(&config)?,
@@ -79,24 +86,50 @@ impl App {
 
 /// The three roles the tables expect: `member` for signed-in people, one for PostgREST and one for this server.
 async fn roles(db: &PgPool, password: &str) -> anyhow::Result<()> {
-    let quoted: String = sqlx::query_scalar("select quote_literal($1)").bind(password).fetch_one(db).await?;
-    for (role, rights) in [("member", "nologin".to_owned()), ("authenticator", format!("login noinherit password {quoted}")), ("suddenly_server", format!("login password {quoted}"))] {
-        let there: bool = sqlx::query_scalar("select exists (select from pg_roles where rolname = $1)").bind(role).fetch_one(db).await?;
-        sqlx::raw_sql(&format!("{} role {role} {rights}", if there { "alter" } else { "create" })).execute(db).await?;
+    let quoted: String = sqlx::query_scalar("select quote_literal($1)")
+        .bind(password)
+        .fetch_one(db)
+        .await?;
+    for (role, rights) in [
+        ("member", "nologin".to_owned()),
+        (
+            "authenticator",
+            format!("login noinherit password {quoted}"),
+        ),
+        ("suddenly_server", format!("login password {quoted}")),
+    ] {
+        let there: bool =
+            sqlx::query_scalar("select exists (select from pg_roles where rolname = $1)")
+                .bind(role)
+                .fetch_one(db)
+                .await?;
+        sqlx::raw_sql(&format!(
+            "{} role {role} {rights}",
+            if there { "alter" } else { "create" }
+        ))
+        .execute(db)
+        .await?;
     }
-    sqlx::raw_sql("grant member to authenticator").execute(db).await?;
+    sqlx::raw_sql("grant member to authenticator")
+        .execute(db)
+        .await?;
     Ok(())
 }
 
 /// Brings the database up to date. Runs as the owner of the tables, which the server itself is not.
 pub async fn migrate(owner_url: &str) -> anyhow::Result<()> {
-    let db = PgPoolOptions::new().max_connections(1).connect(owner_url).await?;
+    let db = PgPoolOptions::new()
+        .max_connections(1)
+        .connect(owner_url)
+        .await?;
     if let Some(password) = std::env::var("PG_PASSWORD").ok().filter(|p| !p.is_empty()) {
         roles(&db, &password).await?;
     }
     sqlx::migrate!("./migrations").run(&db).await?;
     // PostgREST remembers what the tables look like.
-    sqlx::query("notify pgrst, 'reload schema'").execute(&db).await?;
+    sqlx::query("notify pgrst, 'reload schema'")
+        .execute(&db)
+        .await?;
     db.close().await;
     Ok(())
 }

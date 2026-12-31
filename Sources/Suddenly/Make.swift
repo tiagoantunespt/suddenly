@@ -9,17 +9,29 @@ struct Order {
     var usual = Staging.Setting(.home), tone = ""
 
     /// The same for somebody’s agent, who goes on with a comic that is open in Suddenly.
-    static func request(for file: URL, to a: KnownAgent, _ b: Writer.Brief, style: Illustrator.Style, writing: Bool, hasPhotos: Bool) -> String {
+    static func request(for file: URL, to a: KnownAgent, _ b: Writer.Brief, style: Illustrator.Style, writing: Bool, hasPhotos: Bool)
+        -> String
+    {
         let known = "Look at them first (look_at, with cast), and keep them recognizable."
-        var out = writing ? "Make a comic with Suddenly. The file is open there already, with its cast in it: \(file.path)\n\n" : "Draw the pictures for a comic in Suddenly. The file is open there already, with its script, its words and a note in every panel of what goes there: \(file.path)\n\n"
+        var out =
+            writing
+            ? "Make a comic with Suddenly. The file is open there already, with its cast in it: \(file.path)\n\n"
+            : "Draw the pictures for a comic in Suddenly. The file is open there already, with its script, its words and a note in every panel of what goes there: \(file.path)\n\n"
         out += AgentSetup.standard.means(for: a) + "\n\n"
         if writing {
             out += "If you have to know more about the story to make it good, ask me first, all at once.\n\n"
             out += "What happens in it: \(b.idea)\n\n" + (b.guidance.isEmpty ? "" : "What kind of story it is: \(b.guidance)\n\n")
-            out += "Write the script first, \(b.pages) page\(b.pages == 1 ? "" : "s") with about \(b.panels) panels on each. Tone: \(b.tone.lowercased()). Give everybody in the cast something to do.\n\n"
+            out +=
+                "Write the script first, \(b.pages) page\(b.pages == 1 ? "" : "s") with about \(b.panels) panels on each. Tone: \(b.tone.lowercased()). Give everybody in the cast something to do.\n\n"
         }
-        if writing && hasPhotos { out += "Some of the cast have photos. \(known) Then put them into the panels with stage_cast, and draw something yourself only where that can’t show what happens." }
-        else { out += "Draw every panel yourself as vector art, in this style: \(style.name.lowercased())." + (hasPhotos ? " Some of the cast have photos. \(known)" : "") }
+        if writing && hasPhotos {
+            out +=
+                "Some of the cast have photos. \(known) Then put them into the panels with stage_cast, and draw something yourself only where that can’t show what happens."
+        } else {
+            out +=
+                "Draw every panel yourself as vector art, in this style: \(style.name.lowercased())."
+                + (hasPhotos ? " Some of the cast have photos. \(known)" : "")
+        }
         return out + " Look at the finished pages and fix what isn’t right."
     }
 }
@@ -28,13 +40,22 @@ extension Editor {
     /// Writes a comic if that is still to be done, then fills its panels. It all undoes in one step.
     func make(_ order: Order) {
         guard order.brief != nil || order.way == .drawn else { return }
-        let step = "Make Comic", merge = "drag-make-\(UUID().uuidString)"
+        let step = "Make Comic"
+        let merge = "drag-make-\(UUID().uuidString)"
         run(order.brief == nil ? "Drawing" : "Writing") { [self] report in
             if let brief = order.brief {
                 let (script, cast) = try await Writer(AI.shared.router).write(brief)
                 try Task.checkCancellation()
-                change(step, merge: merge) { c in c.recast(cast); c.follow(script, store: store) }
-                if order.way == .cast { doing("Placing the cast"); await putCast(in: Set(comic.pages.flatMap { $0.root.panels.map(\.id) }), usual: order.usual, tone: order.tone, step: step, merge: merge) }
+                change(step, merge: merge) { c in
+                    c.recast(cast)
+                    c.follow(script, store: store)
+                }
+                if order.way == .cast {
+                    doing("Placing the cast")
+                    await putCast(
+                        in: Set(comic.pages.flatMap { $0.root.panels.map(\.id) }), usual: order.usual, tone: order.tone, step: step,
+                        merge: merge)
+                }
             }
             guard order.way == .drawn else { return }
             let plan = drawPlan(.allEmpty)
@@ -45,8 +66,13 @@ extension Editor {
 
     /// Puts the cast into panels, the way the script has it, and places the words again to suit.
     func putCast(in panels: Set<UUID>, usual: Staging.Setting = .init(.home), tone: String = "", step: String, merge: String? = nil) async {
-        let before = comic, store = store
-        let after = await Task.detached(priority: .userInitiated) { var c = before; c.stage(panels, usual: usual, tone: tone, store: store); return c }.value
+        let before = comic
+        let store = store
+        let after = await Task.detached(priority: .userInitiated) {
+            var c = before
+            c.stage(panels, usual: usual, tone: tone, store: store)
+            return c
+        }.value
         if !Task.isCancelled { take(after, since: before, step, merge) }
     }
 
@@ -54,26 +80,40 @@ extension Editor {
     func take(_ new: Comic, since old: Comic, _ step: String, _ merge: String? = nil) {
         change(step, merge: merge) { c in
             for (i, p) in new.pages.enumerated() where c.pages.indices.contains(i) && c.pages[i] == old.pages[i] { c.pages[i] = p }
-            for m in new.cast { if let k = c.cast.firstIndex(where: { $0.name == m.name }), c.cast[k].player == nil { c.cast[k].player = m.player } }
+            for m in new.cast {
+                if let k = c.cast.firstIndex(where: { $0.name == m.name }), c.cast[k].player == nil { c.cast[k].player = m.player }
+            }
         }
     }
 
     /// The cast goes into the panels that are selected, or into all that are empty.
     func stageCast() {
-        let chosen = Set(selectedPanels.map(\.id)), to = chosen.isEmpty ? Set(comic.pages.flatMap { p in p.root.panels.filter(p.isEmpty).map(\.id) }) : chosen
-        guard !to.isEmpty else { say("Every panel has a picture already. Select the ones the cast should be in."); return }
+        let chosen = Set(selectedPanels.map(\.id))
+        let to = chosen.isEmpty ? Set(comic.pages.flatMap { p in p.root.panels.filter(p.isEmpty).map(\.id) }) : chosen
+        guard !to.isEmpty else {
+            say("Every panel has a picture already. Select the ones the cast should be in.")
+            return
+        }
         guard isFree() else { return }
         run("Placing the cast") { [self] _ in await putCast(in: to, step: "Place Cast") }
     }
 
     /// Arranges the selected panels anew: who is in them, how close we are, or where it is. Whatever isn’t said stays.
     func direct(who: [String]? = nil, shot: Staging.Shot? = nil, setting: Staging.Setting? = nil) {
-        let ids = selectedPanels.map(\.id), before = comic, on = page, store = store
+        let ids = selectedPanels.map(\.id)
+        let before = comic
+        let on = page
+        let store = store
         guard !ids.isEmpty, isFree() else { return }
         run("Placing the cast") { [self] _ in
             let after = await Task.detached(priority: .userInitiated) {
                 var c = before
-                for id in ids { let there = on.who(in: id); c.stage([id], .init(who: who ?? (there.isEmpty ? nil : there), shot: shot, setting: setting, keeps: setting == nil), store: store) }
+                for id in ids {
+                    let there = on.who(in: id)
+                    c.stage(
+                        [id], .init(who: who ?? (there.isEmpty ? nil : there), shot: shot, setting: setting, keeps: setting == nil),
+                        store: store)
+                }
                 return c
             }.value
             if !Task.isCancelled { take(after, since: before, "Arrange Panel") }
@@ -87,19 +127,32 @@ enum Links {
     static func open(_ url: URL) {
         var q: [String: String] = [:]
         // On the web a plus is a space, and a real one is written %2B.
-        for i in URLComponents(string: url.absoluteString.replacingOccurrences(of: "+", with: "%20"))?.queryItems ?? [] { q[i.name] = i.value }
+        for i in URLComponents(string: url.absoluteString.replacingOccurrences(of: "+", with: "%20"))?.queryItems ?? [] {
+            q[i.name] = i.value
+        }
         switch url.host() {
         case "make":
-            let template = q["template"].flatMap(StoryTemplate.named), idea = String((q["idea"] ?? "").prefix(2000))
-            if let template, idea.isEmpty { Guide.shared.go(.story); Guide.shared.pick(template) } else {
-                Guide.shared.begin(template ?? .idea, idea: idea, pages: q["pages"].flatMap(Int.init).map { min(12, max(1, $0)) }, style: q["style"].flatMap(Illustrator.Style.init(rawValue:)))
+            let template = q["template"].flatMap(StoryTemplate.named)
+            let idea = String((q["idea"] ?? "").prefix(2000))
+            if let template, idea.isEmpty {
+                Guide.shared.go(.story)
+                Guide.shared.pick(template)
+            } else {
+                Guide.shared.begin(
+                    template ?? .idea, idea: idea, pages: q["pages"].flatMap(Int.init).map { min(12, max(1, $0)) },
+                    style: q["style"].flatMap(Illustrator.Style.init(rawValue:)))
             }
             Welcome.show()
         case "agents": SettingsWindow.show(.agents)
         case "connect": SettingsWindow.show(.web)
         case "publish":
             let front = NSApp.orderedDocuments.compactMap { $0 as? ComicDocument }.first
-            if let front, let w = front.windowControllers.first?.window { w.makeKeyAndOrderFront(nil); PublishPanel.show(for: front, over: w) } else { Welcome.show() }
+            if let front, let w = front.windowControllers.first?.window {
+                w.makeKeyAndOrderFront(nil)
+                PublishPanel.show(for: front, over: w)
+            } else {
+                Welcome.show()
+            }
         default: if NSApp.orderedDocuments.isEmpty { Welcome.show() }
         }
         NSApp.activate()

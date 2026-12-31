@@ -7,4 +7,11 @@ import '../styles/app.css'
 import { Narrator } from '../ui/kit'
 import { App } from './App'
 
-createRoot(document.getElementById('root')!).render(<StrictMode><MotionConfig reducedMotion="user"><App /><Narrator /></MotionConfig></StrictMode>)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <MotionConfig reducedMotion="user">
+      <App />
+      <Narrator />
+    </MotionConfig>
+  </StrictMode>,
+)

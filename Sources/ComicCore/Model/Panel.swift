@@ -16,8 +16,10 @@ public struct Panel: Codable, Equatable, Identifiable, Sendable {
     /// What the script says is happening here. Used for drawing with AI and as a reminder.
     public var note: String
 
-    public init(id: UUID = UUID(), picture: Picture? = nil, backdrop: Backdrop = .blank, look: Look? = nil,
-                lookStrength: Double = 1, border: Border = .ink, bleeds: Bool = false, popsOut: Bool = false, note: String = "") {
+    public init(
+        id: UUID = UUID(), picture: Picture? = nil, backdrop: Backdrop = .blank, look: Look? = nil,
+        lookStrength: Double = 1, border: Border = .ink, bleeds: Bool = false, popsOut: Bool = false, note: String = ""
+    ) {
         self.id = id
         self.picture = picture
         self.backdrop = backdrop
@@ -51,7 +53,8 @@ public struct Picture: Codable, Equatable, Sendable {
     public func placement(of size: CGSize, in rect: CGRect) -> CGRect {
         guard size.width > 0, size.height > 0, rect.width > 0, rect.height > 0 else { return rect }
         let scale = max(rect.width / size.width, rect.height / size.height) * max(zoom, 1)
-        let w = size.width * scale, h = size.height * scale
+        let w = size.width * scale
+        let h = size.height * scale
         let cx = flipped ? 1 - center.x : center.x
         let x = min(rect.minX, max(rect.maxX - w, rect.midX - cx * w))
         let y = min(rect.minY, max(rect.maxY - h, rect.midY - center.y * h))
@@ -77,7 +80,8 @@ public struct Picture: Codable, Equatable, Sendable {
     }
 
     public func pageRect(_ r: CGRect, size: CGSize, in rect: CGRect) -> CGRect {
-        let a = pagePoint(r.origin, size: size, in: rect), b = pagePoint(CGPoint(x: r.maxX, y: r.maxY), size: size, in: rect)
+        let a = pagePoint(r.origin, size: size, in: rect)
+        let b = pagePoint(CGPoint(x: r.maxX, y: r.maxY), size: size, in: rect)
         return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
     }
 }
@@ -101,7 +105,11 @@ public struct Backdrop: Codable, Equatable, Hashable, Sendable {
     public static let blank = Backdrop(kind: .blank)
 
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(kind); hasher.combine(front); hasher.combine(back); hasher.combine(focus.x); hasher.combine(focus.y)
+        hasher.combine(kind)
+        hasher.combine(front)
+        hasher.combine(back)
+        hasher.combine(focus.x)
+        hasher.combine(focus.y)
     }
 }
 
