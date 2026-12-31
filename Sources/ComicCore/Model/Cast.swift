@@ -98,10 +98,11 @@ extension Comic {
     /// Finds an actor for everybody who has neither a photo nor somebody to play them.
     public mutating func fillParts() {
         let free = cast.indices.filter { cast[$0].photos.isEmpty && cast[$0].player == nil }
-        let about = { (m: CastMember) in m.role + " " + m.look }
+        let known = free.filter { !Player.named(in: cast[$0].role, looking: cast[$0].look).isEmpty }
         // Whoever we know something about goes first, or somebody we don't takes the part that was made for them.
-        for i in free.filter({ !Player.named(in: about(cast[$0])).isEmpty }) + free.filter({ Player.named(in: about(cast[$0])).isEmpty }) {
-            cast[i].player = .suited(to: about(cast[i]), but: cast.compactMap { $0.photos.isEmpty ? $0.player : nil })
+        for i in known + free.filter({ !known.contains($0) }) {
+            cast[i].player = .suited(
+                to: cast[i].role, looking: cast[i].look, but: cast.compactMap { $0.photos.isEmpty ? $0.player : nil })
         }
     }
 

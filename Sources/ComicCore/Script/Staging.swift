@@ -605,30 +605,44 @@ extension Player {
         }
     }
 
-    /// Whoever a few words about somebody could mean, the likeliest first.
-    internal static func named(in role: String) -> [Player] {
-        let words = Set(
-            role.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).split { !$0.isLetter }.map(String.init))
-        let parts: [(Player, Set<String>)] = [
-            (.dog, ["dog", "puppy", "cao", "cachorro", "perro", "chien", "hund"]),
-            (.cat, ["cat", "kitten", "kitty", "gato", "gata", "chat", "katze", "pet"]),
-            (.baby, ["baby", "toddler", "bebe"]), (.hero, ["hero", "superhero", "heroine", "heroi", "heroe"]),
-            (.robot, ["robot", "machine", "robo"]),
-            (.grandma, ["grandma", "grandmother", "granny", "nana", "avo", "abuela"]),
-            (.grandpa, ["grandpa", "grandfather", "grandad", "granddad", "avo", "abuelo"]),
-            (.girl, ["girl", "daughter", "niece", "sister", "filha", "menina", "hija", "nina", "fille"]),
-            (.boy, ["boy", "son", "nephew", "brother", "kid", "child", "student", "pupil", "filho", "menino", "hijo", "nino", "fils"]),
-            (.woman, ["woman", "mom", "mum", "mother", "wife", "aunt", "lady", "teacher", "mae", "madre", "mere"]),
-            (.man, ["man", "dad", "father", "husband", "uncle", "friend", "pai", "padre", "pere"]),
-        ]
-        return parts.filter { !$0.1.isDisjoint(with: words) }.map(\.0)
+    private static let parts: [(player: Player, words: Set<String>)] = [
+        (.dog, ["dog", "puppy", "cao", "cachorro", "perro", "chien", "hund"]),
+        (.cat, ["cat", "kitten", "kitty", "gato", "gata", "chat", "katze", "pet"]),
+        (.baby, ["baby", "toddler", "bebe"]), (.hero, ["hero", "superhero", "heroine", "heroi", "heroe"]),
+        (.robot, ["robot", "machine", "robo"]),
+        (.grandma, ["grandma", "grandmother", "granny", "nana", "avo", "abuela"]),
+        (.grandpa, ["grandpa", "grandfather", "grandad", "granddad", "avo", "abuelo"]),
+        (.girl, ["girl", "daughter", "niece", "sister", "filha", "menina", "hija", "nina", "fille"]),
+        (.boy, ["boy", "son", "nephew", "brother", "kid", "child", "student", "pupil", "filho", "menino", "hijo", "nino", "fils"]),
+        (.woman, ["woman", "mom", "mum", "mother", "wife", "aunt", "lady", "teacher", "mae", "madre", "mere"]),
+        (.man, ["man", "dad", "father", "husband", "uncle", "friend", "pai", "padre", "pere"]),
+    ]
+    /// These could still be anybody: the hero of a book is hardly ever one with a cape.
+    private static let vague: Set<String> = [
+        "pet", "hero", "heroine", "heroi", "heroe", "kid", "child", "student", "pupil", "teacher", "friend",
+    ]
+
+    /// Whoever some words about somebody could mean, the likeliest first. What they are comes before what they look like: a girl can walk a
+    /// dog, and wear her grandfather’s coat. Where that says little, it is whoever comes up first in the description.
+    internal static func named(in role: String, looking look: String = "") -> [Player] {
+        /// “Grandfather’s” is nobody, but something of his.
+        func words(_ s: String) -> [String] {
+            s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).split { !$0.isLetter && !"'’".contains($0) }.map {
+                $0.trimmingCharacters(in: CharacterSet(charactersIn: "'’"))
+            }
+        }
+        func played(_ some: [String]) -> [Player] { parts.filter { !$0.words.isDisjoint(with: some) }.map(\.player) }
+        let (who, like) = (words(role), words(look))
+        guard played(who.filter { !vague.contains($0) }).isEmpty else { return played(who) }
+        let first = like.lazy.filter { !vague.contains($0) }.map { played([$0]) }.first { !$0.isEmpty }
+        return first ?? played(who + like)
     }
 
     /// Who could play somebody, going by who they are. Whoever is `taken` already only gets the part when nobody else fits.
-    public static func suited(to role: String, but taken: [Player] = []) -> Player {
-        let fits = named(in: role)
+    public static func suited(to role: String, looking look: String = "", but taken: [Player] = []) -> Player {
+        let fits = named(in: role, looking: look)
         if let free = fits.first(where: { !taken.contains($0) }) { return free }
-        let build = fits.first?.build ?? CastMember.build(role) ?? .grown
+        let build = fits.first?.build ?? CastMember.build(role) ?? CastMember.build(look) ?? .grown
         let others: [Player] =
             build == .pet
             ? [.dog, .cat]

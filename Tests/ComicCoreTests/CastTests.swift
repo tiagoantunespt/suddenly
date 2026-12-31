@@ -83,6 +83,29 @@ final class CastTests: XCTestCase {
             CastMember(name: "A", role: "the hot dog seller’s son").build, .pet, "the first word that says something wins, right or wrong")
     }
 
+    /// Books describe people with everybody around them.
+    func testAGirlInHerGrandfathersCoatIsAGirl() {
+        for (role, look, player) in [
+            ("a girl", "Nine years old. Her grandfather's yellow oilskin, down to her ankles", Player.girl),
+            ("a girl", "Walks everywhere with her dog", .girl), ("a boy, 10", "Freckles. Carries his baby sister", .boy),
+            ("a friend", "a small red robot", .robot), ("a kid", "a girl with braids", .girl),
+            ("the teacher", "a tall man with a beard", .man), ("the hero", "a boy who never says a word", .boy),
+            ("the baker", "a round woman in white, always with a cat", .woman), ("a dog", "sits on the feet of the old man", .dog),
+            ("", "an old lady with a cat", .woman), ("the keeper", "An old man. His cat sleeps on his shoulder", .man),
+            ("a kid", "wears her grandmother’s hat", .boy), ("the hero", "", .hero), ("the robot’s owner", "a girl in a hurry", .girl),
+        ] {
+            var c = Comic(cast: [CastMember(name: "ANA", look: look, role: role)])
+            c.fillParts()
+            XCTAssertEqual(c.cast[0].player, player, "\(role), \(look)")
+        }
+        // Whoever comes up later in a description isn't somebody else who could play them.
+        var two = Comic(cast: [
+            CastMember(name: "EVA", role: "the mother"), CastMember(name: "ANA", look: "an old lady with a cat", role: "the neighbor"),
+        ])
+        two.fillParts()
+        XCTAssertEqual(two.cast.map(\.player), [.woman, .grandma])
+    }
+
     /// A script written by hand has people in it nobody has told the cast about.
     func testWhoeverTalksCanJoin() {
         var c = Comic(
