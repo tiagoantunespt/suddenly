@@ -24,7 +24,8 @@ export const sample = (id: Sample) => {
       (p = (async () => {
         const image = new Image(),
           s = scenes[id]
-        image.src = `${import.meta.env.BASE_URL}photos/${id}.webp`
+        // From the top: an article of the blog uses them too, two folders down.
+        image.src = `/photos/${id}.webp`
         await image.decode()
         const scene: Scene = {
           faces: s.faces.map((f) => ({ box: box(f.box), mouth: { x: f.mouth[0], y: f.mouth[1] } })),

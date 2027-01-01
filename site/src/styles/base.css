@@ -225,7 +225,7 @@ ol {
 
 /* Below a floating bar, headings need a little room. */
 @media (max-width: 1100px) {
-  :is(.what, .make, .ideas, .desk, .share, .ask, .plans, .talk) > .inside {
+  :is(.what, .make, .ideas, .books, .desk, .share, .ask, .plans, .guides, .talk) > .inside {
     padding-top: calc(var(--slant) + 78px) !important;
   }
 }

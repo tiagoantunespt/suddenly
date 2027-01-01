@@ -28,6 +28,7 @@
 .bar nav {
   display: flex;
   gap: 7px;
+  white-space: nowrap;
 }
 .bar nav a {
   font:
@@ -85,7 +86,8 @@
 .bar .in[hidden] + .get {
   margin-left: auto;
 }
-@media (max-width: 900px) {
+/* As soon as the links don't fit next to each other. bar.ts has the same number. */
+@media (max-width: 1140px) {
   .bar {
     top: calc(var(--gutter) + 9px);
     left: calc(var(--gutter) + 10px);

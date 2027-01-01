@@ -70,7 +70,7 @@ export type PageRow = Seen & {
   address: string | null
 }
 type PersonRow = Seen & { name: string; handle: string; comics: number }
-type Area = 'landing' | 'page' | 'book' | 'app'
+type Area = 'landing' | 'page' | 'book' | 'app' | 'blog'
 type Guest = {
   area: Area
   screen: string | null
@@ -222,7 +222,11 @@ export default function Admin() {
                   name:
                     p.area === 'landing'
                       ? 'The front page'
-                      : (p.name ?? (p.area === 'book' ? 'A comic that isn’t public' : 'A page that is gone')),
+                      : p.area === 'blog'
+                        ? p.name
+                          ? `Blog: ${p.name}`
+                          : 'The blog'
+                        : (p.name ?? (p.area === 'book' ? 'A comic that isn’t public' : 'A page that is gone')),
                   n: p.n,
                   href: p.address,
                   icon:
@@ -274,13 +278,17 @@ const DOING: Record<string, string> = {
 const doing = (g: Guest) =>
   g.area === 'landing'
     ? 'On the front page'
-    : g.area === 'page'
-      ? `On ${g.name}’s page`
-      : g.area === 'book'
-        ? g.name
-          ? `At “${g.name}”`
-          : 'At a comic that isn’t public'
-        : (DOING[g.screen ?? ''] ?? 'In the web app')
+    : g.area === 'blog'
+      ? g.name
+        ? `Reading “${g.name}” on the blog`
+        : 'Choosing something to read on the blog'
+      : g.area === 'page'
+        ? `On ${g.name}’s page`
+        : g.area === 'book'
+          ? g.name
+            ? `At “${g.name}”`
+            : 'At a comic that isn’t public'
+          : (DOING[g.screen ?? ''] ?? 'In the web app')
 
 function Now({ live, places, days }: { live?: Live; places: Count[]; days: number }) {
   const here = live?.here ?? [],

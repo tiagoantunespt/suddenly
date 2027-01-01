@@ -1,0 +1,148 @@
+<!--
+title: KDP cover size, spine and all
+search: KDP cover size and spine width calculator, free
+about: Type in your page count and paper to get the spine width and the full cover size in inches, millimeters and pixels, plus the formula and a template.
+lead: Type in your page count and paper. You get the width of the spine, the size of the whole cover, and a template to design on.
+cover: A cat sits on a shelf of colorful books of every thickness, with a ruler below. The title is Mind the Spine.
+shelf: writers
+wall: #1f2f66 #31458c
+day: 2027-01-01
+next: illustrate-a-book-without-drawing make-a-picture-book comic-book-page-size
+-->
+<section class="short" id="short">
+  <h2>In short</h2>
+  <p>The cover of a KDP paperback is one picture: the back, the spine and the front, with 0.125 in (3.2 mm) of bleed all around. The spine is as wide as your page count times the thickness of a page: 0.0025 in for cream paper, 0.002252 in for white.</p>
+  <p>So a 6 × 9 in book with 300 cream pages has a spine of 0.75 in, and its cover is 13 × 9.25 in, or 3,900 × 2,775 pixels.</p>
+</section>
+
+<section id="calculator">
+  <h2>The calculator</h2>
+  <form class="live wide spine" data-live="spine">
+    <div class="asks">
+      <div>
+        <label for="spine-size">Size of the book</label>
+        <select id="spine-size" name="size">
+          <option value="5x8">5 × 8 in</option>
+          <option value="5.06x7.81">5.06 × 7.81 in</option>
+          <option value="5.25x8">5.25 × 8 in</option>
+          <option value="5.5x8.5">5.5 × 8.5 in</option>
+          <option value="6x9" selected>6 × 9 in</option>
+          <option value="6.14x9.21">6.14 × 9.21 in</option>
+          <option value="6.69x9.61">6.69 × 9.61 in</option>
+          <option value="7x10">7 × 10 in</option>
+          <option value="7.44x9.69">7.44 × 9.69 in</option>
+          <option value="7.5x9.25">7.5 × 9.25 in</option>
+          <option value="8x10">8 × 10 in</option>
+          <option value="8.25x6">8.25 × 6 in</option>
+          <option value="8.25x8.25">8.25 × 8.25 in</option>
+          <option value="8.5x8.5">8.5 × 8.5 in</option>
+          <option value="8.5x11">8.5 × 11 in</option>
+          <option value="8.27x11.69">A4, 8.27 × 11.69 in</option>
+        </select>
+      </div>
+      <div>
+        <label for="spine-pages">Pages</label>
+        <input type="number" id="spine-pages" name="pages" value="300" min="24" max="828" inputmode="numeric">
+      </div>
+      <div>
+        <label for="spine-paper">Ink and paper</label>
+        <select id="spine-paper" name="paper">
+          <option value="cream" selected>Black ink, cream paper</option>
+          <option value="white">Black ink, white paper</option>
+          <option value="groundwood">Black ink, groundwood paper</option>
+          <option value="color">Standard color</option>
+          <option value="premium">Premium color</option>
+        </select>
+      </div>
+    </div>
+    <div class="drawing"></div>
+    <dl class="says" aria-live="polite">
+      <div><dt>Spine</dt><dd><b data-say="spine">0.75 in</b><span data-say="spine-mm">19.1 mm</span></dd></div>
+      <div><dt>Whole cover</dt><dd><b data-say="cover">13 × 9.25 in</b><span data-say="cover-mm">330.2 × 235 mm</span></dd></div>
+      <div><dt>At 300 dpi</dt><dd><b data-say="pixels">3,900 × 2,775</b>pixels</dd></div>
+      <div><dt>Words on the spine</dt><dd><b data-say="words">Yes</b><span data-say="why">From 79 pages on.</span></dd></div>
+    </dl>
+    <button class="btn yellow" type="button" data-save><span>Save the template</span></button>
+  </form>
+  <p>The template is a see-through PNG of exactly the right size. Lay it over your design, keep your words inside the dashed lines, and take it away before you export.</p>
+</section>
+
+<section id="formula">
+  <h2>Work it out by hand</h2>
+  <p>Three sums, all in inches:</p>
+  <ol>
+    <li><b>Spine</b> = pages × the thickness of one page.</li>
+    <li><b>Width</b> = 0.125 + the width of the book + the spine + the width of the book + 0.125.</li>
+    <li><b>Height</b> = 0.125 + the height of the book + 0.125.</li>
+  </ol>
+  <p>Count the pages of your finished PDF, blank ones and title page included. A sheet of paper has two pages, so don’t count sheets.</p>
+  <div class="table"><table>
+    <thead><tr><th scope="col">Ink and paper</th><th scope="col">One page</th><th scope="col">100 pages</th><th scope="col">200 pages</th><th scope="col">300 pages</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Black on cream</th><td>0.0025 in</td><td>0.25 in</td><td>0.5 in</td><td>0.75 in</td></tr>
+      <tr><th scope="row">Black on white</th><td>0.002252 in</td><td>0.225 in</td><td>0.45 in</td><td>0.676 in</td></tr>
+      <tr><th scope="row">Black on groundwood</th><td>0.00235 in</td><td>0.235 in</td><td>0.47 in</td><td>0.705 in</td></tr>
+      <tr><th scope="row">Standard color</th><td>0.002252 in</td><td>0.225 in</td><td>0.45 in</td><td>0.676 in</td></tr>
+      <tr><th scope="row">Premium color</th><td>0.002347 in</td><td>0.235 in</td><td>0.469 in</td><td>0.704 in</td></tr>
+    </tbody>
+  </table></div>
+  <p>The same book is thinner on white paper than on cream. Change the paper late and the spine changes with it, so settle on both the paper and the page count before you finish the cover.</p>
+</section>
+
+<section id="parts">
+  <h2>What goes where</h2>
+  <figure class="wide">
+    <pic name="book-sheet" alt="A finished cover as one wide picture. On the left the dark blue back with a text and a paint bucket, in the middle the spine with the title, on the right the front with a boy at a half-painted fence." sizes="(max-width: 860px) 94vw, 1060px">
+    <figcaption>A cover for a novel of 290 pages on cream paper, made in Suddenly. The spine is 0.725 inches wide, and the lower corner of the back is empty for the barcode.</figcaption>
+  </figure>
+  <h3>Bleed</h3>
+  <p>The printer cuts 0.125 in (3.2 mm) off the top, the bottom and the two outer sides. Your picture has to run all the way through that strip, or a white line can show at the edge.</p>
+  <h3>The safe part</h3>
+  <p>Keep words and faces at least 0.125 in inside the cut, which is 0.25 in from the edge of the file. Letters have to be at least 7 points tall.</p>
+  <h3>The spine</h3>
+  <p>Words on the spine are allowed from 79 pages on. Below that, Amazon turns the cover down. Leave at least 0.0625 in (1.6 mm) free on both sides of them, because no two books fold in exactly the same place. For the same reason, don’t let a hard edge between two colors fall right on the fold. Let the color of the front or the back run across the spine instead.</p>
+  <h3>The barcode</h3>
+  <p>If your file has no barcode, Amazon prints one in the lower right corner of the back, in a white box. Keep that corner plain.</p>
+</section>
+
+<section id="kindle">
+  <h2>The Kindle cover is another picture</h2>
+  <p>An ebook has no back and no spine. Amazon asks for the front alone: ideally 1,600 pixels wide and 2,560 tall, in RGB, as a JPEG or TIFF. That is narrower than most printed books, so the front of your paperback needs a trim at the sides or a little more picture at the top.</p>
+</section>
+
+<section id="suddenly">
+  <h2>Let Suddenly do the sums</h2>
+  <p><a href="/">Suddenly</a> is our free comic maker for the Mac, and it makes covers for any kind of book. It knows the table above.</p>
+  <ol>
+    <li>Make a new comic in the size of your book, and choose <b>Page &gt; Add Cover</b>. Add a back cover too, if you want words on it.</li>
+    <li>Put your picture in, type the title, and pick one of seven styles of lettering. Six of them are made for books.</li>
+    <li>Choose <b>File &gt; Export…</b> and the format <b>Book cover, for Amazon</b>. Type in the number of pages and pick the paper.</li>
+  </ol>
+  <p>You get one PDF with the back, the spine and the front, as wide as it has to be. When the page count changes, export it again. We follow Amazon’s published measurements, and we haven’t held a printed one in our hands yet. So order a proof copy first, as you should with any cover.</p>
+  <p>No picture yet? Here is <a href="/blog/illustrate-a-book-without-drawing/">how to illustrate a book when you can’t draw</a>.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions</h2>
+  <details>
+    <summary>What size is a KDP cover for a 6 × 9 book?</summary>
+    <p>It is 9.25 in tall, and 12.25 in wide plus the spine. With 200 pages of white paper the spine is 0.45 in, so the cover is 12.7 × 9.25 in, or 3,810 × 2,775 pixels at 300 dpi.</p>
+  </details>
+  <details>
+    <summary>Do I need my own barcode?</summary>
+    <p>No. If your cover has none, Amazon puts one on the back for you.</p>
+  </details>
+  <details>
+    <summary>Does this work for hardcovers?</summary>
+    <p>No. The cover of a hardcover wraps around boards, so it is larger all around. Amazon’s own cover calculator makes templates for those.</p>
+  </details>
+  <details>
+    <summary>Can I use the same file at another printer?</summary>
+    <p>Only if their paper is exactly as thick. The sums are the same everywhere, but every printer has its own paper and its own bleed. Ask for the width of the spine and put that in.</p>
+  </details>
+  <details>
+    <summary>Which format does Amazon take?</summary>
+    <p>A print-ready PDF with the back, the spine and the front on one page, with fonts embedded and pictures at 300 dpi. Amazon advises keeping it below 40 MB.</p>
+  </details>
+  <p class="sources">Every measurement here comes from Amazon’s help pages, as they were on 1 January 2027: <a href="https://kdp.amazon.com/en_US/help/topic/G201953020">Create a paperback cover</a>, <a href="https://kdp.amazon.com/en_US/help/topic/G201857950">Paperback submission guidelines</a>, <a href="https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6">Trim size, bleed and margins</a> and <a href="https://kdp.amazon.com/en_US/help/topic/G200645690">Cover image guidelines</a> for ebooks.</p>
+</section>

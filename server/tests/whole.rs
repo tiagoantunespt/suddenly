@@ -204,6 +204,14 @@ async fn town_with(r2: Option<R2>) -> Town {
         "<html>Terms of [[name]], [[address]]</html>",
     )
     .unwrap();
+    // The blog: a page that lists the articles, one article, and the pictures in it.
+    for at in ["blog", "blog/a-guide", "blog/pictures"] {
+        std::fs::create_dir_all(site_folder.join(at)).unwrap();
+        if at != "blog/pictures" {
+            let page = format!("<html>{at}<p data-legal hidden>Terms</p></html>");
+            std::fs::write(site_folder.join(at).join("index.html"), page).unwrap();
+        }
+    }
     let (base, standins) = (
         format!("http://127.0.0.1:{me}"),
         format!("http://127.0.0.1:{stand}"),
@@ -1173,6 +1181,8 @@ async fn the_admin_page() {
     .await;
     look(&s, "1.1.1.1", MAC, "still", "/", "").await;
     look(&s, "1.1.1.1", MAC, "download", "/", "").await;
+    look(&s, "1.1.1.1", MAC, "open", "/blog/", &t.base).await;
+    look(&s, "1.1.1.1", MAC, "open", "/blog/a-guide/", &t.base).await;
     look(&s, "1.1.1.1", MAC, "open", "/@the-cat/lamp", &t.base).await;
     look(&s, "2.2.2.2", PHONE, "open", "/@the-cat", "").await;
     look(
@@ -1187,6 +1197,14 @@ async fn the_admin_page() {
     // None of these count: a robot, nowhere, the boss, and the cat looking at itself.
     look(&s, "4.4.4.4", "Googlebot/2.1", "open", "/", "").await;
     look(&s, "5.5.5.5", MAC, "open", "/@nobody", "").await;
+    for path in [
+        "/blog/my-own",
+        "/blog/..",
+        "/blog/pictures",
+        "/blog/a-guide/x",
+    ] {
+        look(&s, "5.5.5.5", MAC, "open", path, "").await;
+    }
     look(&boss, "6.6.6.6", MAC, "open", "/", "").await;
     look(&cat, "7.7.7.7", MAC, "open", "/@the-cat", "").await;
 
@@ -1203,14 +1221,14 @@ async fn the_admin_page() {
             "cost"
         ]
         .map(now),
-        [3.0, 4.0, 1.0, 2.0, 2.0, 2.0, 0.0]
+        [3.0, 6.0, 1.0, 2.0, 2.0, 2.0, 0.0]
     );
     assert_eq!(
         (
             v["metrics"]["views"]["each"].as_array().unwrap().len(),
             &v["metrics"]["views"]["each"][6]
         ),
-        (7, &json!(4.0))
+        (7, &json!(6.0))
     );
     let names = |k: &str| {
         v[k].as_array()
@@ -1243,12 +1261,22 @@ async fn the_admin_page() {
     assert_eq!(
         pages,
         [
+            ("".into(), 1),
             ("-".into(), 1),
             ("-".into(), 1),
             ("Lamp".into(), 1),
-            ("THE-CAT".into(), 1)
+            ("THE-CAT".into(), 1),
+            ("a guide".into(), 1)
         ]
     );
+    let blog: Vec<_> = v["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["area"] == "blog")
+        .map(|p| p["address"].as_str().unwrap())
+        .collect();
+    assert_eq!(blog, ["/blog/", "/blog/a-guide/"]);
     assert!(
         !v.to_string().contains("Secret"),
         "what isn't public has no name here"
@@ -1352,7 +1380,7 @@ async fn the_admin_page() {
             here.iter().filter(|g| g["you"] == true).count(),
             &v["minutes"][29]
         ),
-        (5, 1, &json!(4)),
+        (5, 1, &json!(6)),
         "{v}"
     );
     assert!(!v.to_string().contains("Secret"));
@@ -1422,7 +1450,7 @@ async fn the_admin_page() {
             &v["ai"]["artists"][0]["handle"],
             &v["money"]["people"]
         ),
-        (Some(0.039), Some(4.0), &Value::Null, &json!(0))
+        (Some(0.039), Some(6.0), &Value::Null, &json!(0))
     );
 }
 
@@ -1977,6 +2005,13 @@ async fn what_the_world_sees() {
     assert_eq!(page("/terms").await, (200, "/terms".into(), terms.clone()));
     assert_eq!(page("/terms.html").await, (200, "/terms".into(), terms));
     assert_eq!(page("/privacy.html").await.0, 404, "not written");
+    for at in ["blog", "blog/a-guide"] {
+        let (path, shown) = (
+            format!("/{at}/"),
+            format!("<html>{at}<p data-legal>Terms</p></html>"),
+        );
+        assert_eq!(page(&path).await, (200, path, shown));
+    }
     // Codes nobody used don’t keep an address.
     t.sql("insert into private.codes (email, code_hash, expires_at) values ('gone@example.com', '', now() - interval '1 minute'), ('here@example.com', '', now() + interval '1 minute')").await;
     auth::forget_old(&t.app).await.unwrap();

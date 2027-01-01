@@ -1,0 +1,110 @@
+{
+  "title": "The Adventures of Tom Sawyer",
+  "author": "Mark Twain",
+  "ends_on": 285,
+  "style": "engraved",
+  "letters": "classic",
+  "scenes": [
+    {
+      "page": 18,
+      "worth": 1,
+      "passage": "the retired artist sat on a barrel in the shade close by, dangled his legs, munched his apple",
+      "shows": "Tom sits on a barrel in the shade and eats an apple, while Ben whitewashes the fence in the sun."
+    },
+    {
+      "page": 60,
+      "worth": 7,
+      "passage": "When she cautiously faced around again, a peach lay before her.",
+      "shows": "Becky peeks round on the school bench and finds a peach. Tom studies his book far too hard."
+    },
+    {
+      "page": 82,
+      "worth": 2,
+      "passage": "Some vague figures approached through the gloom, swinging an old-fashioned tin lantern",
+      "shows": "Tom and Huck crouch in the graveyard at night. Three dark figures come closer with a lantern."
+    },
+    {
+      "page": 106,
+      "worth": 8,
+      "passage": "Next he rose on his hind feet and pranced around, in a frenzy of enjoyment",
+      "shows": "Peter the cat prances on his hind legs among toppling flower-pots, and Tom lies on the floor laughing."
+    },
+    {
+      "page": 114,
+      "worth": 3,
+      "passage": "Two or three glimmering lights showed where it lay, peacefully sleeping, beyond the vague vast sweep of star-gemmed water",
+      "shows": "Tom stands on the raft with folded arms, Joe and Huck at the oars. The lights of the town lie across the river."
+    },
+    {
+      "page": 132,
+      "worth": 9,
+      "passage": "rose gradually by the bedside, shaded the candle-light with his hand, and stood regarding her",
+      "shows": "Tom shades a candle with his hand and looks down at Aunt Polly, who is asleep."
+    },
+    {
+      "page": 149,
+      "worth": 10,
+      "passage": "the three dead boys came marching up the aisle, Tom in the lead, Joe next",
+      "shows": "Tom, Joe and a sheepish Huck march up the aisle, past a congregation in black."
+    },
+    {
+      "page": 178,
+      "worth": 5,
+      "passage": "down through this scuttle came a cat, suspended around the haunches by a string",
+      "shows": "A cat on a string comes down over the schoolmaster, who is drawing on the blackboard."
+    },
+    {
+      "page": 206,
+      "worth": 6,
+      "passage": "The boys stretched themselves upon the floor with their eyes to knot-holes in the planking",
+      "shows": "The haunted house, cut open like a doll’s house: the boys lie upstairs, two strangers sit below."
+    },
+    {
+      "page": 231,
+      "worth": 11,
+      "passage": "planted his foot carefully and firmly, after balancing, one-legged, in a precarious way",
+      "shows": "Huck balances on one bare foot between tall bushes, with two men’s backs just ahead of him."
+    },
+    {
+      "page": 246,
+      "worth": 4,
+      "passage": "He seized Becky’s hand and hurried her into the first corridor that offered",
+      "shows": "Tom pulls Becky by the hand between stone pillars, as bats dive at their candles."
+    }
+  ],
+  "blurb": "Tom Sawyer can talk his way out of almost anything: a whipping, a Saturday’s work, even a fence thirty yards long and nine feet high. What he cannot do is keep out of things.",
+  "people": [
+    {
+      "name": "Tom",
+      "role": "a boy",
+      "look": "about eleven, short brown curls, rolled trousers, one suspender showing, barefoot"
+    },
+    {
+      "name": "Huck",
+      "role": "his friend",
+      "look": "a little taller and thinner, untidy fair hair, ragged men’s clothes, a ruined hat"
+    },
+    {
+      "name": "Becky",
+      "role": "a girl",
+      "look": "blue eyes, yellow plaits, a white summer frock"
+    }
+  ],
+  "covers": [
+    {
+      "worth": 1,
+      "shows": "Tom from behind, with a bucket and a long brush, in front of a huge white fence.",
+      "promises": "A funny summer book about a boy who will get out of this somehow."
+    },
+    {
+      "worth": 2,
+      "shows": "The mouth of a cave, seen from inside, with two small figures holding candles.",
+      "promises": "Adventure and danger."
+    },
+    {
+      "worth": 3,
+      "shows": "A boy’s upturned hat on the sand, with chalk, fishhooks and a marble in it.",
+      "promises": "A warm look back at being a child."
+    }
+  ]
+}

@@ -184,16 +184,19 @@ html:not(.js) .window.screen picture {
   left: auto;
   right: -6%;
 }
-.view.is-guide .window {
+.view:is(.is-guide, .is-book) .window {
   width: 94.7%;
   margin-inline: auto;
   aspect-ratio: 1000 / 660;
   border-radius: calc(var(--W) * 0.02);
 }
-.view.is-guide .close {
+.view:is(.is-guide, .is-book) .close {
   top: 53%;
   right: -4%;
   width: 46%;
+}
+.view.is-book .close {
+  top: 66%;
 }
 .tells .box {
   position: relative;
@@ -310,10 +313,10 @@ html:not(.js) .window.screen picture {
     margin: -17% auto 0 -1%;
     width: 54%;
   }
-  .view.is-guide .window {
+  .view:is(.is-guide, .is-book) .window {
     width: 100%;
   }
-  .view.is-guide .close {
+  .view:is(.is-guide, .is-book) .close {
     width: 78%;
     margin-top: -12%;
   }

@@ -1,0 +1,134 @@
+<!--
+title: How to write a comic script
+search: How to write a comic script: format, example, template
+about: Type a comic script on the left and watch it turn into a lettered page on the right. With the format explained, an example, and a template to copy.
+lead: Type on one side and see the page on the other. Then learn the few rules that make a script easy to draw, for you or for somebody else.
+cover: A black and white cat in a red scarf sits on a wall by the sea at night, with a lighthouse behind it. The title is Page One, Panel One.
+shelf: makers
+wall: #2e5f8a #3f77a6
+day: 2027-01-01
+next: speech-bubble-placement comic-book-page-size make-a-comic-with-claude-or-chatgpt
+-->
+<section class="short" id="short">
+  <h2>In short</h2>
+  <p>A comic script lists the pages, the panels on each page, what can be seen in every panel, and what is said there. Number the panels, describe one frozen moment in each, and put every line under the name of whoever says it.</p>
+  <p>There is no official format. What matters is that somebody who has never talked to you can draw from it. Plan for four to seven panels on a page, and no more than 25 words in a balloon.</p>
+</section>
+
+<section id="try">
+  <h2>Write one here</h2>
+  <form class="live wide sides" data-live="writing">
+    <div>
+      <label for="script">Your script</label>
+      <textarea id="script" rows="19" spellcheck="false">PAGE 1
+PANEL 1: The kitchen. An empty plate.
+CAPTION: Tuesday. Somebody took the last biscuit.
+ROBOT: Was it you?
+PANEL 2: Close on the cat.
+CAT: I am a cat. I don’t eat biscuits.
+PANEL 3: Close on the robot. It thinks.
+ROBOT (thinking): That is *true.*
+PANEL 4: There is a crunch somewhere.
+SFX: CRUNCH
+CAT (whispering): I hide them.</textarea>
+      <p class="note" role="status"></p>
+    </div>
+    <div class="result"></div>
+  </form>
+  <p>The photos are stand-ins. Add a PANEL line to get another panel, change a name, write <code>(shouting)</code> behind it, and watch what happens. Nothing you type leaves your browser.</p>
+</section>
+
+<section id="format">
+  <h2>The format, line by line</h2>
+  <p>This is the format our own app reads. It is close to what most writers use, so a script in it makes sense to people as well.</p>
+  <div class="table"><table>
+    <thead><tr><th scope="col">You write</th><th scope="col">It means</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>PAGE 1</code></th><td>A new page starts</td></tr>
+      <tr><th scope="row"><code>PANEL 1: The kitchen, at night.</code></th><td>What can be seen. It is for whoever makes the picture and never gets printed</td></tr>
+      <tr><th scope="row"><code>CAT: I was here.</code></th><td>Somebody says something, in a balloon</td></tr>
+      <tr><th scope="row"><code>CAT (thinking): Liar.</code></th><td>How it is said. Also <code>shouting</code>, <code>whispering</code>, <code>radio</code>, and <code>off-panel</code> for a voice from outside the picture</td></tr>
+      <tr><th scope="row"><code>CAPTION: Meanwhile, at sea.</code></th><td>The storyteller, in a box</td></tr>
+      <tr><th scope="row"><code>SFX: CRUNCH</code></th><td>A noise, in large letters</td></tr>
+      <tr><th scope="row"><code>It was *you*</code></th><td>A stressed word, set in bold</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="result">
+  <h2>The same script, drawn</h2>
+  <figure>
+    <pic name="comic-biscuit" alt="A comic page. In a kitchen a robot asks a cat whether it took the last biscuit. The cat says: I am a cat. I don’t eat biscuits. The robot thinks: That is true. At night there is a crunch, and the cat whispers: I hide them." sizes="(max-width: 860px) 92vw, 640px">
+    <figcaption>The script from above with a cast. The layout, the balloons and the noise were made in Suddenly.</figcaption>
+  </figure>
+  <p>Look at the last panel. The script says that there is a crunch somewhere, and nothing about the cat’s face. That was enough. The joke is in the order: the robot believes her first, and then we hear the crunch.</p>
+</section>
+
+<section id="panels">
+  <h2>How to describe a panel</h2>
+  <p>A panel is one frozen moment. This is the thing beginners get wrong most often, because in our heads stories are films.</p>
+  <ul>
+    <li><b>Can’t be drawn:</b> “Nina gets up, walks to the window and sees that it has snowed.”</li>
+    <li><b>Can be drawn:</b> “Nina at the window, in pajamas, hands on the glass. Outside, everything is white.”</li>
+  </ul>
+  <p>Say where we are when the place changes, who is there, and what they are doing in this second. Add the feeling if it isn’t clear from the words. Then stop. If the color of the curtains doesn’t matter, whoever draws it has better ideas than you.</p>
+  <p>Say how close we are when it matters. “Close on the key” tells the reader that the key is important. If every panel shows people from head to toe, nothing is.</p>
+</section>
+
+<section id="words">
+  <h2>How many words fit</h2>
+  <p>Fewer than you think. The writer Alan Moore worked with numbers that went back to an editor at DC: at most 35 words in a panel and 25 in a balloon, which makes about 210 words on a page with six panels. Many comics today stay well below that.</p>
+  <ul>
+    <li><b>One thought to a balloon.</b> Two thoughts make two balloons, and a small pause between them.</li>
+    <li><b>Two or three balloons to a panel.</b> A whole argument needs several panels.</li>
+    <li><b>Whoever talks first stands on the left</b>, so say so in the description if they have moved.</li>
+    <li><b>Save the surprise for a page turn.</b> In a printed comic, that is the first panel of an even page.</li>
+  </ul>
+  <p>Read it aloud. If you need to breathe in the middle of a balloon, it is too long.</p>
+</section>
+
+<section id="template">
+  <h2>A template to copy</h2>
+  <p>One page with a beginning, a middle and a turn. Put your own words in the brackets.</p>
+  <div class="copy"><pre>TITLE: [A title that makes you ask something]
+
+PAGE 1
+PANEL 1: [Where we are, from far away. Who is there.]
+CAPTION: [When it is, if that matters.]
+[NAME]: [What they want.]
+PANEL 2: [Closer. What is in the way.]
+[OTHER NAME]: [Why they can’t have it.]
+PANEL 3: [They try. Something moves.]
+SFX: [A noise]
+PANEL 4: [Close on a face. It goes wrong.]
+[NAME] (thinking): [What they don’t say aloud.]
+PANEL 5: [From far away again. What has changed.]
+[OTHER NAME]: [The last word, which nobody saw coming.]</pre></div>
+</section>
+
+<section id="suddenly">
+  <h2>From the script to the page</h2>
+  <p><a href="/">Suddenly</a>, our free app for the Mac, reads scripts like these. Choose <b>File &gt; New Comic…</b>, paste yours at the step called <b>Script</b>, and the pages come out laid out and lettered. Actors can play the parts, or you drop in your own pictures. If you change a line later, <b>Tools &gt; Letter This Page from Script</b> puts it right.</p>
+  <p>If you are writing for an artist, send the script as it is. It is plain text, and everybody can open that.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions</h2>
+  <details>
+    <summary>Do I need special software to write a comic script?</summary>
+    <p>No. Any program that writes plain text will do. Programs for film scripts work too, but they know nothing about pages and panels, and those are what you have to count.</p>
+  </details>
+  <details>
+    <summary>What is the difference between full script and the Marvel method?</summary>
+    <p>A full script has every panel and every line before anybody draws, like the ones here. In the Marvel method the writer gives the artist a summary, the artist decides about the panels, and the words are written at the end, onto finished pages.</p>
+  </details>
+  <details>
+    <summary>How many pages does a comic have?</summary>
+    <p>As many as your story needs, and for print a number you can divide by four. American single issues have 24 to 32 pages. For a first comic, one page is perfect.</p>
+  </details>
+  <details>
+    <summary>Can an AI write it for me?</summary>
+    <p>It can write a draft in this format from an idea, and it is good at that. It is less good at being funny about your own family. Here is <a href="/blog/make-a-comic-with-claude-or-chatgpt/">what to ask for</a>.</p>
+  </details>
+  <p class="sources">Source for the word counts: <a href="https://downthetubes.net/quote-me-word-counts-in-comics-by-alan-moore/">Alan Moore, quoted at downthetubes.net</a>.</p>
+</section>

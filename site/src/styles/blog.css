@@ -1,0 +1,817 @@
+/* The blog is the wall of a comic shop: every article has a cover, and the covers stand on shelves. */
+@import "./reading.css";
+@import "./shelf.css";
+
+body {
+  --title: clamp(2.5rem, 1.5rem + 4.1vw, 5.4rem);
+}
+.top nav .get {
+  background: var(--yellow);
+  border: 2.5px solid var(--ink);
+  padding: 7px 14px 6px;
+  margin-left: 8px;
+  font:
+    700 1rem / 1.3 Letters,
+    sans-serif;
+}
+.top nav .get:hover {
+  text-decoration: none;
+  background: #fff;
+}
+
+/* MARK: The wall */
+.wall {
+  --title: clamp(2.3rem, 1.3rem + 3.2vw, 4.4rem);
+}
+.hello {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 18px clamp(28px, 5vw, 80px);
+  padding: clamp(14px, 1.6vw, 26px) 4px clamp(20px, 2vw, 32px);
+}
+.hello .lead {
+  max-width: 44ch;
+  padding-bottom: 0.35em;
+}
+.shelf > .inside {
+  position: relative;
+  overflow: clip;
+  padding: clamp(24px, 2.7vw, 44px) clamp(18px, 4vw, 64px) clamp(34px, 4vw, 64px);
+}
+.shelf .art {
+  --fill: var(--on);
+}
+.shelf .tone {
+  --tone: var(--tint);
+}
+.writers {
+  --on: #b9e6f8;
+  --tint: #8fd3ef;
+}
+.families {
+  --on: #ffe27a;
+  --tint: #fdc44f;
+}
+.makers {
+  --on: #d9cdf5;
+  --tint: #bda9ea;
+}
+.tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  margin-bottom: clamp(20px, 2.2vw, 34px);
+}
+.tag .box {
+  font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.8rem);
+}
+.families .tag .box {
+  background: #fff;
+}
+.tag p {
+  font-weight: 550;
+}
+/* What stands on the first shelf is a little larger, and the robot keeps an eye on it. */
+.writers .issues {
+  --across: 4;
+}
+/* It stands on the plank, which is why it ends where the covers do. */
+.keeper {
+  position: relative;
+  aspect-ratio: 960 / 1485;
+  align-self: start;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+}
+.keeper picture {
+  width: 108%;
+  margin: 0 -4% -3.5%;
+}
+.keeper p {
+  position: relative;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  width: 92%;
+  aspect-ratio: 260 / 150;
+  padding: 0 12% 13%;
+  margin-bottom: -4%;
+  font:
+    700 clamp(0.9rem, 1.15vw, 1.15rem) / 1.14 Letters,
+    sans-serif;
+}
+.keeper svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.keeper span {
+  position: relative;
+}
+
+/* MARK: An article, opened */
+.opening {
+  --b: calc(var(--slant) * 0.8);
+}
+.opening .art {
+  --fill: var(--wall);
+}
+.opening .tone {
+  --tone: var(--dots-on-it);
+}
+.opening.dark .title {
+  color: #fff;
+}
+.opening .inside {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(210px, 25vw, 370px);
+  align-items: center;
+  gap: clamp(24px, 5vw, 90px);
+  padding: clamp(26px, 3.4vw, 54px) var(--pad) calc(var(--slant) * 0.5);
+}
+.opening .inside > div:first-child {
+  display: grid;
+  justify-items: start;
+  gap: clamp(16px, 1.6vw, 26px);
+  padding-bottom: calc(var(--slant) * 0.8);
+}
+/* On white, so the dots don't run through the words. The date hangs on its lower edge. */
+.opening .lead {
+  background: #fff;
+  border: var(--line) solid var(--ink);
+  padding: 0.85em 1.1em 1.3em;
+  max-width: 43ch;
+}
+.opening .box {
+  position: relative;
+  font-size: var(--small);
+  margin: calc(-1.1em - clamp(16px, 1.6vw, 26px)) 0 0 1.1em;
+}
+/* The comic lies on the panel and sticks out of it. */
+.opening .floppy {
+  transform: rotate(4deg);
+  margin-bottom: -34px;
+}
+
+.columns {
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
+}
+article,
+article > section {
+  display: grid;
+  grid-template-columns: minmax(0, 68ch) minmax(0, 1fr);
+}
+article > section {
+  grid-column: 1 / -1;
+}
+article > *,
+article > section > * {
+  grid-column: 1;
+}
+/* Only where there is room for it to look meant. */
+@media (min-width: 1380px) {
+  article > section > .wide {
+    grid-column: 1 / -1;
+  }
+}
+article > section > * + * {
+  margin-top: 0.95em;
+}
+article > section > h2 + * {
+  margin-top: 0;
+}
+article h3 {
+  font:
+    700 clamp(1.14rem, 1.08rem + 0.3vw, 1.34rem) / 1.2 Letters,
+    sans-serif;
+}
+article > section > h3:not(:first-child) {
+  margin-top: 1.7em;
+}
+article > section > h3 + * {
+  margin-top: 0.4em;
+}
+article ol {
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+  gap: 0.85em;
+}
+article ol > li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 2.9em;
+  margin: 0;
+}
+article ol > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.02em;
+  min-width: 1.5em;
+  text-align: center;
+  background: var(--yellow);
+  border: 3px solid var(--ink);
+  font:
+    400 1.22em / 1.3 Boom,
+    Impact,
+    sans-serif;
+}
+article small {
+  font-size: 0.9em;
+}
+
+/* The answer first. */
+article > .short {
+  display: block;
+  background: var(--yellow);
+  border: var(--line) solid var(--ink);
+  padding: 1.15em 1.35em 1.2em;
+  grid-column: 1;
+  font-weight: 500;
+}
+.short h2 {
+  margin-bottom: 0.35em;
+}
+
+/* MARK: Pictures */
+figure {
+  margin-block: 0.6em 0.5em;
+}
+figure :is(img, svg.drawn) {
+  border: var(--line) solid var(--ink);
+  background: #fff;
+  width: 100%;
+  height: auto;
+}
+figure.bare :is(img, svg) {
+  border: 0;
+  background: none;
+}
+figcaption {
+  margin-top: 0.7em;
+  font-size: var(--small);
+  line-height: 1.45;
+  color: #3b3a4c;
+  max-width: 68ch;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.4vw, 20px);
+  align-items: start;
+}
+.row.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.row.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* Photos of different shapes, in one line. */
+.row.even img {
+  aspect-ratio: 5 / 4;
+  object-fit: cover;
+}
+.row figure {
+  margin: 0;
+}
+.row figcaption b {
+  display: block;
+  color: var(--ink);
+}
+/* The same thing done wrong and done right. */
+.pair figcaption::before {
+  content: "";
+  float: left;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0.14em 0.5em 0 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 3l14 14M17 3L3 17' stroke='%23ee3524' stroke-width='5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.pair figure:last-child figcaption::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 11l6 6L18 3' fill='none' stroke='%231f8a3b' stroke-width='5'/%3E%3C/svg%3E");
+}
+/* As large as one in a row of four. */
+figure.small {
+  max-width: 24.5em;
+}
+/* A window of the app brings its own edge. */
+figure.window img {
+  border: 0;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px #14121a2e,
+    0 18px 38px #14121a38;
+}
+
+/* MARK: A script, as it comes out of a typewriter */
+pre {
+  font:
+    400 0.92em / 1.55 "American Typewriter",
+    "Courier Prime",
+    Courier,
+    monospace;
+  background: #fff;
+  border: 3px solid var(--ink);
+  padding: 1.1em 1.25em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.copy {
+  position: relative;
+}
+/* The words go around the button. */
+.copy pre::before {
+  content: "";
+  float: right;
+  width: 74px;
+  height: 20px;
+}
+.copy button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: var(--yellow);
+  border: 3px solid var(--ink);
+  padding: 0.42em 0.8em 0.34em;
+  font:
+    700 0.95rem / 1.2 Letters,
+    sans-serif;
+}
+.copy button:hover {
+  background: #fff;
+}
+
+/* MARK: Questions */
+article details {
+  border-top: 2px solid var(--ink);
+}
+article details:last-of-type {
+  border-bottom: 2px solid var(--ink);
+}
+article details + details {
+  margin-top: 0 !important;
+}
+summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.8em 0;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: "";
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  margin-top: 0.38em;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 50% 50% / 100% 3px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 50% 50% / 3px 100% no-repeat;
+  transition: transform 0.35s var(--out);
+}
+details[open] > summary::after {
+  transform: rotate(45deg);
+}
+details > :not(summary) {
+  padding-bottom: 1em;
+  margin-top: -0.2em;
+}
+.sources {
+  font-size: var(--small);
+  color: #3b3a4c;
+}
+
+/* MARK: Something to use, right on the page */
+.live {
+  --face: var(--light);
+  border: var(--line) solid var(--ink);
+  background: var(--face);
+  padding: clamp(16px, 2vw, 30px);
+  display: grid;
+  gap: clamp(16px, 1.8vw, 26px);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.live :is(label, legend) {
+  display: block;
+  font-weight: 650;
+  font-size: 0.9375rem;
+  margin-bottom: 0.35em;
+}
+.live fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.live :where(select, input[type="number"], input[type="text"], textarea) {
+  width: 100%;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  padding: 0.5em 0.6em;
+  min-height: 46px;
+  font-size: 1rem;
+}
+.live select {
+  appearance: none;
+  padding-right: 2.2em;
+  background:
+    #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2314121a' stroke-width='2.4'/%3E%3C/svg%3E")
+    right 0.8em center / 0.8em no-repeat;
+}
+.live input[type="range"] {
+  width: 100%;
+  accent-color: var(--red);
+  height: 32px;
+}
+.asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+}
+.asks > * {
+  flex: 1 1 150px;
+}
+/* One of a few, as boxes side by side. */
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pick label {
+  position: relative;
+  margin: 0;
+  background: #fff;
+  border: 3px solid var(--ink);
+  padding: 0.55em 0.8em;
+  cursor: pointer;
+}
+.pick input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.pick label:has(:checked) {
+  background: var(--ink);
+  color: #fff;
+}
+.pick label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.live .btn {
+  justify-self: start;
+  font-size: 1.05rem;
+}
+.says {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px 24px;
+}
+.says dt {
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+.says dd {
+  font-size: 1rem;
+  color: #3b3a4c;
+}
+.says dd b {
+  display: block;
+  font:
+    700 1.5rem / 1.15 Letters,
+    sans-serif;
+  color: var(--ink);
+}
+
+.drawing svg {
+  width: 100%;
+  max-height: min(430px, 70vh);
+}
+/* What you choose on one side, and what comes of it on the other. */
+.sides {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: start;
+}
+.sides > div {
+  display: grid;
+  gap: clamp(14px, 1.5vw, 22px);
+}
+.stage :is(canvas, img, svg),
+.result canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.stage :is(canvas, img) {
+  border: 3px solid var(--ink);
+}
+/* Their places are kept, so nothing on the page moves when they start. */
+.spine .drawing:empty {
+  aspect-ratio: 13 / 9.25;
+}
+.sizes .drawing:empty {
+  aspect-ratio: 8.7 / 11.9;
+  max-height: min(430px, 70vh);
+}
+.blank .stage:empty {
+  aspect-ratio: 612 / 792;
+  max-height: min(620px, 78vh);
+}
+.result:empty {
+  aspect-ratio: 477 / 738;
+}
+.sheets:empty {
+  min-height: 130px;
+}
+.photo canvas {
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.result canvas,
+.blank .stage svg {
+  border: 3px solid var(--ink);
+  background: #fff;
+}
+.blank .stage svg {
+  max-height: min(620px, 78vh);
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.balloon .stage {
+  aspect-ratio: 760 / 420;
+  background: var(--cyan);
+  border: 3px solid var(--ink);
+}
+.balloon canvas {
+  border: 0;
+  touch-action: none;
+}
+.live textarea {
+  min-height: 21em;
+  resize: vertical;
+  font:
+    400 0.98rem / 1.5 "American Typewriter",
+    "Courier Prime",
+    Courier,
+    monospace;
+}
+.live .note {
+  font-size: var(--small);
+  color: #3b3a4c;
+}
+.live .tick {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0;
+  min-height: 46px;
+  cursor: pointer;
+}
+.tick input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ink);
+}
+.live input[type="file"] {
+  width: 100%;
+  font-size: 0.9375rem;
+}
+.live ::file-selector-button {
+  background: #fff;
+  border: 3px solid var(--ink);
+  padding: 0.55em 0.9em;
+  margin-right: 0.8em;
+  font: inherit;
+  font-weight: 650;
+  color: inherit;
+  cursor: pointer;
+}
+.live ::file-selector-button:hover {
+  background: var(--yellow);
+}
+
+/* Folded sheets, and which page is where on them. */
+.sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 18px 26px;
+}
+.sheets > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+}
+.sheets b {
+  grid-column: 1 / -1;
+}
+.sheets figure {
+  margin: 0;
+}
+.live .sheets svg {
+  border: 0;
+  background: none;
+  width: 100%;
+}
+.sheets figcaption {
+  margin: 0;
+}
+.order {
+  background: #fff;
+  border: 3px solid var(--ink);
+  padding: 0.7em 0.9em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.order + .btn {
+  margin-top: 14px;
+}
+
+/* A picture book, laid out flat. */
+.spreads {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 14px;
+  font-size: var(--small);
+  line-height: 1.35;
+}
+.spreads li {
+  position: relative;
+  margin: 0;
+  min-height: 7.6em;
+  display: grid;
+  align-content: space-between;
+  gap: 0.5em;
+  background: linear-gradient(var(--ink), var(--ink)) 50% 0 / 2px 100% no-repeat #fff;
+  border: 3px solid var(--ink);
+  padding: 0.6em 0.7em 0.45em;
+}
+.spreads li::before {
+  content: none;
+}
+.spreads .alone {
+  width: 50%;
+  background: #fff;
+}
+.spreads p {
+  grid-row: 1;
+  background: #fff;
+}
+.spreads span {
+  justify-self: center;
+  background: #fff;
+  padding-inline: 0.5em;
+  font-weight: 650;
+}
+.spreads .extra {
+  background-color: #e9e6f2;
+}
+.spreads .extra :is(p, span) {
+  background: none;
+}
+.spreads .empty p {
+  color: #6b6980;
+}
+.spreads .full {
+  outline: 4px solid var(--red);
+}
+
+/* MARK: The end */
+.make-one {
+  --a: calc(var(--slant) * 0.7);
+  --b: calc(var(--slant) * -0.7);
+}
+.make-one .art {
+  --fill: var(--cyan);
+}
+.make-one .tone {
+  --tone: #0f86cf;
+}
+.make-one .inside {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: calc(var(--slant) + 26px) var(--pad) calc(var(--slant) + 30px);
+}
+.make-one .lead {
+  max-width: 50ch;
+}
+.make-one .fine {
+  font-size: var(--small);
+  background: #fff;
+  padding: 0.2em 0.6em;
+}
+.next {
+  overflow: clip;
+  padding: clamp(36px, 4.4vw, 70px) var(--pad) clamp(40px, 5vw, 80px);
+}
+.next h2 {
+  font:
+    700 clamp(1.4rem, 1.2rem + 0.9vw, 2rem) / 1.1 Letters,
+    sans-serif;
+  margin-bottom: clamp(20px, 2vw, 30px);
+}
+.next .issues {
+  --across: 3;
+  max-width: 980px;
+}
+
+@media (max-width: 1180px) {
+  .writers .issues {
+    --across: 3;
+  }
+  .keeper {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .hello {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  article,
+  article > section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .writers .issues,
+  .next .issues {
+    --across: 2;
+  }
+  .opening .inside {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 0;
+  }
+  .opening .inside > div:first-child {
+    padding-bottom: 0;
+  }
+  .opening .floppy {
+    width: 58%;
+    justify-self: center;
+    margin: 4px 0 -40px;
+  }
+  .opening + .columns {
+    padding-top: 74px;
+  }
+  .top nav a {
+    padding-inline: 9px;
+  }
+  .top nav a:nth-child(3) {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  /* A table with many columns is pushed sideways rather than squeezed. */
+  .table.many table {
+    min-width: 640px;
+  }
+}
+@media (max-width: 860px) {
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.to-print {
+  display: none;
+}
+@media print {
+  :is(.make-one, .next, .live) {
+    display: none;
+  }
+  .printing > :not(.to-print) {
+    display: none;
+  }
+  .printing .to-print {
+    display: block;
+    height: 100vh;
+  }
+  .to-print svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}

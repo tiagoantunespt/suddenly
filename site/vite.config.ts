@@ -1,46 +1,47 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
+import { blog, pages } from './blog/build.ts'
 
 const near = (path: string) => new URL(path, import.meta.url)
 
-/** What the page says about prices, version and size comes from the files that decide them, so it can’t go stale. */
-function facts(): Plugin {
-  let building = false
-  const read = () => {
-    const out: Record<string, string> = {},
-      money = (n: number) => '$' + (n % 1 ? n.toFixed(2) : n)
-    for (const block of readFileSync(near('../server/plans.toml'), 'utf8').split('[[plans]]').slice(1)) {
-      const v = Object.fromEntries(
-          [...block.matchAll(/^(\w+)\s*=\s*(?:"(.*)"|(\S+))\s*$/gm)].map((m) => [m[1], m[2] ?? m[3]]),
-        ),
-        mb = Number(v.storage_mb)
-      const all = {
-        ...v,
-        month: money(Number(v.month)),
-        year: money(Number(v.year)),
-        monthly: money(Number(v.year) / 12),
-        space: mb < 1000 ? `${mb} MB` : `${mb / 1000} GB`,
-      }
-      for (const [k, x] of Object.entries(all)) out[`${v.id}.${k}`] = String(x)
+let building = false
+/** What the pages say about prices, version and size comes from the files that decide them, so it can’t go stale. */
+function known() {
+  const out: Record<string, string> = {},
+    money = (n: number) => '$' + (n % 1 ? n.toFixed(2) : n)
+  for (const block of readFileSync(near('../server/plans.toml'), 'utf8').split('[[plans]]').slice(1)) {
+    const v = Object.fromEntries(
+        [...block.matchAll(/^(\w+)\s*=\s*(?:"(.*)"|(\S+))\s*$/gm)].map((m) => [m[1], m[2] ?? m[3]]),
+      ),
+      mb = Number(v.storage_mb)
+    const all = {
+      ...v,
+      month: money(Number(v.month)),
+      year: money(Number(v.year)),
+      monthly: money(Number(v.year) / 12),
+      space: mb < 1000 ? `${mb} MB` : `${mb / 1000} GB`,
     }
-    // Other sites only show the picture for a link if they get its whole address: SITE_URL=https://… npm run build
-    out.url = (process.env.SITE_URL ?? '').replace(/\/$/, '')
-    out.version = readFileSync(near('../scripts/Info.plist'), 'utf8').match(
-      /CFBundleShortVersionString<\/key>\s*<string>([^<]+)/,
-    )![1]
-    out.download = download()
-    const zip = near('./public/Suddenly.zip')
-    if (existsSync(zip)) out.size = `${Math.round(statSync(zip).size / 1e6)} MB`
-    else if (building && !process.env.WITHOUT_DOWNLOAD)
-      throw new Error(
-        'There is no app to download yet. Run scripts/download.sh first: it puts Suddenly.zip into site/public.',
-      )
-    else out.size = 'about 7 MB'
-    out.fine = download()
-      ? `Version ${out.version}, ${out.size}. Needs macOS 14 or later.`
-      : 'The ready-made app is on its way. Until then, you can build it from the source. Needs macOS 14 or later.'
-    return out
+    for (const [k, x] of Object.entries(all)) out[`${v.id}.${k}`] = String(x)
   }
+  // Other sites only show the picture for a link if they get its whole address: SITE_URL=https://… npm run build
+  out.url = (process.env.SITE_URL ?? '').replace(/\/$/, '')
+  out.version = readFileSync(near('../scripts/Info.plist'), 'utf8').match(
+    /CFBundleShortVersionString<\/key>\s*<string>([^<]+)/,
+  )![1]
+  out.download = download()
+  const zip = near('./public/Suddenly.zip')
+  if (existsSync(zip)) out.size = `${Math.round(statSync(zip).size / 1e6)} MB`
+  else if (building && !process.env.WITHOUT_DOWNLOAD)
+    throw new Error(
+      'There is no app to download yet. Run scripts/download.sh first: it puts Suddenly.zip into site/public.',
+    )
+  else out.size = 'about 7 MB'
+  out.fine = download()
+    ? `Version ${out.version}, ${out.size}. Needs macOS 14 or later.`
+    : 'The ready-made app is on its way. Until then, you can build it from the source. Needs macOS 14 or later.'
+  return out
+}
+function facts(): Plugin {
   return {
     name: 'facts',
     config: (_, { command }) => {
@@ -49,7 +50,7 @@ function facts(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler: (html) => {
-        const f = read()
+        const f = known()
         return html.replace(/\{\{([\w.]+)\}\}/g, (_, k: string) => {
           if (!(k in f)) throw new Error(`Nobody knows ${k}.`)
           return f[k]
@@ -80,11 +81,12 @@ function download() {
 export default defineConfig({
   base: './',
   define: { __DOWNLOAD__: JSON.stringify(download()) },
-  plugins: [facts()],
+  // The blog comes first: what it puts around an article mentions facts too.
+  plugins: [blog(known), facts()],
   build: {
     target: 'es2022',
     assetsInlineLimit: 2048,
-    rolldownOptions: { input: ['index.html', 'terms.html', 'privacy.html'] },
+    rolldownOptions: { input: ['index.html', 'terms.html', 'privacy.html', ...pages()] },
   },
   server: { port: 5391, strictPort: true },
   preview: { port: 5392 },

@@ -31,6 +31,7 @@ const MOST: usize = 50_000;
 pub struct Spot {
     pub area: &'static str,
     pub screen: Option<&'static str>,
+    pub article: Option<String>,
     pub owner: Option<Uuid>,
     pub book: Option<Uuid>,
     pub name: String,
@@ -118,6 +119,30 @@ async fn spot(app: &App, path: &str) -> Reply<Option<Spot>> {
             address: Some("/".into()),
             ..Default::default()
         }),
+        // Only what is there, so nobody can write articles of their own into the numbers.
+        ["blog", rest @ ..] if rest.len() < 2 => {
+            let article = rest.first().copied().unwrap_or_default();
+            let there = article
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+                && app
+                    .config
+                    .site
+                    .join("blog")
+                    .join(article)
+                    .join("index.html")
+                    .is_file();
+            there.then(|| Spot {
+                area: "blog",
+                article: Some(article.into()),
+                name: article.replace('-', " "),
+                address: Some(match article {
+                    "" => "/blog/".into(),
+                    a => format!("/blog/{a}/"),
+                }),
+                ..Default::default()
+            })
+        }
         ["app"] => in_app("home"),
         ["app", s, ..] | [s @ ("signin" | "connect")] => screen(s).and_then(in_app),
         [h, rest @ ..] if h.starts_with('@') => {
@@ -297,11 +322,12 @@ pub async fn pulse(
         _ => None,
     };
     if let Some(kind) = kind.filter(|_| !you && !own) {
-        sqlx::query("insert into private.views (kind, visitor, area, screen, owner, book, source, place, system, browser) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
+        sqlx::query("insert into private.views (kind, visitor, area, screen, article, owner, book, source, place, system, browser) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)")
             .bind(kind)
             .bind(visitor)
             .bind(spot.area)
             .bind(spot.screen)
+            .bind(&spot.article)
             .bind(spot.owner)
             .bind(spot.book)
             .bind(source(&p.from, &app.config.public_url))

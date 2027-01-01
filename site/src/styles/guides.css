@@ -1,0 +1,56 @@
+/* A shelf from the blog. */
+@import "./shelf.css";
+
+.guides {
+  --a: calc(var(--slant) * 0.8);
+  --b: calc(var(--slant) * 0.8);
+}
+.panel.guides {
+  margin-top: calc(var(--gutter) - var(--slant) * 0.8);
+}
+.guides .art {
+  --fill: #b9e6f8;
+}
+.guides > .frame .tone {
+  --tone: #8fd3ef;
+}
+.guides .inside {
+  position: relative;
+  /* The plank ends at the ink on both sides. */
+  margin-inline: var(--line);
+  padding: calc(var(--slant) + var(--pad) * 0.8) calc(var(--pad) - var(--line)) calc(var(--slant) + var(--pad) * 0.7);
+  overflow: clip;
+}
+.guides .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px 48px;
+  margin-bottom: clamp(28px, 3.4vw, 56px);
+}
+.guides .title {
+  flex: none;
+}
+.guides .lead a {
+  font-weight: 700;
+  text-underline-offset: 0.16em;
+}
+@media (max-width: 900px) {
+  .guides .head {
+    display: block;
+  }
+  .guides .lead {
+    margin-top: 1em;
+  }
+}
+/* No shelf is half empty. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .guides .issues > :nth-child(n + 4) {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .guides .issues > :nth-child(5) {
+    display: none;
+  }
+}

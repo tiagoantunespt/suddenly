@@ -1,0 +1,356 @@
+/* Books: one page told two ways, and a cover with as much spine as it needs. */
+.books {
+  --a: calc(var(--slant) * 0.85);
+  --b: calc(var(--slant) * 0.85);
+}
+.panel.books {
+  margin-top: calc(var(--gutter) - var(--slant) * 0.85);
+}
+.books .art {
+  --fill: #b9a4f2;
+}
+.books > .frame .tone {
+  --tone: #a187e6;
+}
+.books .inside {
+  position: relative;
+  padding: calc(var(--slant) + var(--pad) * 0.8) var(--pad) calc(var(--slant) + var(--pad) * 0.8);
+}
+.books .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px 48px;
+}
+.books .title {
+  flex: none;
+}
+.books .title .line {
+  display: block;
+  white-space: nowrap;
+}
+.books .title .line + .line {
+  margin-left: 0.42em;
+}
+.books .lead {
+  margin-bottom: 0.5em;
+}
+.both {
+  --tall: clamp(320px, 41vw, 620px);
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(40px, 6vw, 110px);
+  margin-top: clamp(28px, 3.6vw, 60px);
+}
+.both > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+}
+.both .plinth {
+  position: relative;
+  width: 100%;
+  height: var(--tall);
+}
+.both h3 {
+  font-size: clamp(1.9rem, 1.2rem + 1.9vw, 3rem);
+  line-height: 0.96;
+  margin-top: 0.9em;
+  max-width: 12ch;
+}
+.both p {
+  font-size: clamp(1.05rem, 0.96rem + 0.38vw, 1.28rem);
+  line-height: 1.44;
+  font-weight: 500;
+  margin-top: 0.75em;
+  max-width: 44ch;
+}
+.both p a {
+  display: block;
+  width: fit-content;
+  margin-top: 0.3em;
+  font-weight: 700;
+  text-underline-offset: 0.16em;
+  text-decoration-thickness: 2px;
+}
+.both p a:hover {
+  text-decoration-thickness: 4px;
+}
+.books .every {
+  margin-top: 0;
+}
+
+/* MARK: A page with something on both sides */
+.tale .plinth {
+  perspective: 1700px;
+  display: grid;
+  place-items: center start;
+}
+.flip {
+  position: relative;
+  width: min(100%, var(--tall) * 0.93);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  transition: transform 0.95s cubic-bezier(0.5, 0, 0.2, 1);
+  transform: rotateZ(-2deg);
+}
+.as-comic .flip {
+  transform: rotateZ(1.4deg) rotateY(180deg);
+}
+.flip picture {
+  position: absolute;
+  inset: 0;
+  border: var(--line) solid var(--ink);
+  box-shadow: 9px 11px 0 #14121a38;
+  background: #fff;
+  backface-visibility: hidden;
+}
+.flip picture + picture {
+  transform: rotateY(180deg);
+}
+.flip img {
+  width: 100%;
+  height: 100%;
+}
+
+/* MARK: The cover. Its spine faces us, and the front and the back are folded away from it to both sides.
+   --fold goes from 0, flat as it is printed, to 1. An inch of it is as large as fits: flat it has to fit across, folded it has to fit in height. */
+.bound .plinth {
+  container-type: size;
+  perspective: 1500px;
+  cursor: grab;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.bound .plinth:active {
+  cursor: grabbing;
+}
+.bound .plinth.flat {
+  cursor: default;
+}
+.tome {
+  --fold: 1;
+  --turn: -56;
+  --spine: 0.725;
+  --title: 1;
+  --name: 1;
+  --in: calc(var(--fold) * 88cqh / 6.719 + (1 - var(--fold)) * 100cqw / 11.3);
+  --wide: calc(var(--in) * 4.48);
+  --high: calc(var(--in) * 6.719);
+  --deep: calc(var(--in) * var(--spine));
+  /* What is cut off after printing is only there until then. */
+  --cut: calc(var(--in) * 0.125 * (1 - var(--fold)));
+  position: absolute;
+  left: calc(50% - var(--deep) / 2);
+  top: calc(50% - var(--high) / 2 - var(--fold) * 2cqh);
+  width: var(--deep);
+  height: var(--high);
+  transform-style: preserve-3d;
+  transform: rotateX(calc(var(--fold) * -9deg)) rotateY(calc(var(--turn) * 1deg))
+    translateZ(calc(var(--fold) * var(--wide) / 2));
+}
+.tome > * {
+  position: absolute;
+}
+.tome .side {
+  top: 0;
+  width: var(--wide);
+  height: 100%;
+}
+.tome .front {
+  left: 100%;
+  transform-origin: 0 50%;
+  transform: rotateY(calc(var(--fold) * 90deg));
+  clip-path: inset(calc(var(--cut) * -1) calc(var(--cut) * -1) calc(var(--cut) * -1) 0);
+}
+.tome .back {
+  right: 100%;
+  transform-origin: 100% 50%;
+  transform: rotateY(calc(var(--fold) * -90deg));
+  clip-path: inset(calc(var(--cut) * -1) 0 calc(var(--cut) * -1) calc(var(--cut) * -1));
+}
+.tome .side img {
+  position: absolute;
+  top: calc(var(--in) * -0.125);
+  width: calc(var(--in) * 4.604);
+  height: calc(var(--in) * 6.972);
+  max-width: none;
+}
+.tome .front img {
+  left: 0;
+}
+.tome .back img {
+  right: 0;
+}
+/* The ink around it, and where it is going to be cut. */
+.tome .side::before,
+.tome .side::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: calc(var(--cut) * -1);
+  border: var(--line) solid var(--ink);
+}
+.tome .side::after {
+  inset: 0;
+  border: 2px dashed var(--magenta);
+  opacity: calc(1 - var(--fold) * 4);
+}
+.tome .front::before,
+.tome .front::after {
+  left: 0;
+  border-left: 0;
+}
+.tome .back::before,
+.tome .back::after {
+  right: 0;
+  border-right: 0;
+}
+.tome .back {
+  background: #25405e;
+}
+.tome .spine {
+  inset: calc(var(--cut) * -1) 0;
+  background: #25405e;
+  border-block: var(--line) solid var(--ink);
+  overflow: clip;
+}
+/* Where it is folded, and the shade it has once it is. */
+.tome .spine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-inline: 2px solid var(--ink);
+  background: linear-gradient(90deg, #14121a66, #14121a26 30% 70%, #14121a4d);
+  background-size: 100% 100%;
+}
+.tome .spine img {
+  position: absolute;
+  left: 50%;
+  width: calc(var(--in) * 0.192);
+  height: auto;
+  max-width: none;
+  margin-left: calc(var(--in) * -0.096);
+}
+.tome .spine .title-on-it {
+  top: calc(var(--in) * 0.371 + var(--cut) - var(--line));
+  transform: scale(var(--title));
+  transform-origin: 50% 0.8%;
+}
+.tome .spine .name-on-it {
+  bottom: calc(var(--in) * 0.381 + var(--cut) - var(--line));
+  transform: scale(var(--name));
+  transform-origin: 50% 97.4%;
+}
+/* The pages grow out of the spine while it folds. */
+.tome .pages {
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: scaleZ(calc(var(--fold) * var(--fold)));
+}
+.tome .pages i {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background: repeating-linear-gradient(90deg, #fbf3df 0 2px, #d8c9a6 2px 3px);
+}
+.tome .pages i:nth-child(1),
+.tome .pages i:nth-child(2) {
+  top: 0;
+  height: calc(var(--wide) * 0.99);
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+}
+.tome .pages i:nth-child(2) {
+  top: 100%;
+}
+.tome .pages i:nth-child(3) {
+  top: 0;
+  height: 100%;
+  transform: translateZ(calc(var(--wide) * -0.99));
+}
+.tome .shade {
+  top: 100%;
+  left: calc(var(--in) * -0.3);
+  width: calc(100% + var(--in) * 1.1);
+  height: calc(var(--wide) * 1.06);
+  background: #14121a;
+  opacity: calc(var(--fold) * 0.24);
+  transform-origin: 50% 0;
+  transform: rotateX(-90deg);
+}
+
+/* MARK: How many pages */
+.dials {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  width: 100%;
+}
+.dials label {
+  flex: 1 1 310px;
+  font-size: var(--small);
+  font-weight: 550;
+}
+.dials input {
+  display: block;
+  width: 100%;
+  height: 34px;
+  /* Room for the ring around it when it is used with the keyboard. */
+  margin: 8px 0 0;
+  outline-offset: 2px;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+.dials input::-webkit-slider-runnable-track {
+  height: 12px;
+  background: #fff;
+  border: 3px solid var(--ink);
+}
+.dials input::-moz-range-track {
+  height: 6px;
+  background: #fff;
+  border: 3px solid var(--ink);
+}
+.dials input::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 34px;
+  margin-top: -14px;
+  background: var(--yellow);
+  border: 3px solid var(--ink);
+}
+.dials input::-moz-range-thumb {
+  width: 16px;
+  height: 28px;
+  background: var(--yellow);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+}
+.dials output b {
+  font-weight: 750;
+}
+html:not(.js) .dials {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .books .head {
+    display: block;
+  }
+  .books .lead {
+    margin-top: 1em;
+  }
+  .both {
+    --tall: clamp(330px, 92vw, 560px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 64px;
+  }
+  .tale .plinth {
+    height: auto;
+    margin-bottom: 26px;
+  }
+}

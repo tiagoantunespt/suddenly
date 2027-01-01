@@ -1,0 +1,180 @@
+/* Pages that are mostly words: a header, a list of what is on the page, and text that is easy to read. */
+@import "./dots.css";
+@import "./base.css";
+
+a {
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1.5px;
+}
+a:hover {
+  text-decoration-thickness: 3px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 2px 4px var(--gutter);
+}
+.top .home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font:
+    400 1.5rem / 1 Boom,
+    Impact,
+    sans-serif;
+}
+.top nav {
+  display: flex;
+  gap: 4px;
+}
+.top nav a {
+  padding: 9px 14px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: var(--small);
+}
+.top nav a:hover {
+  text-decoration: underline;
+}
+.top nav [aria-current] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(190px, 250px) minmax(0, 70ch);
+  gap: clamp(32px, 6vw, 104px);
+  padding: clamp(34px, 5vw, 72px) var(--pad) clamp(40px, 6vw, 90px);
+  font-size: clamp(1.0625rem, 1.02rem + 0.18vw, 1.1875rem);
+  line-height: 1.6;
+}
+.toc {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  font-size: var(--small);
+  line-height: 1.35;
+}
+.toc a {
+  display: block;
+  padding: 6px 0;
+  text-decoration: none;
+  color: #3b3a4c;
+}
+.toc a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+article > section + section {
+  margin-top: 2.7em;
+}
+article section {
+  scroll-margin-top: 24px;
+}
+article h2 {
+  font:
+    700 clamp(1.4rem, 1.25rem + 0.7vw, 1.85rem) / 1.12 Letters,
+    sans-serif;
+  margin-bottom: 0.6em;
+}
+article :is(p, ul, .table, blockquote) + :is(p, ul, .table, blockquote) {
+  margin-top: 0.9em;
+}
+article ul {
+  list-style: square;
+  padding-left: 1.15em;
+}
+article li + li {
+  margin-top: 0.42em;
+}
+article li::marker {
+  color: var(--red);
+}
+article b {
+  font-weight: 650;
+}
+
+.table {
+  overflow-x: auto;
+  border-block: 2px solid var(--ink);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--small);
+  line-height: 1.5;
+}
+:is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.85em 1.2em 0.85em 0;
+}
+thead th {
+  padding-block: 0.55em;
+  font-weight: 650;
+}
+tbody tr {
+  border-top: 1px solid #14121a33;
+}
+tbody th {
+  font-weight: 650;
+}
+td small {
+  display: block;
+  margin-top: 0.4em;
+  font-size: 0.9em;
+  color: #55536a;
+}
+
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 40px;
+  border-top: 2px solid var(--ink);
+  padding: 16px 4px 10px;
+  font-size: var(--small);
+  color: #3b3a4c;
+}
+.credits p:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+@media (max-width: 860px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 10px;
+  }
+  .toc {
+    position: static;
+    max-height: none;
+  }
+  .toc ol {
+    columns: 2;
+    column-gap: 24px;
+  }
+  .toc a {
+    padding: 8px 0;
+  }
+  .top .home span {
+    display: none;
+  }
+}
+@media print {
+  :is(.top nav, .toc, .skip) {
+    display: none;
+  }
+  .columns {
+    display: block;
+  }
+}

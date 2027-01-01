@@ -89,10 +89,22 @@ pub fn pages(app: &App) -> Router<Arc<App>> {
             ),
         };
     }
-    match page("index.html") {
-        Some(landing) => all.route("/", get(async move || landing.clone())),
-        None => all,
+    // Everywhere else on the site it's only the links to these two that have to show.
+    let mut linked = vec![String::new(), "blog/".into()];
+    let articles = std::fs::read_dir(app.config.site.join("blog"));
+    linked.extend(
+        articles
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|a| Some(format!("blog/{}/", a.file_name().to_str()?))),
+    );
+    for at in linked {
+        if let Some(text) = page(&format!("{at}index.html")) {
+            all = all.route(&format!("/{at}"), get(async move || text.clone()));
+        }
     }
+    all
 }
 
 #[test]

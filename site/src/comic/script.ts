@@ -48,7 +48,7 @@ const cue = (line: string) => {
   const text = line
       .slice(at + 1)
       .trim()
-      .replace(/^["“](.*)["”]$/, '$1'),
+      .replace(/^["“]([^"“”]*)["”]$/, '$1'),
     open = name.indexOf('(')
   if (open >= 0 && name.endsWith(')')) {
     mode = name.slice(open + 1, -1).toLowerCase()

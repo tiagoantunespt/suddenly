@@ -7,7 +7,7 @@ export const bar = () => {
     menu = one('nav', el),
     links = all('nav a', el),
     more = one<HTMLButtonElement>('.more', el),
-    small = matchMedia('(max-width: 900px)')
+    small = matchMedia('(max-width: 1140px)')
   let open = !small.matches,
     last = 0
   const d = () => (quiet.matches ? 0 : 1)

@@ -1,0 +1,103 @@
+/* A shelf with comics on it. Every article of the blog has a cover, and this is how they stand there. */
+
+/* MARK: A comic, seen from the front. The pages show on its right. */
+.floppy {
+  position: relative;
+  border: var(--line) solid var(--ink);
+  background: #fff;
+  box-shadow:
+    2px 1px 0 #fff,
+    4px 2px 0 var(--ink),
+    6px 3px 0 #fff,
+    8px 4px 0 var(--ink);
+}
+.floppy img {
+  width: 100%;
+  height: auto;
+}
+
+/* MARK: Shelves */
+.issues {
+  --across: 5;
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: clamp(28px, 3.4vw, 56px) clamp(18px, 2.7vw, 46px);
+}
+.issue {
+  position: relative;
+  display: block;
+  height: 100%;
+  text-decoration: none;
+}
+.issue .floppy {
+  z-index: 1;
+  transform-origin: 50% 100%;
+  transition: transform 0.45s var(--out);
+}
+/* Each cover brings its own piece of the plank, as wide as the wall, so a shelf is whole however many stand on it. */
+.issue .label {
+  position: relative;
+  margin-top: 19px;
+}
+.issue .label::before {
+  content: "";
+  position: absolute;
+  inset: -19px -100vw auto;
+  height: 22px;
+  background: #e7a95c;
+  border-block: var(--line) solid var(--ink);
+  box-shadow: 0 7px 0 #14121a26;
+}
+/* The words hang from the plank, like the price of something. */
+.issue :is(h3, p) {
+  position: relative;
+  background: #fff;
+  border: 3px solid var(--ink);
+  padding: 0.72em 0.8em 0.62em;
+}
+.issue h3 {
+  font:
+    700 clamp(1rem, 0.94rem + 0.28vw, 1.22rem) / 1.16 Letters,
+    sans-serif;
+  border-bottom: 0;
+  padding-bottom: 0.1em;
+  text-wrap: pretty;
+}
+.issue p {
+  border-top: 0;
+  padding-top: 0.34em;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: #3b3a4c;
+}
+.issue:focus-visible {
+  outline-offset: 8px;
+}
+@media (hover: hover) {
+  .issue:hover .floppy {
+    transform: translateY(-14px) rotate(-1.6deg);
+  }
+  .issue:hover h3 {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.16em;
+  }
+}
+
+@media (max-width: 1180px) {
+  .issues {
+    --across: 3;
+  }
+}
+@media (max-width: 760px) {
+  .issues {
+    --across: 2;
+  }
+  .issue p {
+    display: none;
+  }
+  .issue h3 {
+    border-bottom: 3px solid var(--ink);
+    padding-bottom: 0.6em;
+  }
+}

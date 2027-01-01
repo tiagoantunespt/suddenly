@@ -194,8 +194,8 @@ pub async fn overview(State(app): Ctx, _: Admin, Query(q): Query<Period>) -> Rep
         &app,
         "with v as (
            select v.visitor, v.area,
-             case v.area when 'page' then p.name when 'book' then case when b.visibility = 'public' then b.title end end as name,
-             case v.area when 'landing' then '/' when 'page' then '/@' || p.handle when 'book' then case when b.visibility = 'public' then '/@' || p.handle || '/' || b.slug end end as address
+             case v.area when 'page' then p.name when 'book' then case when b.visibility = 'public' then b.title end when 'blog' then replace(v.article, '-', ' ') end as name,
+             case v.area when 'landing' then '/' when 'blog' then '/blog/' || case when v.article > '' then v.article || '/' else '' end when 'page' then '/@' || p.handle when 'book' then case when b.visibility = 'public' then '/@' || p.handle || '/' || b.slug end end as address
            from private.views v left join api.profiles p on p.id = v.owner left join api.books b on b.id = v.book
            where v.at >= $1 and v.kind = 'view' and v.area <> 'app')
          select area, name, address, count(distinct visitor) as n, count(*) as views from v group by 1, 2, 3 order by 4 desc, 5 desc limit 8",

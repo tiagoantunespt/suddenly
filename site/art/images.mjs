@@ -2,9 +2,10 @@
 // Usage: node art/images.mjs <folder with toys.sh's pictures> <folder with comics.sh's pages> <folder with windows.sh's screenshots> [art/things…]
 // Names at the end limit it to pictures that start with them.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, statSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
+import { put } from './put.mjs'
 
 const [toys, comics, windows] = process.argv.slice(2, 5).map((d) => path.resolve(d)),
   only = process.argv.slice(5)
@@ -13,27 +14,6 @@ const site = path.resolve(import.meta.dirname, '..'),
 const ink = path.join(toys, 'ink')
 if (!existsSync(path.join(ink, 'cat-lit.png')))
   execFileSync('node', [path.join(import.meta.dirname, 'layers.mjs'), toys, ink], { stdio: 'inherit' })
-
-/** One picture as AVIF and WebP, `widths` pixels wide. */
-async function put(from, to, widths, { avif = 52, webp = 80, crop, square } = {}) {
-  for (const w of widths) {
-    const file = path.join(site, 'public', widths.length > 1 ? `${to}-${w}` : to)
-    mkdirSync(path.dirname(file), { recursive: true })
-    let p = sharp(from)
-    if (crop) p = p.extract(crop)
-    p = p.resize({ width: w, height: square ? w : undefined, withoutEnlargement: true, kernel: 'lanczos3' })
-    await Promise.all([
-      p.clone().avif({ quality: avif, effort: 6, chromaSubsampling: '4:4:4' }).toFile(`${file}.avif`),
-      p.clone().webp({ quality: webp, effort: 5, smartSubsample: true }).toFile(`${file}.webp`),
-    ])
-    console.log(
-      path.relative(site, file),
-      Math.round(statSync(`${file}.avif`).size / 1000),
-      Math.round(statSync(`${file}.webp`).size / 1000),
-      'kB',
-    )
-  }
-}
 
 const jobs = []
 const add = (...a) => {
