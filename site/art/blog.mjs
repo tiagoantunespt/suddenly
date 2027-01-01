@@ -233,18 +233,6 @@ if (process.env.BOOK)
             publish(path.join(process.env.BOOK, `${name}.png`), name, widths, { avif: 54, webp: 80 }),
       ),
   )
-// The same cover, cut where it is folded, for the book on the first page of the site. 250 dots are an inch of it.
-if (process.env.BOOK && wanted('home-cover')) {
-  const sheet = path.join(process.env.BOOK, 'book-sheet.png')
-  for (const [name, widths, left, top, width, height] of [
-    ['back', [560, 1120], 0, 0, 1151, 1743],
-    ['front', [560, 1120], 1333, 0, 1151, 1743],
-    // The words on the spine get smaller on a thin book, each from its own end.
-    ['title', [48], 1218, 124, 48, 988],
-    ['name', [48], 1218, 1322, 48, 294],
-  ])
-    await put(sheet, `books/cover-${name}`, widths, { crop: { left, top, width, height }, avif: 56, webp: 82 })
-}
 // The window for books again, among the other windows of the app, with its letters up close.
 if (process.env.BOOK && wanted('home-window'))
   await put(path.join(process.env.BOOK, 'book-letters.png'), 'windows/close-book', [1040], {

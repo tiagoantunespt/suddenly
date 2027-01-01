@@ -3,16 +3,39 @@ import gsap from 'gsap'
 import { lit } from '../comic/title'
 import { all, one, pictures, pointing, quiet, sized } from '../ui/env'
 
+type As = 'photo' | 'comic' | 'book'
+
+/** What the first panel says, to somebody with photos and to somebody who wrote a book. */
+const words = {
+  comic: {
+    one: 'your photos',
+    two: 'are a comic.',
+    says: 'A comic maker for the Mac. Drop in pictures, type what everyone says, and Suddenly does the inking and the lettering.',
+    more: 'Watch the film',
+    to: '#film',
+  },
+  book: {
+    one: 'your book',
+    two: 'has a cover.',
+    says: 'Wrote a book? Open its PDF, bring a picture or let AI draw one, and get a cover in the size Amazon asks for.',
+    more: 'See how it works',
+    to: '#books',
+  },
+}
+
 export const hero = async (arrive: () => void) => {
   const el = one('.hero'),
     $ = <T extends Element = HTMLElement>(s: string) => one<T>(s, el)
-  const comic = $('.scene.comic'),
-    stage = $('.stage'),
-    beam = $('.beam'),
-    cone = $<SVGSVGElement>('.cone'),
-    flown = $('.flown'),
+  const stage = $('.stage'),
+    scenes: Record<As, HTMLElement> = { photo: $('.scene.photo'), comic: $('.scene.comic'), book: $('.scene.book') },
+    beams = all('.beam', el),
+    cones = all<SVGSVGElement>('.cone', el),
+    flowns = all('.flown', el),
     lamp = $('.lamp'),
     light = { open: 180, half: 12 }
+  // What the light shows, and what it was before.
+  let over: As = 'comic',
+    under: As = 'photo'
 
   /** Bends the word into the light, for the size the panel has now. */
   const set = () => {
@@ -28,10 +51,14 @@ export const hero = async (arrive: () => void) => {
       wide = (s.width - at.x) * 1.5,
       edge = Math.max(3, s.width * 0.0032),
       angle = (k: number) => (Math.atan(k) * 180) / Math.PI
-    comic.style.setProperty('--axis', `${270 - (angle(top) + angle(bottom)) / 2}deg`)
+    stage.style.setProperty('--axis', `${270 - (angle(top) + angle(bottom)) / 2}deg`)
     light.half = (angle(bottom) - angle(top)) / 2 + 0.4
-    cone.innerHTML = `<path d="M${at.x} ${at.y}l${-reach} ${reach * top}v${reach * (bottom - top)}zM${at.x} ${at.y}l${wide} ${-wide * bottom}v${wide * (bottom - top)}z" fill="#fffbe0" stroke="#14121a" stroke-width="${edge}" stroke-linejoin="round"/>`
-    flown.innerHTML = letters
+    const rays = `M${at.x} ${at.y}l${-reach} ${reach * top}v${reach * (bottom - top)}zM${at.x} ${at.y}l${wide} ${-wide * bottom}v${wide * (bottom - top)}z`
+    const [book, drawn] = cones
+    drawn.innerHTML = `<path d="${rays}" fill="#fffbe0" stroke="#14121a" stroke-width="${edge}" stroke-linejoin="round"/>`
+    // In the photo it is what it is in the toy theater: a board of cream cardboard, lit from behind.
+    book.innerHTML = `<radialGradient id="warm" gradientUnits="userSpaceOnUse" cx="${at.x}" cy="${at.y}" r="${reach}"><stop offset="0" stop-color="#fff8e2"/><stop offset=".35" stop-color="#f6e3b8"/><stop offset="1" stop-color="#e6cd9c"/></radialGradient><path d="${rays}" fill="url(#warm)"/>`
+    const word = letters
       .map((d, i) => {
         const w = Math.max(3, d.size * 0.03),
           pad = w * 2 + d.size * 0.08,
@@ -43,43 +70,109 @@ export const hero = async (arrive: () => void) => {
         return `<svg style="left:${x}px;top:${y}px;width:${bw}px;height:${bh}px;transform-origin:${at.x - x}px ${at.y - y}px" viewBox="${x} ${y} ${bw} ${bh}"><g stroke="#14121a" stroke-linejoin="round"><path d="${d.depth}" fill="#14121a" stroke-width="${w * 1.6}"/><path d="${d.face}" fill="#14121a" stroke-width="${w * 2}"/></g><clipPath id="l${i}"><path d="${d.face}"/></clipPath><path d="${d.face}" fill="#ee3524"/><path d="${d.dots}" fill="#a3122a" clip-path="url(#l${i})"/></svg>`
       })
       .join('')
+    for (const [i, f] of flowns.entries())
+      f.innerHTML = i ? word : word.replaceAll('id="l', 'id="b').replaceAll('url(#l', 'url(#b')
   }
   set()
   sized(stage, set)
 
-  // MARK: Photo or comic
-  const buttons = all<HTMLButtonElement>('.switch button', el)
+  // MARK: Photo, comic or book
+  const buttons = all<HTMLButtonElement>('.switch [data-as]', el),
+    hook = $('.hook')
   const shine = () => {
-    comic.style.setProperty('--open', `${light.open}deg`)
     const whole = light.open > 179.5
-    comic.classList.toggle('whole', whole)
-    el.classList.toggle('whole', whole)
+    for (const [as, scene] of Object.entries(scenes) as [As, HTMLElement][]) {
+      const top = as === over
+      scene.style.setProperty('--open', `${top ? light.open : 180}deg`)
+      scene.style.zIndex = top ? '2' : '1'
+      scene.style.visibility = (top ? light.open > 0 : as === under && !whole) ? '' : 'hidden'
+      scene.classList.toggle('whole', !top || whole)
+    }
   }
-  const show = (as: string) => {
-    buttons.forEach((b) => b.setAttribute('aria-pressed', `${b.dataset.as === as}`))
+  const box = all('h1 .box', el),
+    says = $('.says'),
+    more = $<HTMLAnchorElement>('.actions .white')
+  const write = (as: keyof typeof words) => {
+    const w = words[as]
+    box[0].textContent = w.one
+    box[1].textContent = w.two
+    says.querySelector('p')!.textContent = w.says
+    more.querySelector('span')!.textContent = w.more
+    more.classList.toggle('plain', as !== 'comic')
+    more.href = w.to
+    el.dataset.says = as
+  }
+  let told: keyof typeof words = 'comic',
+    talk: gsap.core.Timeline | undefined
+  /** The old words shrink away, and the new ones jump out. */
+  const tell = (as: keyof typeof words) => {
+    if (as === told) return
+    told = as
+    if (quiet.matches) return write(as)
+    talk?.kill()
+    talk = gsap
+      .timeline()
+      .to(box, {
+        scale: 0.2,
+        opacity: 0,
+        rotate: (i) => (i ? 9 : -12),
+        duration: 0.16,
+        ease: 'power2.in',
+        stagger: 0.03,
+      })
+      .to(says, { scaleY: 0, transformOrigin: '50% 0', duration: 0.16, ease: 'power2.in' }, 0)
+      .to(more, { scale: 0, duration: 0.16, ease: 'power2.in' }, 0)
+      .call(() => write(as))
+      .to(box, { scale: 1, opacity: 1, rotate: 0, duration: 0.55, ease: 'back.out(2.2)', stagger: 0.1 }, '>0.12')
+      .to(says, { scaleY: 1, duration: 0.4, ease: 'power3.out' }, '<0.22')
+      .to(more, { scale: 1, duration: 0.55, ease: 'back.out(2)', clearProps: 'transform' }, '<0.1')
+  }
+  const press = (as: As) => buttons.forEach((b) => b.setAttribute('aria-pressed', `${b.dataset.as === as}`))
+  const isOn = () => buttons.find((b) => b.getAttribute('aria-pressed') === 'true')!.dataset.as as As
+  // What comes back when somebody turns the lamp on again.
+  let last: As = 'comic'
+  const show = (as: As) => {
+    const was = isOn()
+    if (was === as) return
+    press(as)
     gsap.killTweensOf(light)
+    // A photo belongs to the comic it is about to be.
+    tell(as === 'book' ? 'book' : 'comic')
+    if (as !== 'photo') last = as
+    hook.hidden = true
     if (quiet.matches) {
-      light.open = as === 'comic' ? 180 : 0
-      comic.style.visibility = as === 'comic' ? '' : 'hidden'
+      over = as
+      under = 'photo'
+      light.open = 180
       shine()
       return
     }
-    if (as === 'comic') {
-      flash()
-      gsap
-        .timeline()
-        .to(light, { open: light.half, duration: 0.12, ease: 'none', onUpdate: shine })
-        .to(light, { open: 180, duration: 0.75, ease: 'power3.inOut', onUpdate: shine })
-    } else gsap.to(light, { open: 0, duration: 0.7, ease: 'power3.inOut', onUpdate: shine })
+    if (as === 'photo') {
+      // The lamp goes out. What was there all along is still there.
+      over = was
+      under = 'photo'
+      gsap.to(light, { open: 0, duration: 0.7, ease: 'power3.inOut', onUpdate: shine })
+      return
+    }
+    over = as
+    under = was
+    light.open = 0
+    flash()
+    gsap
+      .timeline()
+      .to(light, { open: light.half, duration: 0.12, ease: 'none', onUpdate: shine })
+      .to(light, { open: 180, duration: 0.85, ease: 'power3.inOut', onUpdate: shine })
   }
-  buttons.forEach((b) =>
-    b.addEventListener('click', () => {
-      if (b.getAttribute('aria-pressed') === 'false') show(b.dataset.as!)
-    }),
-  )
-  $('.lamp-touch').addEventListener('click', () =>
-    show(buttons[0].getAttribute('aria-pressed') === 'true' ? 'comic' : 'photo'),
-  )
+  buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.as as As)))
+  hook.addEventListener('click', () => show('book'))
+  $('.lamp-touch').addEventListener('click', () => show(isOn() === 'photo' ? last : 'photo'))
+  // Whoever comes from an article for writers sees their own case first.
+  if (location.hash === '#writers') {
+    over = last = told = 'book'
+    press('book')
+    write('book')
+    hook.hidden = true
+  }
   const flash = () => gsap.fromTo($('.flash'), { opacity: 0.85 }, { opacity: 0, duration: 0.32, ease: 'power2.out' })
 
   if (quiet.matches) {
@@ -90,14 +183,14 @@ export const hero = async (arrive: () => void) => {
   }
 
   // MARK: Arriving
-  await pictures(stage)
+  // Only what comes first. The book can wait, unless it is what comes first.
+  await Promise.all([pictures(scenes.photo), pictures(scenes[over])])
   light.open = 0
   shine()
   el.classList.add('on')
   const copy = $('.copy'),
-    says = $('.says'),
     narrator = $('.narrator'),
-    letters = () => [...flown.children]
+    letters = () => [...one('.flown', scenes[over]).children]
   gsap.set([copy, '.switch'], { visibility: 'hidden' })
   const t = gsap.timeline()
   t.from('.scene.photo', { opacity: 0, duration: 0.35, ease: 'none' })
@@ -108,13 +201,7 @@ export const hero = async (arrive: () => void) => {
       0.15,
     )
     .add('burst', 1.15)
-    .call(
-      () => {
-        flash()
-      },
-      undefined,
-      'burst',
-    )
+    .call(flash, undefined, 'burst')
     .to(light, { open: () => light.half, duration: 0.1, ease: 'none', onUpdate: shine }, 'burst')
     .to(
       narrator,
@@ -154,9 +241,11 @@ export const hero = async (arrive: () => void) => {
     )
     .from('.switch', { yPercent: 180, duration: 0.6, ease: 'back.out(1.6)' }, 'burst+=1.35')
     .call(arrive, undefined, 'burst+=0.95')
+    // Once the joke is told, the narrator has a question for somebody else.
+    .from(hook, { scale: 0, rotate: -16, duration: 0.6, ease: 'back.out(2.4)' }, 'burst+=4.2')
 
   // MARK: Never quite still
-  gsap.fromTo(beam, { rotate: -0.35 }, { rotate: 0.45, duration: 4.2, ease: 'sine.inOut', yoyo: true, repeat: -1 })
+  gsap.fromTo(beams, { rotate: -0.35 }, { rotate: 0.45, duration: 4.2, ease: 'sine.inOut', yoyo: true, repeat: -1 })
   for (const s of all('.scene', el)) {
     // Painted boards, pushed along a little at a time.
     gsap.fromTo(
@@ -176,7 +265,7 @@ export const hero = async (arrive: () => void) => {
     y: gsap.quickTo(g, 'y', { duration: 0.28, ease: 'power3' }),
     c: i ? { x: 846, y: 397, r: 27 } : { x: 678, y: 402, r: 32 },
   }))
-  const cat = $('.stage .scene.comic .cat')
+  const cat = $('.scene.comic .cat')
   const look = (x: number, y: number) => {
     const b = cat.getBoundingClientRect(),
       k = b.width / 1500

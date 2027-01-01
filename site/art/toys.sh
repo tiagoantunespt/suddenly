@@ -37,3 +37,7 @@ r space-cat.jpg space 1500 128 ratio=0.8 at=-1.45,-1.6,3.45 lens=98 exposure=0.4
 r bowl.jpg bowl 1800 128 ratio=0.6667 exposure=0.25
 r bowl-robot.jpg bowl 1500 128 ratio=0.8 at=-3.0,0.6,3.9 lens=100 exposure=0.25
 r bowl-cat.jpg bowl 1500 128 ratio=0.8 at=2.7,0,3.15 lens=104 exposure=0.25
+
+# For the covers of two novels.
+r novel.jpg novel 1700 96 ratio=1.5452 exposure=0.35
+r hungry.jpg hungry 1700 128 ratio=1.61

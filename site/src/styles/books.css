@@ -1,4 +1,4 @@
-/* Books: one page told two ways, and a cover with as much spine as it needs. */
+/* Books: a cover with as much spine as it needs, where its picture can come from, pictures for the inside, and one page told two ways. */
 .books {
   --a: calc(var(--slant) * 0.85);
   --b: calc(var(--slant) * 0.85);
@@ -24,6 +24,8 @@
 }
 .books .title {
   flex: none;
+  /* Its lines never break, so on a narrow phone they have to be smaller. */
+  font-size: min(var(--title), 11.5vw);
 }
 .books .title .line {
   display: block;
@@ -35,37 +37,18 @@
 .books .lead {
   margin-bottom: 0.5em;
 }
-.both {
-  --tall: clamp(320px, 41vw, 620px);
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: clamp(40px, 6vw, 110px);
-  margin-top: clamp(28px, 3.6vw, 60px);
-}
-.both > div {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-}
-.both .plinth {
-  position: relative;
-  width: 100%;
-  height: var(--tall);
-}
-.both h3 {
+.books h3 {
   font-size: clamp(1.9rem, 1.2rem + 1.9vw, 3rem);
   line-height: 0.96;
-  margin-top: 0.9em;
-  max-width: 12ch;
 }
-.both p {
+.books :where(.sources, .bound, .worth, .inner, .tale) > :where(p, .about) {
   font-size: clamp(1.05rem, 0.96rem + 0.38vw, 1.28rem);
   line-height: 1.44;
   font-weight: 500;
   margin-top: 0.75em;
   max-width: 44ch;
 }
-.both p a {
+.books :where(.bound, .inner, .tale) > p a {
   display: block;
   width: fit-content;
   margin-top: 0.3em;
@@ -73,49 +56,70 @@
   text-underline-offset: 0.16em;
   text-decoration-thickness: 2px;
 }
-.both p a:hover {
+.books :where(.bound, .inner, .tale) > p a:hover {
   text-decoration-thickness: 4px;
+}
+.books .plinth {
+  position: relative;
+  width: 100%;
+  height: var(--tall);
 }
 .books .every {
   margin-top: 0;
 }
-
-/* MARK: A page with something on both sides */
-.tale .plinth {
-  perspective: 1700px;
+.cover,
+.both {
   display: grid;
-  place-items: center start;
 }
-.flip {
-  position: relative;
-  width: min(100%, var(--tall) * 0.93);
-  aspect-ratio: 1;
-  transform-style: preserve-3d;
-  transition: transform 0.95s cubic-bezier(0.5, 0, 0.2, 1);
-  transform: rotateZ(-2deg);
+/* The book and how thick it is on the left, where its picture comes from and what it is worth on the right. They come in the order a phone shows them: whoever picks a cover there has to see the book. */
+.cover {
+  --tall: clamp(320px, 41vw, 620px);
+  grid-template: auto 1fr auto / minmax(0, 7fr) minmax(0, 5fr);
+  column-gap: clamp(40px, 5.4vw, 100px);
+  margin-top: clamp(28px, 3.6vw, 60px);
 }
-.as-comic .flip {
-  transform: rotateZ(1.4deg) rotateY(180deg);
+.cover > .plinth {
+  grid-area: 1 / 1 / span 2;
+  align-self: end;
 }
-.flip picture {
-  position: absolute;
-  inset: 0;
-  border: var(--line) solid var(--ink);
-  box-shadow: 9px 11px 0 #14121a38;
-  background: #fff;
-  backface-visibility: hidden;
+.cover > .sources {
+  grid-area: 1 / 2;
 }
-.flip picture + picture {
-  transform: rotateY(180deg);
+.cover > .bound {
+  grid-area: 3 / 1;
 }
-.flip img {
-  width: 100%;
-  height: 100%;
+.cover > .worth {
+  grid-area: 2 / 2 / span 2;
+}
+.both {
+  --tall: clamp(320px, 33vw, 520px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(40px, 6vw, 110px);
+  margin-top: clamp(64px, 7.5vw, 128px);
+}
+.bound,
+.both > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+}
+/* As high as the switch next to it, so both headings start at the same height. */
+.both .credit {
+  display: grid;
+  align-items: center;
+  min-height: 52px;
+  max-width: none;
+  margin-top: 0;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+.both h3 {
+  margin-top: 0.8em;
 }
 
 /* MARK: The cover. Its spine faces us, and the front and the back are folded away from it to both sides.
-   --fold goes from 0, flat as it is printed, to 1. An inch of it is as large as fits: flat it has to fit across, folded it has to fit in height. */
-.bound .plinth {
+   --fold goes from 0, flat as it is printed, to 1. --w and --h are its size in inches. An inch of it is as large as fits: flat it has to fit across, folded it has to fit in height. */
+.cover .plinth {
   container-type: size;
   perspective: 1500px;
   cursor: grab;
@@ -123,21 +127,30 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.bound .plinth:active {
+.cover .plinth:active {
   cursor: grabbing;
 }
-.bound .plinth.flat {
+.cover .plinth.flat {
   cursor: default;
 }
 .tome {
+  --w: 5.5;
+  --h: 8.5;
+  --ink-of-it: #071329;
   --fold: 1;
   --turn: -56;
-  --spine: 0.725;
+  --spine: 0.885;
   --title: 1;
   --name: 1;
-  --in: calc(var(--fold) * 88cqh / 6.719 + (1 - var(--fold)) * 100cqw / 11.3);
-  --wide: calc(var(--in) * 4.48);
-  --high: calc(var(--in) * 6.719);
+  --in: calc(
+    var(--fold) *
+    88cqh /
+    var(--h) +
+    (1 - var(--fold)) *
+    min(100cqw / (2 * var(--w) + 2.34), 96cqh / (var(--h) + 0.25))
+  );
+  --wide: calc(var(--in) * var(--w));
+  --high: calc(var(--in) * var(--h));
   --deep: calc(var(--in) * var(--spine));
   /* What is cut off after printing is only there until then. */
   --cut: calc(var(--in) * 0.125 * (1 - var(--fold)));
@@ -173,8 +186,8 @@
 .tome .side img {
   position: absolute;
   top: calc(var(--in) * -0.125);
-  width: calc(var(--in) * 4.604);
-  height: calc(var(--in) * 6.972);
+  width: calc(var(--wide) + var(--in) * 0.125);
+  height: calc(var(--high) + var(--in) * 0.25);
   max-width: none;
 }
 .tome .front img {
@@ -207,12 +220,12 @@
   right: 0;
   border-right: 0;
 }
-.tome .back {
-  background: #25405e;
+.tome .side {
+  background: var(--ink-of-it);
 }
 .tome .spine {
   inset: calc(var(--cut) * -1) 0;
-  background: #25405e;
+  background: var(--ink-of-it);
   border-block: var(--line) solid var(--ink);
   overflow: clip;
 }
@@ -223,25 +236,25 @@
   inset: 0;
   border-inline: 2px solid var(--ink);
   background: linear-gradient(90deg, #14121a66, #14121a26 30% 70%, #14121a4d);
-  background-size: 100% 100%;
 }
+/* Two strips with the words, a little larger than those. On a thin book they get smaller, each from its own end. */
 .tome .spine img {
   position: absolute;
   left: 50%;
-  width: calc(var(--in) * 0.192);
+  width: calc(var(--high) * 0.05);
   height: auto;
   max-width: none;
-  margin-left: calc(var(--in) * -0.096);
+  margin-left: calc(var(--high) * -0.025);
 }
 .tome .spine .title-on-it {
-  top: calc(var(--in) * 0.371 + var(--cut) - var(--line));
+  top: calc(var(--high) * 0.05 + var(--cut) - var(--line));
   transform: scale(var(--title));
-  transform-origin: 50% 0.8%;
+  transform-origin: 50% 1.67%;
 }
 .tome .spine .name-on-it {
-  bottom: calc(var(--in) * 0.381 + var(--cut) - var(--line));
+  bottom: calc(var(--high) * 0.05 + var(--cut) - var(--line));
   transform: scale(var(--name));
-  transform-origin: 50% 97.4%;
+  transform-origin: 50% 96.4%;
 }
 /* The pages grow out of the spine while it folds. */
 .tome .pages {
@@ -337,20 +350,282 @@ html:not(.js) .dials {
   display: none;
 }
 
-@media (max-width: 900px) {
+/* MARK: Where its picture comes from. Four covers on a plank, and what is said about the one that was picked. */
+.stand {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(12px, 1.25vw, 20px);
+  margin-top: clamp(30px, 2.9vw, 46px);
+  padding-inline: clamp(8px, 1vw, 16px);
+  font:
+    700 clamp(0.84rem, 0.79rem + 0.17vw, 0.98rem) / 1.14 Letters,
+    sans-serif;
+}
+/* The plank. Two lines of words hang from it, whether a cover needs both or not. */
+.stand::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 3.14em;
+  height: 20px;
+  background: #e7a95c;
+  border: var(--line) solid var(--ink);
+  box-shadow: 0 6px 0 #14121a26;
+}
+.stand li {
+  position: relative;
+  flex: calc(3 + var(--w)) 1 0;
+  min-width: 0;
+}
+.stand button {
+  display: block;
+  width: 100%;
+}
+/* Around the words, where no cover is in front of it. */
+.stand button:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.stand button:focus-visible .from {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+  background: #fff;
+}
+.standing {
+  display: block;
+  border: 3px solid var(--ink);
+  box-shadow:
+    1px 1px 0 #fff,
+    3px 2px 0 var(--ink);
+  transform-origin: 50% 100%;
+  transition: transform 0.4s var(--hit);
+}
+.standing img {
+  width: 100%;
+}
+.from {
+  display: grid;
+  place-content: start center;
+  height: 2.28em;
+  margin: calc(20px + 0.86em) -6px 0;
+  text-wrap: balance;
+}
+.stand [aria-pressed="true"] .standing {
+  transform: translateY(-9px) rotate(-2.5deg) scale(1.05);
+  box-shadow:
+    0 0 0 5px var(--yellow),
+    0 0 0 8px var(--ink);
+}
+.stand [aria-pressed="true"] .from {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.18em;
+}
+@media (hover: hover) {
+  .stand [aria-pressed="false"]:hover .standing {
+    transform: translateY(-5px) rotate(-1.5deg);
+  }
+}
+/* All four texts lie on top of each other, so nothing moves when another one is picked. */
+.about {
+  display: grid;
+}
+.about p {
+  grid-area: 1 / 1;
+}
+.js .about p:not(.on) {
+  visibility: hidden;
+}
+html:not(.js) .about {
+  display: block;
+}
+.books .price {
+  max-width: none;
+  margin-top: 1.1em;
+  font-size: clamp(1.25rem, 1.05rem + 0.7vw, 1.7rem);
+  font-weight: 700;
+  line-height: 1.12;
+  padding: 0.4em 0.6em 0.34em;
+}
+.books .aside {
+  font-size: 0.9375rem;
+  line-height: 1.42;
+}
+.books .aside a {
+  text-underline-offset: 0.16em;
+}
+.worth .actions {
+  margin-top: 24px;
+}
+
+/* MARK: Two pages of a novel: what is told on the left, and the picture it became on the right. */
+.inner .plinth {
+  display: grid;
+  place-items: center start;
+}
+.spread {
+  position: relative;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(100%, var(--tall) * 1.294);
+  aspect-ratio: 1.294;
+  background: #fbf3df;
+  border: var(--line) solid var(--ink);
+  box-shadow:
+    3px 2px 0 #fff,
+    6px 4px 0 var(--ink),
+    -3px 2px 0 #fff,
+    -6px 4px 0 var(--ink),
+    9px 14px 0 4px #14121a30;
+  transform: rotate(-1.2deg);
+}
+/* Where the two pages meet. */
+.spread::after {
+  content: "";
+  position: absolute;
+  inset: 0 42%;
+  background: linear-gradient(90deg, #14121a00, #14121a14 30%, #14121a4d 50%, #14121a14 70%, #14121a00);
+}
+.spread .leaf {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+.spread .words {
+  padding: 4.6cqw 4.8cqw 0 4.2cqw;
+  font:
+    400 2.4cqw / 1.5 "Iowan Old Style",
+    "Palatino Linotype",
+    Palatino,
+    Georgia,
+    serif;
+}
+.spread .words p + p {
+  text-indent: 1.5em;
+}
+.spread .words p:last-child {
+  text-align: justify;
+  hyphens: auto;
+}
+.spread .words::after {
+  content: "18";
+  position: absolute;
+  inset: auto 0 3.2cqw;
+  text-align: center;
+}
+.spread mark {
+  color: inherit;
+  background: linear-gradient(#ffd62e, #ffd62e) no-repeat 0 0 / 100% 100%;
+  transition: background-size 1.2s cubic-bezier(0.5, 0, 0.4, 1);
+}
+/* An empty place, until somebody has made the picture. */
+.spread .plate::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border: 2px dashed #14121a73;
+}
+.spread .plate img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.9s cubic-bezier(0.7, 0, 0.2, 1) 1.15s;
+}
+.spread.unread mark {
+  background-size: 0 100%;
+}
+.spread.unread .plate img {
+  clip-path: inset(0 100% 0 0);
+}
+
+/* MARK: A page with something on both sides */
+.tale .plinth {
+  perspective: 1700px;
+  display: grid;
+  place-items: center start;
+}
+.flip {
+  position: relative;
+  width: min(100%, var(--tall) * 0.93);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  transition: transform 0.95s cubic-bezier(0.5, 0, 0.2, 1);
+  transform: rotateZ(-2deg);
+}
+.as-comic .flip {
+  transform: rotateZ(1.4deg) rotateY(180deg);
+}
+.flip picture {
+  position: absolute;
+  inset: 0;
+  border: var(--line) solid var(--ink);
+  box-shadow: 9px 11px 0 #14121a38;
+  background: #fff;
+  backface-visibility: hidden;
+}
+.flip picture + picture {
+  transform: rotateY(180deg);
+}
+.flip img {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 1040px) {
   .books .head {
     display: block;
   }
   .books .lead {
     margin-top: 1em;
   }
+}
+@media (max-width: 900px) {
+  .cover,
   .both {
     --tall: clamp(330px, 92vw, 560px);
-    grid-template-columns: minmax(0, 1fr);
-    gap: 64px;
+    grid-template: none / minmax(0, 1fr);
+    row-gap: 64px;
   }
-  .tale .plinth {
+  .cover {
+    row-gap: 34px;
+  }
+  .cover > :is(.plinth, .sources, .bound, .worth) {
+    grid-area: auto;
+  }
+  .both .plinth {
     height: auto;
     margin-bottom: 26px;
+  }
+  .both .credit {
+    min-height: 0;
+  }
+}
+/* Too narrow to read a whole page. What the picture is about is enough. */
+@media (max-width: 560px) {
+  .spread .more {
+    display: none;
+  }
+  .spread .words {
+    display: grid;
+    align-content: center;
+    padding: 0 5cqw 6cqw 4.5cqw;
+    font-size: 4.4cqw;
+    line-height: 1.4;
+  }
+  .spread .words p:last-child {
+    text-align: left;
+    text-indent: 0;
+    hyphens: manual;
+  }
+}
+@media (max-width: 380px) {
+  .stand {
+    gap: 8px;
+    padding-inline: 4px;
   }
 }

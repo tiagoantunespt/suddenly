@@ -28,6 +28,8 @@ for (const [name, widths] of Object.entries({
   things: [1000, 2000],
 }))
   add(path.join(ink, `${name}-lit.png`), `art/${name}`, widths, { avif: 50, webp: 78 })
+// The same night with the lamp on, for the book. Nobody has drawn on this one.
+add(path.join(toys, 'light-lit.png'), 'art/light-lit', [500, 900], { avif: 46, webp: 72 })
 for (const [name, widths] of Object.entries({
   cat: [600, 1000],
   light: [500, 900],

@@ -100,8 +100,8 @@
   inherits: true;
   initial-value: 265deg;
 }
-/* The comic is only there where the light falls. */
-.scene.comic {
+/* The comic and the book are only there where the light falls. */
+:is(.scene.comic, .scene.book) {
   -webkit-mask: conic-gradient(
     from calc(var(--axis) - var(--open)) at var(--lx) var(--ly),
     #000 calc(var(--open) * 2),
@@ -113,12 +113,21 @@
     #0000 0
   );
 }
-.scene.comic.whole {
+:is(.scene.comic, .scene.book).whole {
   -webkit-mask: none;
   mask: none;
 }
 .stage .beam {
   transform-origin: var(--lx) var(--ly);
+}
+/* The book stands in the night with the lamp on. Nobody has drawn on that one, so nothing has a line around it. */
+.scene.book .glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--lx) var(--ly), #ffdf9a66, #ffcf7a1f 22cqh, #0000 52cqh);
+}
+.scene.book .cone path {
+  filter: drop-shadow(0 7px 16px #00122e8c);
 }
 .cone {
   position: absolute;
@@ -196,6 +205,9 @@
   gap: 14px 16px;
   margin-top: clamp(16px, 2.6cqh, 28px);
 }
+.hero .actions .plain .mark {
+  display: none;
+}
 .hero .fine {
   margin-top: 0.5em;
   font-size: 0.84em;
@@ -208,7 +220,8 @@
   z-index: 4;
   right: clamp(16px, 2.2cqw, 34px);
   bottom: clamp(16px, 3cqh, 34px);
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   background: #fff;
   border: var(--line) solid var(--ink);
 }
@@ -223,18 +236,33 @@
 .switch i {
   position: absolute;
   z-index: 0;
-  inset: 0 50% 0 0;
+  inset: 0 66.67% 0 0;
   background: var(--yellow);
 }
 .switch [data-as="comic"][aria-pressed="true"] ~ i {
-  inset: 0 0 0 50%;
+  inset: 0 33.33% 0 33.33%;
+}
+.switch [data-as="book"][aria-pressed="true"] ~ i {
+  inset: 0 0 0 66.67%;
+}
+/* The narrator again, with a question for somebody else. */
+.switch .hook {
+  position: absolute;
+  right: -7px;
+  bottom: calc(100% - 1px);
+  padding: 0.42em 0.62em 0.34em;
+  font-style: italic;
+  white-space: nowrap;
+  rotate: -2deg;
+  transform-origin: 90% 100%;
+  cursor: pointer;
+}
+.switch .hook:hover {
+  background: #fff;
 }
 
 /* Before the lamp comes on. */
 .js .hero:not(.on) :is(.scene, .copy, .switch) {
-  visibility: hidden;
-}
-.js .hero.on.whole .scene.photo {
   visibility: hidden;
 }
 .stage picture,
@@ -267,6 +295,17 @@
   .switch {
     right: auto;
     left: 18px;
+  }
+  .switch .hook {
+    right: auto;
+    left: -7px;
+    transform-origin: 10% 100%;
+  }
+  /* The words start further left here, so the book has to stand there too. */
+  .scene.book {
+    --cat: 76cqh;
+    --cat-x: -9.5cqh;
+    --cat-y: 41.5cqh;
   }
 }
 
@@ -343,5 +382,16 @@
   }
   .switch button {
     font-size: 0.98rem;
+    padding-inline: 0.5em;
+  }
+  .switch .hook {
+    left: auto;
+    right: -5px;
+    transform-origin: 90% 100%;
+  }
+  .scene.book {
+    --cat: 66cqh;
+    --cat-x: -8.5cqh;
+    --cat-y: 44cqh;
   }
 }

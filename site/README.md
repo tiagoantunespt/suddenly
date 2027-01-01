@@ -24,6 +24,7 @@ cd site && SITE_URL=https://your.address npm run build
 
 - **Links** to the download, the source and the web app are in `src/links.ts`. An empty one hides its buttons.
 - **Prices** come from `server/plans.toml` and the version from `scripts/Info.plist` when the page is built.
+- **Writers** get a first panel of their own at `/#writers`: it opens with the book in front, not with the comic. Link there from anything that is written for them.
 
 The workbench follows the app's rules for cutting, inking and lettering, written again in TypeScript in `src/comic`. If those rules change in the app, open http://localhost:5391/dev/compare.html: it letters one page and lists each balloon next to where the app puts it.
 
@@ -51,11 +52,13 @@ Everything is the app's own work or shows the app itself.
 | `comics`                                         | Pages exported from the app                                                                                 | `art/comics.sh`, then `art/images.mjs`        |
 | `windows`                                        | The real app, photographed by itself                                                                        | `art/windows.sh`, then `art/images.mjs`       |
 | `blog`                                           | The covers, comics and windows in the articles, and what other sites show for a link to one                 | `art/blog.mjs`                                |
-| `books`                                          | A story told as a comic and as a storybook, and the cover of a book cut where it folds                      | `art/blog.mjs … home-`                        |
+| `books`                                          | The covers in the Books part, cut where they fold, and a story told as a comic and as a storybook           | `art/covers.mjs`, and `art/blog.mjs … home-`  |
 | `film`                                           | The film from `video/`                                                                                      | `art/film.sh`                                 |
 | `fonts`                                          | The app's fonts                                                                                             | `art/fonts.mjs`                               |
 | `share/page-*`, `share/book-*`, `share/reader.*` | Screenshots of the web app: one page in its eight designs, one comic in eight covers, the reader on a phone | By hand, from a server with a few books on it |
 | `share/snail-*`                                  | A comic Claude made through the app's agent connection, in the four states the page went through            | By hand                                       |
+
+The covers are made by the app from photos of the toys, so `art/toys.sh` comes first. Then `art/covers.mjs` has the app make each cover, cuts it, and has Blender photograph the one in the first panel as a printed book (`public/art/book-*`). How thick a page is, and when a spine is too thin for words, is the app's rule. The page follows it in `src/sections/books.ts`, so change both.
 
 The pictures with Tom Sawyer in them need `BOOK=<folder>`. They show a real trial: Claude read [the book](https://www.planetebook.com/the-adventures-of-tom-sawyer/), suggested eleven scenes and three covers, and drew the cover and four scenes. Those drawings can't be made again, so keep what is in `public/`. The window with its suggestions can: put the PDF of the book and the comic into a folder and run
 

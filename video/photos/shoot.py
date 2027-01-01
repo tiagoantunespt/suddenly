@@ -511,7 +511,89 @@ def space(o):
     return {}
 
 
-SCENES = {k: globals()[k] for k in ("lineup", "cats", "night", "layer", "lamp", "startled", "door", "bowl", "opening", "reading", "solo", "beach", "cake", "space")}
+def novel(o):
+    """Somebody on a wall, seen from behind, and a light far away. The sky has room for a title."""
+    toys.backdrop(16, 0x0B1440, 0x3F74B8, glow=0.04, height=70, horizon=2.6)
+    sea([(0.6, 0.55, 0x12295C), (2.4, 1.0, 0x183A78), (4.3, 1.42, 0x23508F), (6.6, 1.85, 0x356DAA), (9.4, 2.25, 0x4F8AC0), (11.5, 2.6, 0x6BA0CE)])
+    sky(7, 19, 14.5, (-9, 9), (8.3, 15.2)); sky(12, 5, 14.5, (-9.5, 9.5), (22.6, 24.4), avoid=((0.2, 22.2, 5.2),))
+    x, y, z, k = 2.35, 7.2, 2.5, 0.78
+    for at, size, seed in (((x, y, 1.0), (3.2, 2.3, 2.3), 2), ((x - 2.3, y - 0.7, 0.8), (1.9, 1.5, 1.6), 5), ((x + 2.6, y - 0.4, 0.8), (2.2, 1.6, 1.8), 9)): toys.rock(at, size, seed)
+    toys.lighthouse((x, y, z), k, lit=14, turn=0.1)
+    lamp = z + 8.0 * k
+    beam = material("beam", 0xFFD98A, rough=0.8, glow=1.5, vary=0.05)
+    for ring in ([(0, 0.26), (0, -0.26), (-26, -1.2), (-26, 5.4)], [(0, 0.26), (0, -0.26), (16, -3.6), (16, 0.2)]): toys.board("beam", ring, 0.06, beam, None, 0.02, at=(x, y + 0.75, lamp))
+    point((x, y - 0.1, lamp), 1500, 0xFFC45A, 0.5)
+    # The wall goes all the way across.
+    toys.bricks(-9, 9, -3.5, 1.12, y=-2.2, w=1.75, h=0.724, seed=5)
+    for n in range(7): toys.put("cap", toys.mesh("cap", *toys.ball((1.24, 0.92, 0.15), e1=0.15, e2=0.12, nu=12, nv=20)), material("coping", 0x98A1CB, rough=0.85, bump=0.5, grain=5, vary=0.14), None, (-7.2 + n * 2.52, -2.2, 1.26), (0, 0, 0.01 * (n % 2)))
+    toys.cat((-1.75, -2.2, 1.40), math.pi - 0.30, 0.92, mood="soft", head=(-0.20, 0.06, -0.22), tail=-0.35)
+    area((-9, -11, 13), (-1, 0, 4), 5, 1100, 0xBFD3FF); area((-7, 6, 12), (-2, -2, 3), 4, 1200, 0x9DBBFF); area((9, -15, 6), (2, 2, 4), 8, 360, 0xAFC4FF)
+    spot((2.0, 3.2, 8.4), (-1.9, -2.2, 3.4), 1500, 0xFFC765, 0.7, 1, 0.5)
+    camera((0.2, -25, 3.6), (0.2, 0, 7.3), 46, 5.6, focus=(-1.7, -2.4, 3.6))
+
+
+def hungry(o):
+    """An empty bowl, somebody who has noticed, and a shadow twice as large. Made to be inked in black and white: what is dark is all dark."""
+    v = [(-40, 5.2, -2), (40, 5.2, -2), (40, 5.2, 40), (-40, 5.2, 40)]
+    toys.put("wall", toys.mesh("wall", v, [(0, 1, 2, 3)]), material("plaster", 0xB9C3D6, rough=0.95, bump=0.25, grain=3, vary=0.06), smooth=False)
+    wood = material("boards", 0x2A2F3C, rough=0.8, bump=0.25, grain=3, vary=0.15)
+    for k in range(13): toys.put("plank", toys.mesh("plank", *toys.ball((24, 0.62, 0.1), e1=0.1, e2=0.05, nu=8, nv=12)), wood, None, (0, -9.5 + k * 1.28, -0.1))
+    toys.cat((0.45, 0.2, 0), -0.32, 1.0, mood="bored", look=(-0.1, -0.05), head=(0.02, 0.0, 0.16), tail=0.35)
+    dish = [(0.0, 0.05), (0.62, 0.05), (0.66, 0.0), (0.72, 0.03), (1.02, 0.42), (1.06, 0.60), (1.0, 0.62), (0.94, 0.46), (0.66, 0.16), (0, 0.13)]
+    toys.put("dish", toys.mesh("dish", *toys.lathe(dish)), material("dish.white", 0xE9EEF6, rough=0.25, coat=0.8, vary=0.04), None, (-2.05, -1.2, 0), size=1.1)
+    # A torch on the floor, so the shadow stands up behind whoever it belongs to.
+    spot((0.1, -3.5, 0.6), (0.3, 5.2, 4.3), 3000, 0xFFFFFF, 1.0, 0.10, 0.05)
+    area((6, -9, 9), (1, 0, 2), 4, 14, 0xFFFFFF)
+    camera((0.0, -27, 5.2), (0.0, 0, 8.35), 42, 8, focus=(1.1, -0.6, 3))
+
+
+def printed(name, picture=None, color=0xFFFFFF):
+    """Card with a picture on it. It keeps the picture's own colors: hardly any shine, and a little light of its own."""
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    links, b = m.node_tree.links, next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Roughness"].default_value = 0.5; b.inputs["Coat Weight"].default_value = 0.06; b.inputs["Coat Roughness"].default_value = 0.22; b.inputs["Base Color"].default_value = lin(color)
+    if picture:
+        t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.abspath(picture)); t.extension = "EXTEND"
+        links.new(t.outputs[0], b.inputs["Base Color"]); links.new(t.outputs[0], b.inputs["Emission Color"])
+        b.inputs["Emission Strength"].default_value = 0.5; b.inputs["Specular IOR Level"].default_value = 0.22
+    return m
+
+
+def paperback(at, turn, h, front, spine, size=(5.5, 8.5), thick=0.885, back=0x0B1436):
+    """A printed book that stands on its lower edge, `h` high. Its measures are in inches, and its spine is at the left, as on any book that faces us."""
+    w, d, t = h * size[0] / size[1], h * thick / size[1], h * 0.0045
+    root = toys._empty("paperback", None, at, (0, 0, turn), 1)
+    x0, x1, y0, y1 = -w / 2, w / 2, -d / 2, d / 2
+
+    def side(name, corners, mat):
+        # The corners go around from the lower left one.
+        m = toys.mesh(name, corners, [(0, 1, 2, 3)]); uv = m.uv_layers.new(name="uv")
+        for q in m.loops: uv.data[q.index].uv = ((0, 0), (1, 0), (1, 1), (0, 1))[q.vertex_index]
+        toys.put(name, m, mat, root, smooth=False)
+
+    side("front", [(x0, y0, 0), (x1, y0, 0), (x1, y0, h), (x0, y0, h)], printed("front", front))
+    side("spine", [(x0, y1, 0), (x0, y0, 0), (x0, y0, h), (x0, y1, h)], printed("spine", spine))
+    side("back", [(x1, y1, 0), (x0, y1, 0), (x0, y1, h), (x1, y1, h)], printed("back", None, back))
+    # The pages end a little before the cover does.
+    v = [(a, b, c) for c in (0.0, h - 2 * t) for a, b in ((x0 + t, y0 + t), (x1 - 2 * t, y0 + t), (x1 - 2 * t, y1 - t), (x0 + t, y1 - t))]
+    toys.put("leaves", toys.mesh("leaves", v, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]), material("leaves", 0xEFE3C8, rough=0.9, bump=0.25, grain=30, vary=0.08), root, smooth=False)
+
+
+def shelf(o):
+    """The cat's place on the wall, now with a book on it: front=<picture> spine=<picture>. Everything else is hidden, so the page can move it by itself."""
+    toy = night({**o, "lit": "1"})
+    keep = set(x.name for x in toy["groups"]["cat"])
+    for x in bpy.data.objects:
+        if x.type == "LIGHT" or x.name in keep: continue
+        if x.name.startswith("beam"): x.visible_camera = False
+        else: x.hide_render = True
+    for x in (toy["wide"], *toy["wide"].children_recursive): x.hide_render = True
+    paperback((-3.95, -2.3, 1.405), 0.66, 4.35, o["front"], o["spine"])
+    toys.cat((-6.75, -2.0, 1.40), 0.35, 0.86, mood="wide", look=(0.9, 0.25), head=(-0.05, 0.02, 0.55))
+    return toy
+
+
+SCENES = {k: globals()[k] for k in ("lineup", "cats", "night", "layer", "lamp", "startled", "door", "bowl", "opening", "reading", "solo", "beach", "cake", "space", "novel", "hungry", "shelf")}
 
 
 def main():
