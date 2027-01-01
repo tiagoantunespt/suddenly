@@ -186,7 +186,7 @@ html:not(.js) .every {
   line-height: 1.45;
   max-width: 68ch;
 }
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .plans .head {
     display: block;
   }
