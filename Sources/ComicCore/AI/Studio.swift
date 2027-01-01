@@ -160,6 +160,8 @@ extension Comic {
             guard let page = old.popFirst() else { return new }
             new.id = page.id
             new.paper = page.paper
+            // What a new comic starts with was nobody's choice. In a storybook its frame would stay around the first picture alone.
+            if style.storybook != nil, page.isEmpty, page.words == nil { return new }
             // The words under the pictures are told anew further down, but how they are set and the room they have was somebody's choice.
             let told = told(on: page)
             new.words = page.words

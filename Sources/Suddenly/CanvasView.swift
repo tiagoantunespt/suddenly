@@ -151,7 +151,7 @@ final class CanvasView: NSView {
         ctx.addPath(p.outline.path)
         ctx.clip()
         if !p.panel.note.isEmpty {
-            Pencil.write(p.panel.note, in: b, low: covered)
+            Pencil.write(p.panel.note, in: b, low: covered && page.role == nil)
         } else if !covered {
             let r = min(11, b.width / 5)
             let c = b.center

@@ -527,6 +527,24 @@ final class StorybookTests: XCTestCase {
         XCTAssertFalse(c.scripted(0).isEmpty, "the words under a picture don't make its panel look changed")
     }
 
+    func testTheFirstPictureHasNoFrameEither() throws {
+        var c = Comic(title: "The Moon Is Late", cast: cast)
+        c.style.tellStories(on: c.size)
+        let was = c.pages[0].id
+        let script = "PAGE 1\nPANEL 1: A roof.\nCAPTION: Good night, moon.\nPAGE 2\nPANEL 1: A bed.\nCAPTION: It isn't there."
+        c.follow(Script(parsing: script), store: store)
+        XCTAssertEqual(c.pages[0].id, was)
+        XCTAssertEqual(c.pages.flatMap(\.root.panels).map(\.bleeds), [true, true])
+        XCTAssertEqual(c.pages.flatMap(\.root.panels).map(\.border), [.none, .none])
+        // A frame somebody gave it stays, and so does the one of a comic.
+        c.pages[0].root.updatePanel(c.pages[0].root.panels[0].id) { $0.border = .ink }
+        c.follow(Script(parsing: c.script), store: store)
+        XCTAssertEqual(c.pages[0].root.panels[0].border, .ink)
+        var comic = Comic()
+        comic.follow(Script(parsing: "PAGE 1\nPANEL 1: A roof.\nCAPTION: Good night, moon."), store: store)
+        XCTAssertEqual(comic.pages[0].root.panels.map(\.border), [.ink])
+    }
+
     func testPlainWordsAreSetLikeABook() {
         var style = ComicStyle()
         let b = Balloon(

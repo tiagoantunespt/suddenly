@@ -559,7 +559,7 @@ actor Stagehand {
             for p in comic.layout(comic.pages[i]).panels where comic.pages[i].isEmpty(p.panel) && !p.panel.note.isEmpty {
                 Pencil.write(
                     p.panel.note, in: p.outline.inset(by: 8).bounds,
-                    low: comic.pages[i].elements.contains { p.outline.contains($0.center) })
+                    low: comic.pages[i].role == nil && comic.pages[i].elements.contains { p.outline.contains($0.center) })
             }
         }
     }
@@ -607,6 +607,7 @@ actor Stagehand {
 
 /// What the script asks for, pencilled into a panel in the blue that never shows up in print.
 enum Pencil {
+    /// `low`: at the foot of the panel, when balloons are in the middle. A cover has its title at the top and its writer at the foot.
     static func write(_ note: String, in b: CGRect, low: Bool) {
         let font = LetteringFonts.font(LetteringFonts.defaultFamily, size: min(9.5, b.width / 12), italic: true)
         let style = NSMutableParagraphStyle()

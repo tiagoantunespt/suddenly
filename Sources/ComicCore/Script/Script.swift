@@ -181,9 +181,11 @@ public struct Script: Equatable, Sendable {
         return Line(.balloon(kind ?? Tone.guess(text)), speaker: speaker, text: text, isExplicit: kind != nil, offPanel: off)
     }
 
+    /// Without the quotation marks around it, if they go around all of it: “Hello,” she says. “It's me.” needs its own.
     private static func unquoted(_ s: String) -> String {
         guard s.count > 1, let a = s.first, let b = s.last, "\"“".contains(a), "\"”".contains(b) else { return s }
-        return String(s.dropFirst().dropLast())
+        let inside = s.dropFirst().dropLast()
+        return inside.contains { "\"“”".contains($0) } ? s : String(inside)
     }
 
     // MARK: Writing

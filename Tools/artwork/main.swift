@@ -101,6 +101,10 @@ if args.count > 1, args[1] == "film" {
     try Film.run(Array(args.dropFirst(2)))
     exit(0)
 }
+if args.count > 1, args[1] == "pieces" {
+    try TroupeSheet.pieces(Array(args.dropFirst(2)))
+    exit(0)
+}
 if args.count > 1, args[1] == "troupe" {
     try TroupeSheet.run(Array(args.dropFirst(2)))
     exit(0)
@@ -114,7 +118,7 @@ if args.count == 3, args[1] == "places" {
     exit(0)
 }
 guard args.count == 3 else {
-    print("Usage: artwork icon <folder.iconset> | splash <file.png> | places <folder> | troupe <folder> | film …")
+    print("Usage: artwork icon <folder.iconset> | splash <file.png> | places <folder> | troupe <folder> | pieces <folder> | film …")
     exit(1)
 }
 let out = URL(fileURLWithPath: args[2])

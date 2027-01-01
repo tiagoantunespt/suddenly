@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Pretends to be OpenRouter, TypeSafe and Suddenly's own server, so all of it can be rehearsed without a key, a bill or an account.
 It answers in the documented formats and prints what it was asked. Usage: stand-in.py <port>"""
-import base64, hashlib, json, re, struct, sys, zlib
+import base64, hashlib, json, os, re, struct, sys, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# A file with what was really suggested for a real book, for the website's screenshots. They don't show a price.
+IDEAS = os.environ.get("IDEAS")
 
 SCRIPT = {"title": "The Last Biscuit", "characters": [{"name": "ADA", "look": "a tall woman with a red coat and round glasses"}, {"name": "BO", "look": "a small green dragon with a woolly hat"}],
   "pages": [{"panels": [
@@ -28,6 +31,7 @@ def picture(ratio, shade):
 
 def suggest(asked):
     """What somebody would suggest who has read the book in a request: scenes that quote it, one that doesn't, and three covers."""
+    if IDEAS: return json.load(open(IDEAS))
     more = "suggested before" in asked
     pages = [(int(n), " ".join(t.split()).split()) for n, t in re.findall(r"^\[(\d+)\] ([^\[]+)", asked, re.M)]
     pages = [(n, w) for n, w in pages if len(w) > 60][more::2]
@@ -96,7 +100,7 @@ class Stand(BaseHTTPRequestHandler):
         if self.path == "/api/v1/chat/completions":
             name = body["response_format"]["json_schema"]["name"]; asked = body["messages"][1]["content"]
             print("write:", body["model"], name, "|", asked.splitlines()[0 if name == "book_pictures" else -1], flush=True)
-            out = {"choices": [{"message": {"role": "assistant", "content": json.dumps(suggest(asked) if name == "book_pictures" else SCRIPT)}}], "usage": {"cost": 0.02}}
+            out = {"choices": [{"message": {"role": "assistant", "content": json.dumps(suggest(asked) if name == "book_pictures" else SCRIPT)}}], "usage": {} if IDEAS else {"cost": 0.02}}
         elif self.path == "/api/v1/images":
             Stand.drawn += 1; data, Stand.box = picture(body["aspect_ratio"], Stand.drawn)
             print("draw:", body["model"], body["aspect_ratio"], len(body.get("input_references", [])), "references |", body["prompt"].splitlines()[0], flush=True)

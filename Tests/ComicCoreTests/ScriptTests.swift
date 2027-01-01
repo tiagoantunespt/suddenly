@@ -135,4 +135,13 @@ final class ScriptTests: XCTestCase {
             for m in Script.marks(in: text) { XCTAssertLessThanOrEqual(NSMaxRange(m.range), length, text.debugDescription) }
         }
     }
+
+    func testQuotationMarksGoOnlyWhenTheyAreAroundEverything() {
+        func text(_ s: String) -> String? { Script(parsing: "PANEL 1: A room.\n" + s).pages[0].panels[0].lines.first?.text }
+        XCTAssertEqual(text("MIA: “Good night, moon.”"), "Good night, moon.")
+        XCTAssertEqual(text("MIA: \"Good night, moon.\""), "Good night, moon.")
+        XCTAssertEqual(text("CAPTION: “It is never late,” says Grandpa. “It waits.”"), "“It is never late,” says Grandpa. “It waits.”")
+        XCTAssertEqual(text("CAPTION: \"Late?\" says Grandpa. \"Never.\""), "\"Late?\" says Grandpa. \"Never.\"")
+        XCTAssertEqual(text("CAPTION: “Never,” says Grandpa."), "“Never,” says Grandpa.")
+    }
 }

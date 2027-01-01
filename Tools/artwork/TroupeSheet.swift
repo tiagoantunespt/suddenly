@@ -20,6 +20,26 @@ enum TroupeSheet {
         }
     }
 
+    /// Every actor in every mood with nothing around them, and every place by day and by night, for pictures that are put together
+    /// outside the app, like the covers on the website's blog. Usage: artwork pieces <folder>
+    static func pieces(_ a: [String]) throws {
+        guard let path = a.first else { return print("Usage: artwork pieces <folder>") }
+        let out = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        func write(_ image: CGImage, _ name: String) throws {
+            try Exporter.png(image)!.write(to: out.appendingPathComponent(name + ".png"))
+        }
+        for p in Player.allCases {
+            for m in Player.Mood.allCases { try write(p.picture(m, height: 1400), "\(p.rawValue)-\(m.rawValue)") }
+        }
+        for p in Place.allCases {
+            for night in [false, true] {
+                try write(p.picture(CGSize(width: 477, height: 738), night: night), "\(p.rawValue)-tall\(night ? "-night" : "")")
+                try write(p.picture(CGSize(width: 738, height: 492), night: night), "\(p.rawValue)-wide\(night ? "-night" : "")")
+            }
+        }
+    }
+
     private static func paper(_ w: CGFloat, _ h: CGFloat, _ body: (CGContext) -> Void) -> CGImage {
         let c = CGContext(
             data: nil, width: Int(w), height: Int(h), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
