@@ -17,9 +17,10 @@ export const bar = () => {
     more.setAttribute('aria-expanded', `${to}`)
     one('.away', more).textContent = to ? 'Hide the menu' : 'Show the menu'
     const k = now ? 0 : d()
+    // Whoever scrolls right away catches them still dropping in. That is why both ways below also bring them to their own height.
     gsap.killTweensOf([...links, more, menu])
     if (small.matches) {
-      gsap.set(more, { scale: 1, visibility: 'visible' })
+      gsap.set(more, { scale: 1, y: 0, visibility: 'visible' })
       if (to)
         gsap
           .timeline()
@@ -45,7 +46,7 @@ export const bar = () => {
         .set(menu, { visibility: 'visible' }, 0)
         .to(
           links,
-          { x: 0, scale: 1, opacity: 1, duration: 0.7 * k, ease: 'back.out(1.4)', stagger: 0.05 * k },
+          { x: 0, y: 0, scale: 1, opacity: 1, duration: 0.7 * k, ease: 'back.out(1.4)', stagger: 0.05 * k },
           0.05 * k,
         )
     else
