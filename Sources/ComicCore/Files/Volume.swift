@@ -19,6 +19,8 @@ public struct Volume: Codable, Equatable, Hashable, Sendable {
             case .premium: "Premium color"
             }
         }
+        /// Whether everything inside is printed in black ink. Covers are in color all the same.
+        public var isBlack: Bool { self != .color && self != .premium }
         /// Of one page, in inches.
         var thickness: CGFloat {
             switch self {

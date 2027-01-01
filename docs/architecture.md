@@ -25,12 +25,12 @@ Inside `ComicCore`:
 | --- | --- | --- |
 | `Model` | What a comic is: covers, pages, panels, balloons, cast. Plain values that are saved as JSON | `Comic.swift`, `Binding.swift` |
 | `Geometry`, `Layout` | Cutting a page into panels, and ready-made layouts | `PanelTree.swift` |
-| `Script` | Reading a script, making pages and covers for it, staging the cast and placing the balloons | `Script.swift`, `Staging.swift`, `AutoLetterer.swift`, `Jacket.swift`, `TitleStyle.swift` |
+| `Script` | Reading a script, making pages and covers for it, staging the cast and placing the balloons | `Script.swift`, `Staging.swift`, `AutoLetterer.swift`, `Jacket.swift`, `TitleStyle.swift`, `Commission.swift` |
 | `Looks` | Finding faces and people in a picture, and inking it on the graphics chip | `SceneReader.swift`, `Inker.swift` |
 | `Lettering`, `Render` | Breaking words into lines, drawing balloons, effects and finished pages | `PageRenderer.swift` |
 | `Files` | Opening, saving and exporting, and reading a book somebody wrote | `ComicPackage.swift`, `ComicFile.swift`, `Paperback.swift`, `Volume.swift`, `Manuscript.swift` |
 | `Sample` | The drawn actors, places and the sample comic. All of it is code | `SampleComic.swift` |
-| `AI` | Writing and drawing with outside services | `Studio.swift` |
+| `AI` | Writing and drawing with outside services, and reading a book for them | `Studio.swift`, `Scout.swift` |
 | `Agent` | The tools an agent gets, and how it is connected | `Tools.swift`, `Playbook.swift` |
 | `Cloud` | Publishing to the server | `Edition.swift`, `Cloud.swift` |
 
@@ -42,7 +42,9 @@ Inside `ComicCore`:
 
 **A storybook is a comic told differently.** `style.storybook` is what makes it one. Its captions are plain words under the pictures instead of boxes inside them, and `Page.words` is how much of the page is kept for those. `Storybook.swift` turns one into the other, and gives the words more room when they grow.
 
-**A cover can be for another book.** `style.titles` sets its letters like a book's instead of a comic's. `volume` says how many pages that book has and what it is printed on, which is all a cover has to know: how thick it is. `Wrap` then puts the back, the spine and the front side by side in one flat picture, because Amazon asks for that. The book itself is never kept. `Manuscript` reads its PDF for an agent, and that is all.
+**A cover can be for another book.** `style.titles` sets its letters like a book's instead of a comic's. `volume` says how many pages that book has and what it is printed on, which is all a cover has to know: how thick it is. `Wrap` then puts the back, the spine and the front side by side in one flat picture, because Amazon asks for that.
+
+**A book is only read.** `Manuscript` takes the text, the chapters and the printed page numbers out of its PDF, for an agent or for the guide, and nothing of it is kept. `Scout` has a model read it and suggest scenes and covers, once its writer has said yes to where it goes, and looks up every passage the model quotes: one that isn't in the book was made up. `Director` asks Jev which of them are the best. What the writer takes is a `Commission`, and that becomes a comic with a page for every picture.
 
 **A `.suddenly` comic** is a folder: `comic.json`, which people can read, and the original pictures. Files from older versions have to go on opening. A file that is too new is refused, never guessed at, so a comic only asks for the newest format when it uses something from it (`neededFormat`).
 

@@ -54,7 +54,8 @@ public struct Comic: Codable, Equatable, Sendable {
             case .sticker: false
             }
         }
-        if bookish || style.storybook != nil || style.titles != nil || author != nil || volume != nil
+        let drawnAnew = [drawnIn, sheet?.style].contains { s in s.map { !Illustrator.Style.comic.contains($0) } ?? false }
+        if bookish || drawnAnew || style.storybook != nil || style.titles != nil || author != nil || volume != nil
             || pages.contains(where: { $0.role != nil || $0.words != nil })
         {
             return 3

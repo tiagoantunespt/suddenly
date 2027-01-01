@@ -368,15 +368,24 @@ private struct TitleStyles: View {
     @ObservedObject var editor: Editor
 
     var body: some View {
-        let title = editor.comic.title.isEmpty || editor.comic.title == "Untitled" ? "The Title" : editor.comic.title
-        let now = editor.comic.style.titles ?? .comic
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-            ForEach(TitleStyle.allCases, id: \.self) { kind in
-                Tile(name: kind.name, on: kind == now, action: { editor.entitle(in: kind) }) {
+        TitleTiles(title: editor.comic.title, now: editor.comic.style.titles ?? .comic, across: 2) { editor.entitle(in: $0) }
+    }
+}
+
+struct TitleTiles: View {
+    var title: String, now: TitleStyle, across: Int
+    var kinds = TitleStyle.allCases, height: CGFloat = 62
+    var pick: (TitleStyle) -> Void
+
+    var body: some View {
+        let title = title.isEmpty || title == "Untitled" ? "The Title" : title
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: across), spacing: 8) {
+            ForEach(kinds, id: \.self) { kind in
+                Tile(name: kind.name, on: kind == now, action: { pick(kind) }) {
                     Drawing { ctx, size in
                         let room = CGSize(width: size.width - 16, height: size.height - 14)
                         sample(kind.sample(title, in: room).map(Element.effect), ctx, size, 1)
-                    }.frame(height: 62).background(Color(cgColor: Ink(hex: 0x2B3950).cgColor))
+                    }.frame(height: height).background(Color(cgColor: Ink(hex: 0x2B3950).cgColor))
                 }.help("Sets the title in these letters, light or dark, whichever suits the picture")
             }
         }

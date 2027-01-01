@@ -496,7 +496,7 @@ private struct WhoIsIt: View {
 }
 
 /// What somebody looks like, for whoever has only words to go by.
-private struct Description: View {
+struct Description: View {
     @ObservedObject var casting: Casting
     var name: String
     var body: some View {
@@ -511,7 +511,8 @@ private struct Description: View {
                 Rectangle().strokeBorder(.primary.opacity(0.25)))
             Text(
                 m?.photos.isEmpty == false
-                    ? "The photo shows most of it. This is for what it doesn’t." : "Whoever draws the comic goes by this."
+                    ? "The photo shows most of it. This is for what it doesn’t."
+                    : casting.editor.plan?.book != nil ? "Every picture goes by this." : "Whoever draws the comic goes by this."
             ).font(.callout).foregroundStyle(.secondary)
         }
         .padding(16)

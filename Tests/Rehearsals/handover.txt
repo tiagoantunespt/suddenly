@@ -1,0 +1,49 @@
+# A writer with an agent: it can read the book and suggest, or draw what was chosen here. The writer sends either request.
+appearance light
+settings agents
+wait 0.8
+tap 467 156
+wait 0.8
+expect agents cursor
+welcome
+awake
+typeset $OUT/ferry.pdf
+# Let go over the window. Pictures have to wait until it is clear what they are for.
+drop-in $OUT/ferry.pdf
+read
+expect step book
+drop-in /Library/User Pictures/Animals/Owl.heic
+expect notice Drop pictures at the last step, once you have chosen what they are for.
+expect step book
+step scenes
+reader agent
+key return command
+wait 0.3
+expect request I wrote a book and would like pictures for it, made with Suddenly. Here it is:
+expect request making is “book”
+expect request It is called “The Last Ferry”, by Ana Reis.
+expect request It gets printed on pages of 5.5 × 8.5 inches, in black ink, and will have 11 of them.
+expect request Draw nothing before I have chosen.
+expect documents 0
+stage
+shot $OUT/w1.png
+# A model can read it all the same, and the agent draws.
+reader model
+key return command
+alert Send the Book
+read
+step art
+expect style engraved
+way agent
+stage
+shot $OUT/w2.png
+key return command
+wait 1.5
+expect documents 1
+expect title The Last Ferry
+expect pages 6
+expect request Draw the pictures for my book in Suddenly. The file is open there already, with a page for every picture and a note on each of what goes there, and with its cover:
+expect request I have chosen what to draw, so go on from there.
+expect request in this style: pen and ink
+expect notice The request is copied. Paste it into Cursor, and the pages fill in here while it works.
+shot $OUT/w3.png

@@ -82,9 +82,11 @@ extension Editor {
                     for role in [Page.Role.cover, .back] { c.putOn(role, usual: order.usual, tone: order.tone, store: store) }
                 }
             }
-            if let told { say(told) }
+            if let told { say(comic.style.isBookish ? "\(told) \(Self.onward)" : told) }
         }
     }
+    /// What to do with the pictures for a book, which aren’t in the book yet.
+    static let onward = "File > Export saves them for your book, and the cover too."
 
     /// Puts the cast into panels, the way the script has it, and places the words again to suit.
     func putCast(in panels: Set<UUID>, usual: Staging.Setting = .init(.home), tone: String = "", step: String, merge: String? = nil) async {

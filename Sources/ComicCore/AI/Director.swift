@@ -22,7 +22,7 @@ public struct Director: Sendable {
 
     struct Answer: Decodable {
         struct Box: Decodable { var top: Double, bottom: Double, left: Double, right: Double }
-        var choice: String?, confidence: Double?, probabilities: [String: Double]?, noul: Double?, box: Box?
+        var choice: String?, confidence: Double?, probabilities: [String: Double]?, noul: Double?, box: Box?, score: Double?
     }
 
     private func ask(_ state: Any, _ questions: [String: Any], pictures: [String: Data] = [:]) async throws -> [String: Answer] {
@@ -138,6 +138,73 @@ public struct Director: Sendable {
         }
         var rest = scores.indices.filter { !used.contains($0) }[...]
         for k in out.indices where out[k] == nil { out[k] = rest.popFirst() }
+        return out
+    }
+
+    // MARK: Pictures for a book
+
+    /// How much a picture adds to the page it is on, from nothing to a lot.
+    static let worth = [
+        "There is hardly anything to look at: people only talk, think or remember, or nothing in particular happens",
+        "There is something to see, but the words on the page already make anybody see it, so the picture only repeats them",
+        "It shows a person, a place or a thing that readers would like to see for themselves",
+        "Something happens that can be taken in at a glance, and it is a moment people remember the book by",
+    ]
+    /// How much of a page, and of the end of the book, it gets to see.
+    private static let around = 1500, ending = 9000
+
+    /// Looks over what was suggested for a book: puts the best first, and says which pictures give away the end or show something else than the
+    /// book says. It sees the suggestions, the pages they are on, and how the book ends.
+    public func weigh(_ ideas: Ideas, for book: Manuscript) async throws -> Ideas {
+        guard !ideas.scenes.isEmpty || ideas.covers.count > 1 else { return ideas }
+        let end = min(ideas.end ?? book.pages.count, book.pages.count)
+        var last = ""
+        for n in stride(from: end, to: 0, by: -1) where last.count < Self.ending { last = book.pages[n - 1] + "\n" + last }
+        var state: [String: Any] = ["about": ideas.blurb, "ending": String(last.suffix(Self.ending))]
+        state["scenes"] = ideas.scenes.map { s -> [String: Any] in
+            ["picture": s.shows, "passage": s.passage, "page": s.page.map { book.around(s.passage, on: $0, Self.around) } ?? ""]
+        }
+        var questions: [String: Any] = [:]
+        for (i, s) in ideas.scenes.enumerated() {
+            questions["worth\(i)"] = [
+                "type": "score",
+                "instructions":
+                    "How much would the picture described in `scenes[\(i)].picture` add to a book for somebody who is reading `scenes[\(i)].page`?",
+                "criteria": Self.worth,
+            ]
+            questions["tells\(i)"] = [
+                "type": "noul",
+                "instructions":
+                    "Would somebody who has not read the book learn from the picture described in `scenes[\(i)].picture` how the story told in `ending` comes out?",
+            ]
+            if s.page != nil {
+                questions["differs\(i)"] = [
+                    "type": "noul",
+                    "instructions":
+                        "Does `scenes[\(i)].picture` show something that `scenes[\(i)].page` contradicts, such as another person, place, time of day or action? Details that the page just doesn't mention are fine.",
+                ]
+            }
+        }
+        if ideas.covers.count > 1 {
+            questions["cover"] = [
+                "type": "choice",
+                "instructions":
+                    "Which of these pictures on its cover would most make somebody who likes books of this kind, described in `about`, pick it up?",
+                "criteria": Dictionary(uniqueKeysWithValues: ideas.covers.enumerated().map { ("cover\($0)", $1.shows) }),
+            ]
+        }
+        let answers = try await ask(state, questions)
+        var out = ideas
+        var rank: [(Double, UUID)] = []
+        for i in out.scenes.indices {
+            if (answers["tells\(i)"]?.noul ?? 0) >= 0.5 { out.scenes[i].doubts.insert(.tells) }
+            if (answers["differs\(i)"]?.noul ?? 0) >= 0.5 { out.scenes[i].doubts.insert(.differs) }
+            rank.append((answers["worth\(i)"]?.score ?? 0, out.scenes[i].id))
+        }
+        for (i, c) in out.covers.enumerated() { rank.append((answers["cover"]?.probabilities?["cover\(i)"] ?? 0, c.id)) }
+        // Where it can't tell two apart, whoever read the whole book knows better.
+        let before = Dictionary(uniqueKeysWithValues: ideas.favorites.enumerated().map { ($1, $0) })
+        out.favorites = rank.sorted { ($1.0, before[$0.1] ?? .max) < ($0.0, before[$1.1] ?? .max) }.map(\.1)
         return out
     }
 }

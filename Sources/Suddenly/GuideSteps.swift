@@ -23,7 +23,12 @@ struct StoryStep: View {
     @ObservedObject var guide: Guide
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Heading("What are we making?")
+            HStack(alignment: .firstTextBaseline) {
+                Heading("What are we making?")
+                Spacer()
+                Button("Pictures for a Book…") { guide.chooseBook() }.help(
+                    "You wrote it, and it needs a cover or a few pictures. Choose it as a PDF, or drop it on this window.")
+            }
             LazyVGrid(
                 columns: Array(repeating: GridItem(.fixed(StoryCard.size.width), spacing: 12, alignment: .top), count: 3),
                 alignment: .leading, spacing: 12
@@ -118,7 +123,7 @@ struct LookStep: View {
                 columns: Array(repeating: GridItem(.fixed(Self.tile.width), spacing: 12, alignment: .top), count: 4), alignment: .leading,
                 spacing: 12
             ) {
-                ForEach(Array(Illustrator.Style.allCases.enumerated()), id: \.element) { i, s in
+                ForEach(Array(Illustrator.Style.comic.enumerated()), id: \.element) { i, s in
                     StyleTile(
                         style: s, star: star, on: plan.style == s, base: editor.comic.style, card: i, size: Self.tile, store: editor.store
                     ) {
@@ -335,7 +340,7 @@ struct ScriptStep: View {
         }.joined(separator: ", ")
         return VStack(alignment: .leading, spacing: 0) {
             ScriptEditor(editor: editor)
-                .overlay { if let w = editor.work { Writing(title: w.title) { editor.cancelWork() } } }
+                .overlay { if let w = editor.work { Busy(title: w.title) { editor.cancelWork() } } }
             Rectangle().fill(Color.rule.opacity(0.18)).frame(height: 1)
             HStack {
                 if !strangers.isEmpty {
@@ -359,19 +364,24 @@ struct ScriptStep: View {
         .frame(maxHeight: .infinity)
     }
 
-    private struct Writing: View {
-        var title: String, stop: () -> Void
-        var body: some View {
+}
+
+/// Somebody is at work on what is below it.
+struct Busy: View {
+    var title: String, line = "", stop: () -> Void
+    var body: some View {
+        VStack(spacing: 7) {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
                 Text(title)
                 Button("Stop", action: stop)
             }
-            .padding(.horizontal, 14).padding(.vertical, 9).background(Color(nsColor: .windowBackgroundColor)).overlay(
-                Rectangle().strokeBorder(Color.rule.opacity(0.75), lineWidth: 1.6)
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .textBackgroundColor).opacity(0.75))
+            if !line.isEmpty { Text(line).font(.callout).foregroundStyle(.secondary) }
         }
+        .padding(.horizontal, 14).padding(.vertical, 9).background(Color(nsColor: .windowBackgroundColor)).overlay(
+            Rectangle().strokeBorder(Color.rule.opacity(0.75), lineWidth: 1.6)
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .textBackgroundColor).opacity(0.75))
     }
 }
 
@@ -458,7 +468,7 @@ private struct HelperMenu: View {
 }
 
 /// The ways to get somebody to help.
-private struct SetupChoices: View {
+struct SetupChoices: View {
     @ObservedObject private var ai = AI.shared
     @ObservedObject private var account = Account.shared
     var body: some View {
@@ -493,22 +503,16 @@ struct PicturesStep: View {
                     guide.way = .drawn
                     guide.handover = ""
                 } more: {
-                    if !ai.canGenerate { setup } else if Maker.allCases.filter(ai.isReady).count > 1 { MakerMenu().labelsHidden() }
+                    if !ai.canGenerate { PictureSetup() } else if Maker.allCases.filter(ai.isReady).count > 1 { MakerMenu().labelsHidden() }
                 }
                 WayRow(
                     on: guide.best == .agent, name: guide.agent.map { "\($0.name) draws them" } ?? "Claude or another agent draws them",
                     line: handing
                 ) {
                     guide.way = .agent
-                    if guide.agent == nil, let a = guide.agents.first { guide.handover = a.rawValue }
+                    guide.callAgent()
                 } more: {
-                    if guide.agents.isEmpty {
-                        Button("Connect an Agent…") { SettingsWindow.show(.agents) }
-                    } else if guide.agents.count > 1 {
-                        Picker("Agent", selection: Binding(get: { guide.agent?.rawValue ?? "" }, set: { guide.handover = $0 })) {
-                            ForEach(guide.agents) { Text($0.name).tag($0.rawValue) }
-                        }.labelsHidden().fixedSize()
-                    }
+                    AgentChoice(guide: guide)
                 }
                 WayRow(
                     on: guide.best == .own, name: "I’ll add my own",
@@ -551,15 +555,6 @@ struct PicturesStep: View {
             + (guide.hasPhotos ? " It gets to see your photos." : "")
     }
 
-    @ViewBuilder private var setup: some View {
-        if account.me?.drawing == false {
-            Text("Your account is connected, but its server has no AI set up yet.").font(.callout)
-        } else {
-            ConnectView(label: "Connect a Free Account…")
-            if account.pairing == nil { Button("Use my own OpenRouter key") { SettingsWindow.show(.ai) }.buttonStyle(.link) }
-        }
-    }
-
     private var unwritten: some View {
         let byAI = ai.canGenerate || guide.agent != nil
         return VStack(alignment: .leading, spacing: 3) {
@@ -575,11 +570,37 @@ struct PicturesStep: View {
     }
 }
 
+/// Which agent it is, when there are several, or the way to the first one.
+struct AgentChoice: View {
+    @ObservedObject var guide: Guide
+    var body: some View {
+        if guide.agents.isEmpty {
+            Button("Connect an Agent…") { SettingsWindow.show(.agents) }
+        } else if guide.agents.count > 1 {
+            Picker("Agent", selection: Binding(get: { guide.agent?.rawValue ?? "" }, set: { guide.handover = $0 })) {
+                ForEach(guide.agents) { Text($0.name).tag($0.rawValue) }
+            }.labelsHidden().fixedSize()
+        }
+    }
+}
+
+/// What it takes before a model can do anything.
+struct PictureSetup: View {
+    @ObservedObject private var account = Account.shared
+    var body: some View {
+        if account.me?.drawing == false {
+            Text("Your account is connected, but its server has no AI set up yet.").font(.callout)
+        } else {
+            ConnectView(label: "Connect a Free Account…")
+            if account.pairing == nil { Button("Use my own OpenRouter key") { SettingsWindow.show(.ai) }.buttonStyle(.link) }
+        }
+    }
+}
+
 /// One of the ways to get pictures. There is more to it once it is chosen.
-private struct WayRow<More: View>: View {
+struct WayRow<More: View>: View {
     var on: Bool, name: String, line: String, action: () -> Void
     @ViewBuilder var more: More
-    @State private var hover = false
 
     init(on: Bool, name: String, line: String, action: @escaping () -> Void, @ViewBuilder more: () -> More = { EmptyView() }) {
         self.on = on
@@ -590,24 +611,37 @@ private struct WayRow<More: View>: View {
     }
 
     var body: some View {
-        let ink = Color(cgColor: Ink.black.cgColor)
         VStack(alignment: .leading, spacing: 9) {
             Button(action: action) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(name).font(.system(size: 14, weight: .semibold))
-                    Text(line).foregroundStyle(on ? ink.opacity(0.78) : .secondary).multilineTextAlignment(.leading).fixedSize(
-                        horizontal: false, vertical: true)
+                    Text(line).foregroundStyle(on ? Color(cgColor: Ink.black.cgColor).opacity(0.78) : .secondary).multilineTextAlignment(
+                        .leading
+                    ).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
             if on { more }
         }
-        .foregroundStyle(on ? ink : .primary).environment(\.colorScheme, on ? .light : scheme)
-        .padding(.horizontal, 14).padding(.vertical, 11)
-        .background(on ? Color(cgColor: Ink.yellow.cgColor) : .primary.opacity(hover ? 0.05 : 0.001))
-        .overlay(Rectangle().strokeBorder(on ? ink : .rule.opacity(hover ? 0.7 : 0.4), lineWidth: on ? 2.4 : 1.4))
-        .contentShape(Rectangle()).onHover { hover = $0 }
+        .padding(.horizontal, 14).padding(.vertical, 11).modifier(Taken(on: on))
     }
+}
+
+/// Yellow when it is the one that is taken, and a thin line around it when it isn’t.
+struct Taken: ViewModifier {
+    var on: Bool
+    @State private var hover = false
     @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let ink = Color(cgColor: Ink.black.cgColor)
+        content
+            .foregroundStyle(on ? ink : .primary).environment(\.colorScheme, on ? .light : scheme)
+            .background(on ? Color(cgColor: Ink.yellow.cgColor) : .primary.opacity(hover ? 0.05 : 0.001))
+            .overlay(
+                Rectangle().strokeBorder(on ? ink : .rule.opacity(hover ? 0.7 : 0.4), lineWidth: on ? 2.4 : 1.4).allowsHitTesting(false)
+            )
+            .contentShape(Rectangle()).onHover { hover = $0 }
+    }
 }

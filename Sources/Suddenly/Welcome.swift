@@ -160,6 +160,9 @@ private struct GuideWindow: View {
                 Strip(guide: guide, editor: editor).padding(.top, 38).padding(.bottom, 22)
                 ZStack(alignment: .topLeading) { step.id(guide.step).transition(turn) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .overlay {
+                        if [.story, .book].contains(guide.step), let w = editor.work { Busy(title: w.title) { editor.cancelWork() } }
+                    }
                     .clipShape(Rectangle().inset(by: -14))
                 bar.frame(height: 60)
             }
@@ -182,6 +185,10 @@ private struct GuideWindow: View {
         case .look: LookStep(guide: guide, editor: editor)
         case .script: ScriptStep(guide: guide, editor: editor)
         case .pictures: PicturesStep(guide: guide, editor: editor)
+        case .book: if let book = guide.plan.book { BookStep(guide: guide, editor: editor, book: book) }
+        case .scenes: if let book = guide.plan.book { ScenesStep(guide: guide, editor: editor, book: book) }
+        case .cover: if let book = guide.plan.book { BookCoverStep(guide: guide, editor: editor, book: book) }
+        case .art: if let book = guide.plan.book { ArtStep(guide: guide, editor: editor, casting: casting, book: book) }
         }
     }
 
@@ -197,16 +204,18 @@ private struct GuideWindow: View {
             if guide.step == .story {
                 OtherWays(sample: !guide.plan.isChosen)
             } else {
-                Button {
-                    guide.back()
-                } label: {
-                    Label("Back", systemImage: "chevron.left").padding(.vertical, 6).contentShape(Rectangle())
-                }.keyboardShortcut("[", modifiers: .command)
+                if guide.step != guide.steps.first {
+                    Button {
+                        guide.back()
+                    } label: {
+                        Label("Back", systemImage: "chevron.left").padding(.vertical, 6).contentShape(Rectangle())
+                    }.keyboardShortcut("[", modifiers: .command).padding(.trailing, 6)
+                }
                 Button {
                     guide.startOver()
                 } label: {
                     Text("Start Over").padding(.vertical, 6).contentShape(Rectangle())
-                }.padding(.leading, 6).help("Forget this one and begin again")
+                }.help("Forget this one and begin again")
             }
             Spacer(minLength: 0)
             if let n = editor.notice {
@@ -219,7 +228,7 @@ private struct GuideWindow: View {
 
     private var onward: some View {
         Button {
-            guide.step == .pictures ? guide.make() : guide.next()
+            guide.onward()
         } label: {
             HStack(spacing: 7) {
                 if guide.isMaking { ProgressView().controlSize(.small) }
@@ -232,19 +241,33 @@ private struct GuideWindow: View {
     }
 
     private var label: String {
-        guard guide.step == .pictures else { return "Next" }
-        guard guide.best == .agent, let a = guide.agent else {
+        func hand(_ a: KnownAgent?) -> String? { a.map { guide.opens($0) ? "Open \($0.name)" : "Copy the Request" } }
+        switch guide.step {
+        case .pictures:
+            if guide.best == .agent, let l = hand(guide.agent) { return l }
             return guide.isMaking ? "Making It" : guide.isStorybook ? "Make the Storybook" : "Make the Comic"
+        case .scenes where guide.isUnread:
+            return guide.reads == .model ? "Have It Read…" : guide.reads == .agent ? hand(guide.agent) ?? "Next" : "Next"
+        case .art:
+            if guide.best == .agent, let l = hand(guide.agent) { return l }
+            return guide.isMaking ? "Making Them" : guide.best == .own && guide.mine.isEmpty ? "Make the Pages" : "Make the Pictures"
+        default: return "Next"
         }
-        return guide.opens(a) ? "Open \(a.name)" : "Copy the Request"
     }
 
     private var canGoOn: Bool {
-        guard guide.step == .pictures else { return true }
-        return switch guide.best {
-        case .drawn: ai.canGenerate
-        case .agent: guide.agent != nil
-        case .cast, .own: true
+        func can(_ w: Guide.Way) -> Bool {
+            switch w {
+            case .drawn: ai.canGenerate
+            case .agent: guide.agent != nil
+            case .cast, .own: true
+            }
+        }
+        return switch guide.step {
+        case .pictures: can(guide.best)
+        case .art: can(guide.best) && guide.hasOrdered
+        case .scenes where guide.isUnread: guide.reads == .model ? ai.canGenerate : guide.reads == .agent ? guide.agent != nil : true
+        default: true
         }
     }
 
@@ -256,10 +279,16 @@ private struct GuideWindow: View {
                 return
             }
             guard !all.isEmpty else { return }
+            if guide.plan.book != nil || guide.step == .story, case .file(let u)? = all.first, Guide.isBook(u) {
+                guide.open(book: u)
+                return
+            }
             switch guide.step {
             case .story: Welcome.start(with: all)
             case .cast, .look, .script: casting.take(all)
-            case .pictures:
+            case .book, .scenes, .cover: editor.say("Drop pictures at the last step, once you have chosen what they are for.")
+            case .pictures, .art:
+                editor.hush()
                 guide.way = .own
                 guide.mine += all
             }
@@ -286,21 +315,22 @@ private struct Onward: ButtonStyle {
     }
 }
 
-/// The five steps as the panels of a strip. Once there is a story, any of them can be opened.
+/// The steps as the panels of a strip. Once there is a story, any of them can be opened.
 private struct Strip: View {
     @ObservedObject var guide: Guide
     @ObservedObject var editor: Editor
 
     var body: some View {
         HStack(spacing: -4) {
-            ForEach(Guide.Step.allCases, id: \.self) { s in
+            let steps = guide.steps
+            ForEach(Array(steps.enumerated()), id: \.element) { i, s in
                 let on = s == guide.step
-                let shape = Slant(first: s == .story, last: s == .pictures)
+                let shape = Slant(first: i == 0, last: i == steps.count - 1)
                 Button {
                     guide.go(s)
                 } label: {
                     HStack(spacing: 6) {
-                        Text("\(s.rawValue + 1)").opacity(on ? 1 : 0.55)
+                        Text("\(i + 1)").opacity(on ? 1 : 0.55)
                         Text(s.name.uppercased())
                     }
                     .font(.custom(LetteringFonts.defaultFamily, size: 13).weight(.bold))
@@ -315,7 +345,7 @@ private struct Strip: View {
                     .contentShape(shape)
                 }
                 .buttonStyle(.plain).disabled(!guide.canOpen(s)).zIndex(on ? 1 : 0)
-                .accessibilityLabel("Step \(s.rawValue + 1), \(s.name)").accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityLabel("Step \(i + 1), \(s.name)").accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }
@@ -379,7 +409,7 @@ private struct StageView: View {
             Grip()
         }
         .frame(width: Stagehand.size.width, height: Stagehand.size.height).clipped()
-        .overlay(alignment: .bottom) { if case .page = scene, pages > 1 { turner.padding(.bottom, 15) } }
+        .overlay(alignment: .bottom) { if guide.sheets.count > 1 { turner(guide.sheets).padding(.bottom, 15) } }
         .accessibilityElement(children: .contain).accessibilityLabel(what(scene))
         .task(id: scene) {
             // Typing goes faster than drawing.
@@ -393,10 +423,8 @@ private struct StageView: View {
         }
     }
 
-    private var pages: Int { Script(parsing: editor.comic.script).pages.count }
-
-    private var turner: some View {
-        let count = max(1, pages)
+    private func turner(_ sheets: [String]) -> some View {
+        let count = sheets.count
         let now = min(guide.page, count - 1)
         let ink = Color(cgColor: Ink.black.cgColor)
         return HStack(spacing: 2) {
@@ -405,7 +433,7 @@ private struct StageView: View {
             } label: {
                 Image(systemName: "chevron.left").frame(width: 26, height: 24).contentShape(Rectangle())
             }.disabled(now == 0).opacity(now == 0 ? 0.3 : 1).accessibilityLabel("Previous page")
-            Text("Page \(now + 1) of \(count)").font(.custom(LetteringFonts.defaultFamily, size: 13).weight(.bold)).monospacedDigit()
+            Text(sheets[now]).font(.custom(LetteringFonts.defaultFamily, size: 13).weight(.bold)).monospacedDigit()
             Button {
                 guide.page = now + 1
             } label: {
@@ -422,6 +450,8 @@ private struct StageView: View {
         case .poster(let t): "A poster for “\(t.name)”"
         case .cover(let c, _, _): "The cover: \(c.cast.map(\.name.asName).formatted()) in “\(c.title)”"
         case .page(let c, _, _, _, _): "Pages of “\(c.title)”"
+        case .leaf(_, let n, let words): "Page \(n) of your book\(words.isEmpty ? "" : ", where it says “\(words)”")"
+        case .bound(let c, _, _, _, _): "What is made for “\(c.title)”"
         }
     }
 }

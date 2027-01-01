@@ -1,0 +1,93 @@
+# Pictures for a book that somebody wrote, from its PDF: read by a model, chosen from, and painted.
+# Nothing leaves the Mac before somebody has said yes to where it goes.
+appearance light
+welcome
+awake
+wait 0.4
+typeset $OUT/ferry.pdf
+shot $OUT/m0.png
+book $OUT/m0.png
+expect asked m0.png isn’t a PDF.
+alert OK
+wait 0.3
+expect step story
+# Let go over the icon in the Dock. Command-Z takes it away again, and the steps with it.
+dock $OUT/ferry.pdf
+read
+expect step book
+undo
+expect step story
+expect book none
+redo
+expect step book
+expect book ferry.pdf
+expect title The Last Ferry
+expect author Ana Reis
+expect size 5.5 × 8.5 inches
+expect volume 11 cream
+stage
+shot $OUT/m1.png
+warning plan
+warning router
+warning own
+step scenes
+expect scenes 0
+stage
+shot $OUT/m2.png
+# “Have It Read…”, then not after all.
+key return command
+expect asked Send your book to be read?
+expect asked your own server
+shot $OUT/m3.png
+alert Cancel
+wait 0.3
+expect scenes 0
+expect work none
+key return command
+alert Send the Book
+read
+expect scenes 6
+expect covers 3
+expect doubts 2
+stage
+shot $OUT/m4.png
+point 4
+stage
+shot $OUT/m5.png
+# The best four, without the two there is a doubt about.
+expect chosen 1 2 4 6
+choose 6
+expect chosen 1 2 4
+step cover
+# Jev prefers the second one.
+expect cover 2
+expect titles classic
+stage
+shot $OUT/m6.png
+step art
+expect style engraved
+expect sheets Front, Picture 1 of 3, Picture 2 of 3, Picture 3 of 3, Back
+stage
+shot $OUT/m7.png
+# “Make the Pictures”
+key return command
+wait 1
+idle
+expect documents 1
+expect title The Last Ferry
+expect volume 11 cream
+expect pages 5
+expect notice Drew 4 pictures for $0.16. File > Export saves them for your book, and the cover too.
+# After a look at the last picture it goes back to the start.
+wait 1.6
+expect place Cover
+shot $OUT/m8.png
+# Every page says what it is for, by the number that is printed there.
+menu Page>Next Page
+expect place Page 1 of 3
+expect note For page 1. Marta counts the boats in an empty harbour at dawn, with a bunch of keys in her hand.
+expect pictures 1
+undo
+expect pictures 0
+redo
+expect pictures 1

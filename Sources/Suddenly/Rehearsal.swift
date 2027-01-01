@@ -118,7 +118,9 @@ enum Rehearsal {
                 "left": ("\u{F702}", 123), "right": ("\u{F703}", 124), "up": ("\u{F700}", 126), "down": ("\u{F701}", 125),
             ]
             guard let k = codes[parts[1]] else { throw Problem("unknown key \(parts[1])") }
-            try key(k.0, k.1, parts.contains("option") ? .option : parts.contains("shift") ? .shift : [])
+            let held: [String: NSEvent.ModifierFlags] = ["command": .command, "option": .option, "shift": .shift]
+            try key(k.0, k.1, .init(parts.compactMap { held[$0] }))
+            await settle()
         case "write": try front().editor.write(.init(idea: rest))
         case "draw": try front().editor.draw(.allEmpty, style: .clear, reletter: true)
         case "match": try front().editor.matchPictures()
@@ -156,6 +158,40 @@ enum Rehearsal {
             guard let s = Guide.Step.allCases.first(where: { "\($0)" == rest }) else { throw Problem("no such step") }
             Guide.shared.go(s)
         case "idea": Guide.shared.change("Change Idea", merge: "idea") { $1.idea = rest }
+        case "typeset": try typeset(to: URL(fileURLWithPath: rest))
+        case "book", "read":
+            // “book ferry.pdf” opens one to have pictures made for it. “read” waits until whoever reads it is done.
+            if verb == "book" { Guide.shared.open(book: URL(fileURLWithPath: rest)) }
+            for _ in 0..<400 {
+                await settle(0.05)
+                if !Guide.shared.editor.isWorking { return }
+            }
+            throw Problem("still reading after twenty seconds")
+        case "warning":
+            // What somebody gets to read before a book goes to Suddenly, to OpenRouter or to a server of their own.
+            guard let book = Guide.shared.plan.book?.text else { throw Problem("there is no book") }
+            let desk: AI.Desk =
+                rest == "plan" ? .plan(left: 3) : rest == "router" ? .router("anthropic/claude-sonnet-5.6") : .own("10.0.0.7")
+            let (text, button) = AI.warning(before: book, for: desk, judged: rest == "router")
+            print("      \(text.replacingOccurrences(of: "\n\n", with: "\n      "))\n      [\(button)]")
+        case "alert":
+            guard let b = try alert().buttons.first(where: { $0.title == rest }) else {
+                throw Problem("its buttons are \(try alert().buttons.map(\.title))")
+            }
+            b.performClick(nil)
+        case "choose":
+            // “choose 2” ticks or unticks the second scene, and “choose cover 2” takes the second idea for the cover.
+            let isCover = parts[1] == "cover"
+            let id = try suggestion(numbers, cover: isCover)
+            Guide.shared.change("Choose") { _, p in
+                if isCover { p.book?.cover = id } else { p.book?.chosen.formSymmetricDifference([id]) }
+            }
+        case "point": Guide.shared.pointedScene = try suggestion(numbers, cover: false)
+        case "way", "reader":
+            // Who does it: “way drawn” for the pictures, “reader agent” for reading a book.
+            if verb == "way" { Guide.shared.way = Guide.Way(rawValue: rest) } else { Guide.shared.reader = Guide.Reader(rawValue: rest) }
+            if rest == "agent" { Guide.shared.callAgent() }
+        case "suggest": Guide.shared.haveItRead()
         case "titles":
             // “titles classic” sets the title on the cover like a book’s.
             guard let kind = TitleStyle(rawValue: rest) else { throw Problem("no such letters") }
@@ -208,6 +244,29 @@ enum Rehearsal {
             guard canvas.draggingEntered(drag) == .copy, canvas.performDragOperation(drag) else { throw Problem("the drop was refused") }
             canvas.draggingEnded(drag)
             board.releaseGlobally()
+        case "drop-in":
+            // “drop-in ferry.pdf” lets go of files over the window in front, wherever it takes them.
+            let w = try top()
+            let board = NSPasteboard.withUniqueName()
+            board.writeObjects(rest.components(separatedBy: "|").map { URL(fileURLWithPath: $0) as NSURL })
+            func taker(_ v: NSView) -> NSView? {
+                if !v.registeredDraggedTypes.isEmpty { return v }
+                for s in v.subviews { if let t = taker(s) { return t } }
+                return nil
+            }
+            guard let v = w.contentView.flatMap(taker) else { throw Problem("nothing here takes files") }
+            let drag = Drag(board, v.convert(NSPoint(x: v.bounds.midX, y: v.bounds.midY), to: nil), w)
+            let into = v.draggingEntered(drag)
+            guard into != [], v.prepareForDragOperation(drag), v.performDragOperation(drag) else {
+                throw Problem("the drop was refused by \(type(of: v)), \(into.rawValue)")
+            }
+            v.concludeDragOperation(drag)
+            v.draggingEnded(drag)
+            await settle(0.3)
+            board.releaseGlobally()
+        case "dock":
+            // “dock ferry.pdf|notes.pdf” lets go of files over the icon in the Dock.
+            NSApp.delegate?.application?(NSApp, open: rest.components(separatedBy: "|").map { URL(fileURLWithPath: $0) })
         case "printout":
             let op = try (front().document as! NSDocument).printOperation(withSettings: [:])
             op.printInfo.jobDisposition = .save
@@ -228,14 +287,83 @@ enum Rehearsal {
             }
         case "shot": try shoot(rest, of: top())
         case "shot-popover": try shoot(rest, of: popover())
+        case "shot-alert":
+            guard let w = NSApp.windows.compactMap(\.attachedSheet).first else { throw Problem("nothing is asked") }
+            try shoot(rest, of: w)
         case "expect": try expect(parts[1], parts.dropFirst(2).joined(separator: " "))
         case "monkey": try await monkey(UInt64(numbers[0]), Int(numbers[1]))
         case "print": print(rest)
-        case "print-notice": print("      the app says: \(try front().editor.notice ?? "nothing")")
+        case "print-notice": print("      the app says: \(now().notice ?? "nothing")")
         default: throw Problem("unknown step")
         }
         await settle()
         if !verb.hasPrefix("shot") && verb != "print" { print("ok    \(line)") }
+    }
+
+    /// The scene or the cover with this number among what was suggested.
+    private static func suggestion(_ numbers: [Double], cover: Bool) throws -> UUID {
+        guard let ideas = Guide.shared.plan.book?.ideas else { throw Problem("there is no book") }
+        let all = cover ? ideas.covers.map(\.id) : ideas.scenes.map(\.id)
+        guard let n = numbers.first.map({ Int($0) - 1 }), all.indices.contains(n) else { throw Problem("there are \(all.count) of them") }
+        return all[n]
+    }
+
+    /// The question that is waiting for an answer.
+    private static func alert() throws -> (words: String, buttons: [NSButton]) {
+        guard let w = NSApp.windows.compactMap(\.attachedSheet).first, let v = w.contentView else { throw Problem("nothing is asked") }
+        func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
+        let parts = all(v)
+        return (
+            parts.compactMap { $0 as? NSTextField }.map(\.stringValue).filter { !$0.isEmpty }.joined(separator: " "),
+            parts.compactMap { $0 as? NSButton }
+        )
+    }
+
+    /// Writes a small book the way writing apps do: a title page, then three chapters with a head and a number on every page.
+    private static func typeset(to url: URL) throws {
+        let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Easter", "Christmas", "May Day"]
+        let chapters = [1: "The Empty Harbour", 5: "Fog", 8: "What the Rope Remembered"]
+        var box = CGRect(x: 0, y: 0, width: 396, height: 612)
+        let info = [kCGPDFContextTitle: "The Last Ferry", kCGPDFContextAuthor: "Ana Reis"] as CFDictionary
+        guard let ctx = CGContext(url as CFURL, mediaBox: &box, info) else { throw Problem("cannot write \(url.path)") }
+        func text(_ s: String, _ size: CGFloat, in r: CGRect, centered: Bool = false) {
+            let p = NSMutableParagraphStyle()
+            p.alignment = centered ? .center : .justified
+            p.lineSpacing = 2.5
+            p.firstLineHeadIndent = centered ? 0 : 14
+            p.hyphenationFactor = centered ? 0 : 1
+            let font = NSFont(name: "Baskerville", size: size) ?? .systemFont(ofSize: size)
+            let set = CTFramesetterCreateWithAttributedString(NSAttributedString(string: s, attributes: [.font: font, .paragraphStyle: p]))
+            CTFrameDraw(CTFramesetterCreateFrame(set, CFRange(), CGPath(rect: r, transform: nil), nil), ctx)
+        }
+        ctx.beginPDFPage(nil)
+        text("The Last Ferry", 30, in: CGRect(x: 40, y: 330, width: 316, height: 60), centered: true)
+        text("Ana Reis", 15, in: CGRect(x: 40, y: 270, width: 316, height: 30), centered: true)
+        ctx.endPDFPage()
+        for (i, day) in days.enumerated() {
+            let n = i + 1
+            ctx.beginPDFPage(nil)
+            let isFirst = chapters[n] != nil
+            if let name = chapters[n] {
+                text(
+                    "Chapter \(["One", "Two", "Three"][chapters.keys.filter { $0 < n }.count])", 13,
+                    in: CGRect(x: 54, y: 488, width: 288, height: 24), centered: true)
+                text(name, 20, in: CGRect(x: 54, y: 452, width: 288, height: 32), centered: true)
+            } else {
+                text(n % 2 == 0 ? "Ana Reis" : "The Last Ferry", 9, in: CGRect(x: 54, y: 556, width: 288, height: 16), centered: true)
+            }
+            let told =
+                [
+                    "On \(day) the harbour was empty when Marta came down with the keys. She counted the boats, as she had every morning for thirty years, and there was one too few. The rope was still there, and it was dry.",
+                    "“He took it,” said her brother, who never took anything but his time, and he sat down on the wall to look at the place where the boat had been.",
+                    "Behind the lighthouse the fog was coming in, and nobody rang the bell for it. The ferry lay where it always lay, with one lamp burning in the wheelhouse that nobody had lit.",
+                    "Marta put the keys back into her coat. After \(day) she would go to look for him herself, if it took her all winter and every ferry there was.",
+                ] + (isFirst ? [] : ["“You’ll need the small boat,” her brother said. “And a coat that isn’t yours.”"])
+            text(told.joined(separator: "\n"), 12, in: CGRect(x: 54, y: 70, width: 288, height: isFirst ? 360 : 470))
+            text("\(n)", 9, in: CGRect(x: 54, y: 34, width: 288, height: 16), centered: true)
+            ctx.endPDFPage()
+        }
+        ctx.closePDF()
     }
 
     /// Does what an agent would: starts the helper inside the app, asks it for one thing and waits. Meanwhile the app goes on, as it has to.
@@ -705,7 +833,12 @@ enum Rehearsal {
                     windowNumber: w.windowNumber, context: nil, characters: s, charactersIgnoringModifiers: s, isARepeat: false,
                     keyCode: code)
             else { continue }
-            w.sendEvent(e)
+            // Shortcuts like the one for a button are asked for in another way.
+            if flags.contains(.command) {
+                if t == .keyDown, !w.performKeyEquivalent(with: e) { throw Problem("nothing answers to that") }
+            } else {
+                w.sendEvent(e)
+            }
         }
     }
 
@@ -928,11 +1061,39 @@ enum Rehearsal {
             }
             return
         }
+        if what == "asked" {
+            let words = try alert().words
+            guard words.contains(value) else { throw Problem("it asks: \(words)") }
+            return
+        }
+        if what == "request" {
+            // What an agent was sent, by a link or to be pasted.
+            let sent = NSPasteboard.app.string(forType: .string) ?? ""
+            let link = Browser.visited.last?.absoluteString.removingPercentEncoding ?? ""
+            guard sent.contains(value) || link.contains(value) else { throw Problem("it was asked: \(sent.isEmpty ? link : sent)") }
+            return
+        }
         let e = now()
         let page = e.page
+        let book = e.plan?.book
         let found: String =
             switch what {
             case "step": "\(Guide.shared.step)"
+            case "book": book?.file.lastPathComponent ?? "none"
+            case "scenes": "\(book?.ideas.scenes.count ?? 0)"
+            // By their numbers, as they are listed.
+            case "chosen":
+                book.map { b in
+                    b.ideas.scenes.indices.filter { b.chosen.contains(b.ideas.scenes[$0].id) }.map { "\($0 + 1)" }.joined(separator: " ")
+                }
+                    ?? "nothing"
+            case "doubts": "\(book?.ideas.scenes.filter { !$0.doubts.isEmpty }.count ?? 0)"
+            case "covers": "\(book?.ideas.covers.count ?? 0)"
+            case "cover": book?.ideas.covers.firstIndex { $0.id == book?.cover }.map { "\($0 + 1)" } ?? "none"
+            case "style": "\(e.plan?.style ?? e.comic.drawnIn ?? .clear)"
+            case "sheets": Guide.shared.sheets.joined(separator: ", ")
+            case "note": page.root.panels.first?.note ?? ""
+            case "size": e.comic.size.inches
             case "story": Guide.shared.plan.isChosen ? Guide.shared.plan.template.id : "none"
             case "cast": e.comic.cast.isEmpty ? "nobody" : e.comic.cast.map(\.name).joined(separator: " ")
             case "faces": "\(e.comic.cast.filter { !$0.photos.isEmpty }.count)"

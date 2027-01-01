@@ -657,7 +657,7 @@ final class ManuscriptTests: XCTestCase {
         pages[6].removeSubrange(4...7)
         try Self.printed(pages, to: url)
         XCTAssertEqual(try Manuscript(url).chapters, [.init(name: "The Empty Harbour", page: 3), .init(name: "Fog", page: 8)])
-        XCTAssertNil(try Manuscript(url).title)
+        XCTAssertEqual(try Manuscript(url).title, "The Last Ferry", "the file doesn’t say, but the title page does")
 
         // Or the list that apps put into a PDF.
         let pdf = try XCTUnwrap(PDFDocument(url: url))
@@ -673,6 +673,95 @@ final class ManuscriptTests: XCTestCase {
         XCTAssertTrue(pdf.write(to: listed))
         XCTAssertEqual(
             try Manuscript(listed).chapters, [.init(name: "One", page: 3), .init(name: "Two", page: 6), .init(name: "Three", page: 10)])
+    }
+
+    /// What a writer gets to see beside a suggestion: the page it is about, with the words marked.
+    func testWordsAreMarkedWhereTheyAre() throws {
+        let url = folder.appendingPathComponent("Marked.pdf")
+        try Self.printed(Self.novel { _ in [] }, to: url)
+        let pdf = try XCTUnwrap(PDFDocument(url: url))
+        let page = try XCTUnwrap(pdf.page(at: 4))
+        // The head, then lines of 11 points with their foot at 50 points and 17.6 more for each.
+        func line(_ n: Int) -> CGFloat { 612 - 50 - 9 * 1.6 - CGFloat(n) * 11 * 1.6 }
+        func check(_ words: String, on lines: [Int], _ of: PDFPage, line at: UInt = #line) {
+            let found = of.lines(saying: words)
+            XCTAssertEqual(found.count, lines.count, "\(found)", line: at)
+            for (r, n) in zip(found, lines) { XCTAssertTrue(r.minY < line(n) + 1 && r.maxY > line(n) + 5, "\(r), \(line(n))", line: at) }
+        }
+        check("He took it, said her brother - who never took anything but his time, and he sat down", on: [3, 4], page)
+        check("Behind the lighthouse the fog was coming in", on: [5, 6], page)
+        check("On Wednesday the harbour … nobody rang the bell for it", on: [0, 6], page)
+        check("The whale looked at her", on: [], page)
+        check("", on: [], page)
+        // Words that go on over the page are marked on both, as far as each of them goes.
+        let across = "After Wednesday she went to look for him herself. On Thursday the harbour was empty"
+        check(across, on: [7], page)
+        check(across, on: [0], try XCTUnwrap(pdf.page(at: 5)))
+
+        func picture(_ p: PDFPage, _ words: String, _ w: Int, _ h: Int) throws -> Pixels {
+            let c = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            p.draw(marking: words, in: c, CGRect(x: 0, y: 0, width: w, height: h))
+            return Pixels(c.makeImage()!)
+        }
+        func isYellow(_ p: [UInt8]) -> Bool { p[0] > 230 && p[2] < 90 }
+        let words = "She counted the boats"
+        let upright = try picture(page, words, 396, 612)
+        // Between two words of the second line, and the same on the first.
+        func marked(_ p: Pixels, _ w: Int, _ h: Int) -> [(x: Int, y: Int)] {
+            (0..<h).flatMap { y in (0..<w).filter { isYellow(p[$0, y]) }.map { ($0, y) } }
+        }
+        let spots = marked(upright, 396, 612)
+        XCTAssertFalse(spots.isEmpty)
+        let low = 612 - Int(line(1))
+        XCTAssertTrue(
+            spots.allSatisfy { (low - 13...low + 6).contains($0.y) && (70...190).contains($0.x) }, "\(spots.first!) to \(spots.last!)")
+        // A page that lies on its side is shown the way readers see it.
+        page.rotation = 90
+        let turned = marked(try picture(page, words, 612, 396), 612, 396)
+        XCTAssertEqual(Double(turned.count), Double(spots.count), accuracy: Double(spots.count) * 0.1)
+        XCTAssertTrue(
+            turned.allSatisfy { (612 - low - 6...612 - low + 13).contains($0.x) && (70...190).contains($0.y) }, "\(turned.first!)")
+    }
+
+    func testTheNameOfAFileIsNoTitle() throws {
+        for (said, title) in [
+            ("Microsoft Word - ferry final 3", nil), ("ferry_v7.docx", nil), ("Untitled", nil), ("The Last Ferry", "The Last Ferry"),
+            ("St. Pages", "St. Pages"),
+        ] {
+            let url = folder.appendingPathComponent("\(UUID().uuidString).pdf")
+            // Without the title page, which would know.
+            try Self.printed(Array(Self.novel { _ in [] }.dropFirst(2)), title: said, to: url)
+            XCTAssertEqual(try Manuscript(url).title, title, said)
+        }
+    }
+
+    func testTheTitlePageKnowsWhatItIsCalled() throws {
+        func read(_ front: [String], title: String? = nil, author: String? = nil, headed: Bool = true) throws -> [String?] {
+            let url = folder.appendingPathComponent("\(UUID().uuidString).pdf")
+            let story = Self.novel { _ in headed ? [] : [("3", 9)] }.dropFirst()
+            try Self.printed([front.map { ($0, 14) }] + story, title: title, author: author, to: url)
+            let book = try Manuscript(url)
+            return [book.title, book.author]
+        }
+        // The way publishers ask for a manuscript, with the name of a draft and of a computer in the file.
+        let draft = [
+            "Nora Quill", "14 Harbour Street", "nora@example.com", "about 9,000 words", "THE GIRL WHO STOLE", "THE SEA", "by Nora Quill",
+        ]
+        XCTAssertEqual(try read(draft, title: "girl draft 3", author: "mac-nora"), ["The Girl Who Stole the Sea", "Nora Quill"])
+        XCTAssertEqual(try read(["The Gull", "A Novel", "By Ana de Sousa (A. S.)", "Published by Nobody"]), ["The Gull", "Ana de Sousa"])
+        XCTAssertEqual(try read(["A GAIVOTA", "romance", "por", "ANA REIS"], headed: false), ["A Gaivota", "Ana Reis"])
+        XCTAssertEqual(try read(["The Gull", "a novel by Ana Reis"], headed: false), ["The Gull", "Ana Reis"])
+        XCTAssertEqual(try read(["The Gull", "Published by Harbour Books"], headed: false), [nil, nil], "nobody who wrote it")
+        // Lines that come back above the pages.
+        XCTAssertEqual(try read(["The Last Ferry", "Ana Reis"]), ["The Last Ferry", "Ana Reis"])
+        XCTAssertEqual(try read(["Ana Reis", "The Last Ferry", "Lisbon"]), ["The Last Ferry", "Ana Reis"])
+        // What the file says goes when the page says it too, or says nothing.
+        XCTAssertEqual(try read(["St. Pages", "by Ana Reis"], title: "St. Pages", author: "Ana Reis"), ["St. Pages", "Ana Reis"])
+        XCTAssertEqual(
+            try read(["For my mother, who stood by", "the door."], title: "Ferry", author: "Ana", headed: false), ["Ferry", "Ana"])
+        XCTAssertEqual(try read(["For my mother, who stood by", "the door."], headed: false), [nil, nil])
     }
 
     func testWhatCannotBeReadSaysWhy() throws {

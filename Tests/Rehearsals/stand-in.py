@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pretends to be OpenRouter, TypeSafe and Suddenly's own server, so all of it can be rehearsed without a key, a bill or an account.
 It answers in the documented formats and prints what it was asked. Usage: stand-in.py <port>"""
-import base64, hashlib, json, struct, sys, zlib
+import base64, hashlib, json, re, struct, sys, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SCRIPT = {"title": "The Last Biscuit", "characters": [{"name": "ADA", "look": "a tall woman with a red coat and round glasses"}, {"name": "BO", "look": "a small green dragon with a woolly hat"}],
@@ -25,6 +25,24 @@ def picture(ratio, shade):
     def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b"")
     return base64.b64encode(png).decode(), {"left": (cx - r) / w, "right": (cx + r) / w, "top": (cy - r) / h, "bottom": (cy + r) / h}
+
+def suggest(asked):
+    """What somebody would suggest who has read the book in a request: scenes that quote it, one that doesn't, and three covers."""
+    more = "suggested before" in asked
+    pages = [(int(n), " ".join(t.split()).split()) for n, t in re.findall(r"^\[(\d+)\] ([^\[]+)", asked, re.M)]
+    pages = [(n, w) for n, w in pages if len(w) > 60][more::2]
+    does = ["counts the boats in an empty harbour at dawn, with a bunch of keys in her hand.", "sits on the harbour wall beside her brother and looks at a dry rope.", "stands under the lighthouse while the fog comes in.",
+            "looks at a ferry with one lamp burning in its wheelhouse.", "rows a small boat into the fog, in a coat that is too large for her."]
+    most = int(re.search(r"Suggest (\d+) ", asked)[1]); pages = pages[::max(1, len(pages) // most)][:most]
+    scenes = [{"page": n, "passage": " ".join(w[24:38]), "shows": ("This time Marta " if more else "Marta ") + does[i % 5], "worth": i + 1} for i, (n, w) in enumerate(pages)]
+    if not more: scenes.append({"page": 4, "passage": "The whale looked at her with one old eye and sank.", "shows": "Marta and a whale look at each other.", "worth": len(scenes) + 1})
+    return {"title": "The Last Ferry", "author": "Ana Reis", "ends_on": pages[-1][0], "style": "engraved", "letters": "classic", "scenes": scenes,
+        "blurb": "Every morning for thirty years, Marta has counted the boats. Now there is one too few, and nobody on the island will say who took it. The rope is still there, and it is dry. Before the winter storms close the harbour, she has to find out who was the last to cross, and why the ferry has a light on that nobody lit.",
+        "people": [{"name": "Marta", "role": "the harbour master", "look": "about sixty, short grey hair, a long dark coat, a large bunch of keys"}, {"name": "Her brother", "role": "her brother", "look": "seventy, thin, a flat cap and a pipe"}],
+        "covers": [] if more else [
+            {"shows": "Marta from behind, in a long coat, small in front of a grey sea.", "promises": "A quiet book about somebody who waits.", "worth": 1},
+            {"shows": "A ferry in the fog with one lamp burning in its wheelhouse.", "promises": "A mystery with cold hands.", "worth": 2},
+            {"shows": "A dry rope, tied to nothing, on a harbour wall.", "promises": "Somebody has left, and somebody knows why.", "worth": 3}]}
 
 BOOK = "0197f3a0-0000-7000-8000-000000000001"
 
@@ -76,8 +94,9 @@ class Stand(BaseHTTPRequestHandler):
 
     def models(self, body):
         if self.path == "/api/v1/chat/completions":
-            print("write:", body["model"], body["response_format"]["json_schema"]["name"], "|", body["messages"][1]["content"].splitlines()[-1], flush=True)
-            out = {"choices": [{"message": {"role": "assistant", "content": json.dumps(SCRIPT)}}]}
+            name = body["response_format"]["json_schema"]["name"]; asked = body["messages"][1]["content"]
+            print("write:", body["model"], name, "|", asked.splitlines()[0 if name == "book_pictures" else -1], flush=True)
+            out = {"choices": [{"message": {"role": "assistant", "content": json.dumps(suggest(asked) if name == "book_pictures" else SCRIPT)}}], "usage": {"cost": 0.02}}
         elif self.path == "/api/v1/images":
             Stand.drawn += 1; data, Stand.box = picture(body["aspect_ratio"], Stand.drawn)
             print("draw:", body["model"], body["aspect_ratio"], len(body.get("input_references", [])), "references |", body["prompt"].splitlines()[0], flush=True)
@@ -86,9 +105,11 @@ class Stand(BaseHTTPRequestHandler):
             answers = {}
             for k, q in body["questions"].items():
                 if q["type"] == "choice":
-                    names = list(q["criteria"]); pick = names[-1 - int(k[1:]) % len(names)] if k.startswith("m") else "shout" if "speech" in names else names[0]
+                    names = list(q["criteria"]); pick = "cover1" if k == "cover" else names[-1 - int(k[1:]) % len(names)] if k.startswith("m") else "shout" if "speech" in names else names[0]
                     answers[k] = {"type": "choice", "choice": pick, "confidence": .9, "probabilities": {n: .9 if n == pick else .02 for n in names}}
-                elif q["type"] == "noul": answers[k] = {"type": "noul", "noul": .95}
+                # Of what is suggested for a book, the fifth scene gives something away.
+                elif q["type"] == "noul": answers[k] = {"type": "noul", "noul": .05 if re.match("differs|tells[^4]", k) else .95}
+                elif q["type"] == "score": answers[k] = {"type": "score", "score": 3 - int(k[5:]) % 4 * .5, "confidence": .9}
                 else: answers[k] = {"type": "box", "box": Stand.box, "confidence": .9}
             print("judge:", " ".join(sorted(body["questions"])), "| images:", self.headers.get("TypeSafe-Danger-Zone-Images"), flush=True)
             out = {"model": "jev-stand-in", "answers": answers, "usage": {}}

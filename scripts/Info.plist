@@ -43,6 +43,12 @@
 			<key>LSHandlerRank</key><string>None</string>
 			<key>LSItemContentTypes</key><array><string>public.image</string></array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>Book</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>None</string>
+			<key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array>
+		</dict>
 	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>

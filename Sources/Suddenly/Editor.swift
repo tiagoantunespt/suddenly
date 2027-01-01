@@ -158,7 +158,7 @@ final class Editor: ObservableObject {
     func replan(_ name: String, merge key: String? = nil, fills: Bool = true, _ body: (inout Comic, inout Plan) -> Void) {
         guard var p = plan else { return }
         var next = comic
-        let goesAlong = fills && next.script == p.filled
+        let goesAlong = fills && p.book == nil && next.script == p.filled
         body(&next, &p)
         if goesAlong { p.fill(&next) }
         commit(next, p, name, key)
@@ -277,9 +277,7 @@ final class Editor: ObservableObject {
         lastChange = nil
         comic = old
         plan = oldPlan
-        // Whatever the last message said is no longer so.
-        noticeTask?.cancel()
-        notice = nil
+        hush()
         if pageIndex != min(page, old.pages.count - 1) { pageIndex = min(page, old.pages.count - 1) }
         register(now, nowPlan, nowPage, name)
         tidy()
@@ -988,6 +986,12 @@ final class Editor: ObservableObject {
     }
 
     private var noticeTask: Task<Void, Never>?
+    /// Whatever the last message said is no longer so.
+    func hush() {
+        noticeTask?.cancel()
+        notice = nil
+    }
+
     func say(_ text: String) {
         notice = text
         NSAccessibility.post(

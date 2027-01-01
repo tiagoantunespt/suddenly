@@ -4,7 +4,7 @@ import Foundation
 import PDFKit
 
 /// A book somebody wrote, as far as it has to be known to whoever makes pictures for it. It is read from a PDF, and never leaves this Mac from here.
-public struct Manuscript {
+public struct Manuscript: Equatable, Sendable {
     public struct Chapter: Equatable, Sendable {
         public var name: String
         /// Counted from 1 through the file.
@@ -24,7 +24,7 @@ public struct Manuscript {
         }
     }
 
-    /// What the file says about itself, which is often nothing.
+    /// What its title page says, or the file about itself. Often neither does.
     public var title: String?, author: String?
     /// What most of its pages measure.
     public var size: PageSize
@@ -35,6 +35,18 @@ public struct Manuscript {
     public var numbersStartAfter: Int?
     public var words: Int { pages.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count } }
 
+    init(
+        title: String? = nil, author: String? = nil, size: PageSize, pages: [String], chapters: [Chapter] = [],
+        numbersStartAfter: Int? = nil
+    ) {
+        self.title = title
+        self.author = author
+        self.size = size
+        self.pages = pages
+        self.chapters = chapters
+        self.numbersStartAfter = numbersStartAfter
+    }
+
     public init(_ url: URL) throws {
         guard FileManager.default.fileExists(atPath: url.path) else { throw Failure.missing(url.path) }
         guard let pdf = PDFDocument(url: url), pdf.pageCount > 0 else { throw Failure.notPDF(url.lastPathComponent) }
@@ -43,9 +55,6 @@ public struct Manuscript {
         func said(_ key: PDFDocumentAttribute) -> String? {
             (pdf.documentAttributes?[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         }
-        title = said(.titleAttribute)
-        author = said(.authorAttribute)
-
         var sizes: [PageSize: Int] = [:]
         var printed: [[String]] = []
         for i in 0..<pdf.pageCount {
@@ -61,6 +70,16 @@ public struct Manuscript {
         size = sizes.max { ($0.value, $1.key.height) < ($1.value, $0.key.height) }?.key ?? .letter
         guard printed.contains(where: { $0.joined().contains(where: \.isLetter) }) else { throw Failure.noWords }
 
+        // What a file says is often the name of a draft, or of whoever the computer belongs to. Then the title page knows better.
+        let front = Self.titlePage(printed)
+        let opening = printed.prefix(4).joined().joined(separator: " ").lowercased()
+        func known(_ said: String?, _ seen: String?) -> String? {
+            guard let said, seen == nil || opening.contains(said.lowercased()) else { return seen }
+            return said
+        }
+        title = known(said(.titleAttribute).flatMap { Self.isFileName($0) ? nil : $0 }, front.title)
+        author = known(said(.authorAttribute), front.author)
+
         let (bodies, start) = Self.withoutHeads(printed)
         numbersStartAfter = start
         chapters = Self.outlined(pdf)
@@ -70,16 +89,79 @@ public struct Manuscript {
         pages = bodies.map { Self.flowing($0) { names.contains($0) || Self.isHeading($0) } }
     }
 
+    /// Many apps put the name of their own file where the title goes: “Microsoft Word - ferry final 3.docx”.
+    private static func isFileName(_ title: String) -> Bool {
+        title.hasPrefix("Microsoft Word - ") || title.lowercased() == "untitled"
+            || title.wholeMatch(of: #/.*\.(?i:docx?|pages|odt|rtf|txt|indd|scriv|md|html?|pdf|tex|dvi)/#) != nil
+    }
+
+    // MARK: What it is called
+
+    /// What stands on one of the first pages that has little on it: a title above “by Ana Reis”, or two lines that are above the pages again.
+    private static func titlePage(_ pages: [[String]]) -> (title: String?, author: String?) {
+        let early = pages.prefix(4).filter { $0.count < 16 && $0.joined().count < 400 }
+        // Others are on that page as well: whoever published it, drew it or put it into English.
+        let by =
+            #/(?i)(?:(?:(?:an?|uma?)\s+)?(?:novel|novella|memoir|romance|story|stories|poems?|thriller|written|escrito)\s+)?(?:by|por|par|von|di)\b:?\s*(.*)/#
+        let kind = #/(?i)(?:(?:an?|the|uma?|o)\s+)?(?:novel|novella|memoir|romance|story|stories|poems?|thriller)/#
+        for lines in early {
+            for k in lines.indices.dropFirst() {
+                guard let m = lines[k].wholeMatch(of: by) else { continue }
+                let rest = String(m.1)
+                guard let author = name(rest.isEmpty && lines.indices.contains(k + 1) ? lines[k + 1] : rest) else { continue }
+                var above = Array(lines[..<k])
+                while let l = above.last, l.wholeMatch(of: kind) != nil { above.removeLast() }
+                guard let last = above.popLast() else { return (nil, author) }
+                // A long one goes over several lines. What is above it on a manuscript is an address.
+                let more = above.suffix(2).reversed().prefix { !$0.contains { $0.isNumber || "@:".contains($0) } && name($0) != author }
+                return (calm((more.reversed() + [last]).joined(separator: " ")), author)
+            }
+        }
+        var above: [String: Int] = [:]
+        for p in pages.dropFirst(4) {
+            for l in Set([p.first, p.dropFirst().first].compactMap { $0.map(bare) }) { above[l, default: 0] += 1 }
+        }
+        for lines in early {
+            let back = lines.filter { above[bare($0), default: 0] * 5 > pages.count }
+            guard back.count == 2, pages.count > 9 else { continue }
+            return name(back[0]) != nil && name(back[1]) == nil ? (calm(back[1]), name(back[0])) : (calm(back[0]), name(back[1]))
+        }
+        return (nil, nil)
+    }
+
+    /// Two to five words that could be what somebody is called, without what is in brackets behind them.
+    private static func name(_ line: String) -> String? {
+        let s = calm(line.replacing(#/\s*\(.*?\)/#, with: "").trimmingCharacters(in: .whitespaces))
+        let words = s.split(separator: " ")
+        guard (2...5).contains(words.count), !s.contains(where: { $0.isNumber || "@:;!?,“”\"".contains($0) }),
+            words.allSatisfy({ $0.first!.isUppercase || small.contains(String($0)) }),
+            // “The Last Ferry” isn’t somebody.
+            words[0].first!.isUppercase, !small.contains(words[0].lowercased())
+        else { return nil }
+        return s
+    }
+    private static let small: Set<String> = Set(
+        "a an and as at but by for from in of on or the to with e o os as um uma de da do das dos y el la los las le les du des und der die das van von"
+            .split(separator: " ").map(String.init))
+
+    /// “THE LAST FERRY” the way people write it. Letters that want capitals make them again.
+    private static func calm(_ s: String) -> String {
+        guard s.count > 3, s == s.uppercased(), s != s.lowercased() else { return s }
+        return s.lowercased().split(separator: " ").enumerated().map { $0 > 0 && small.contains(String($1)) ? String($1) : $1.capitalized }
+            .joined(separator: " ")
+    }
+
     // MARK: Taking pages apart
+
+    /// A head without the number in it. Empty for a number alone. The number of a chapter is part of its name.
+    private static func bare(_ line: String) -> String {
+        isHeading(line)
+            ? line.lowercased()
+            : line.lowercased().filter { !$0.isNumber }.trimmingCharacters(in: CharacterSet(charactersIn: " |/·•–—-.[]()"))
+    }
 
     /// Pages without their numbers and running heads, and where the numbers start.
     private static func withoutHeads(_ pages: [[String]]) -> ([[String]], Int?) {
-        /// A head without the number in it. Empty for a number alone. The number of a chapter is part of its name.
-        func bare(_ line: String) -> String {
-            isHeading(line)
-                ? line.lowercased()
-                : line.lowercased().filter { !$0.isNumber }.trimmingCharacters(in: CharacterSet(charactersIn: " |/·•–—-.[]()"))
-        }
         func isRoman(_ line: String) -> Bool { (1...6).contains(line.count) && line.allSatisfy { "ivxl".contains($0) } }
         func edges(_ p: [String]) -> Set<Int> { Set([0, 1, p.count - 2, p.count - 1].filter(p.indices.contains)) }
         var seen: [String: [Int]] = [:]

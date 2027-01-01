@@ -113,7 +113,7 @@ public struct Writer: Sendable {
             b.draft.map {
                 "Rework this script rather than starting again:\n\n\($0)\n\nWhat to change: \(b.idea.isEmpty ? "make it tighter and funnier." : b.idea)"
             } ?? "The idea: \(b.idea)"
-        let data = try await ai.structured(system: Self.system, user: ask, name: "comic_script", schema: Self.schema)
+        let data = try await ai.structured(system: Self.system, user: ask, name: "comic_script", schema: Self.schema).data
         guard let a = try? JSONDecoder().decode(Answer.self, from: data), !a.pages.isEmpty else { throw AIFailure.garbled(ai.wire.service) }
         return (Self.script(a), Self.cast(b.cast, met: a.characters.map { CastMember(name: $0.name.uppercased(), look: $0.look) }))
     }

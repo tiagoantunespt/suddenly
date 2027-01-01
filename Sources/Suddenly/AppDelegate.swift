@@ -37,11 +37,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for u in urls where u.scheme == "suddenly" { Links.open(u) }
         let urls = urls.filter(\.isFileURL)
         let comics = urls.filter { $0.pathExtension == ComicPackage.fileExtension }
-        let pictures = urls.filter { $0.pathExtension != ComicPackage.fileExtension }
+        let books = urls.filter(Guide.isBook)
+        let pictures = urls.filter { $0.pathExtension != ComicPackage.fileExtension && !books.contains($0) }
         for u in comics {
             NSDocumentController.shared.openDocument(withContentsOf: u, display: true) { _, _, e in if let e { NSApp.presentError(e) } }
         }
         if !pictures.isEmpty { Welcome.start(with: pictures.flatMap(CanvasView.expand).map { .file($0) }) }
+        // One at a time: the steps are for one book.
+        if let book = books.first {
+            Welcome.show()
+            Guide.shared.open(book: book)
+        }
     }
 
     @objc func showWelcome(_ s: Any?) { Welcome.show() }
@@ -49,6 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func newFromIdea(_ s: Any?) {
         Guide.shared.begin()
         Welcome.show()
+    }
+    @objc func newFromBook(_ s: Any?) {
+        Welcome.show()
+        Guide.shared.chooseBook()
     }
     @objc func showSettings(_ s: Any?) { SettingsWindow.show() }
     @objc func openSample(_ s: Any?) { Welcome.openSample() }
@@ -108,6 +118,7 @@ enum MainMenu {
             [
                 item("New Comic…", #selector(AppDelegate.newComic(_:)), "n"),
                 item("New Comic from an Idea…", #selector(AppDelegate.newFromIdea(_:)), "n", [.command, .option]),
+                item("Pictures for a Book…", #selector(AppDelegate.newFromBook(_:))),
                 item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"), recent, line(),
                 item("Close", #selector(NSWindow.performClose(_:)), "w"), item("Save…", #selector(NSDocument.save(_:)), "s"),
                 item("Duplicate", #selector(NSDocument.duplicate(_:)), "S", [.command, .shift]),

@@ -74,7 +74,7 @@ public struct Studio: Sendable {
         let r = PageRenderer.pictureRect(p)
         let result = try await illustrator.draw(
             job.scene, style: style, cast: comic.cast, talking: job.talking, aspect: r.width / max(r.height, 1),
-            references: references(for: job, of: comic, store))
+            references: references(for: job, of: comic, store), for: comic.purpose(of: job))
         try Task.checkCancellation()
         guard let id = store.add(result.data) else { throw AIFailure.garbled("The image model") }
         cost += result.cost ?? 0
@@ -101,6 +101,18 @@ extension Comic {
         guard count > 2, !people.isEmpty else { return false }
         guard let sheet, sheet.style == style else { return true }
         return !people.prefix(Illustrator.mostOnSheet).allSatisfy { sheet.names.contains($0.name) }
+    }
+
+    /// What a drawing is going to be: a panel, a cover, or the one picture on a page of a book that isn't a comic.
+    func purpose(of job: Studio.Job) -> Illustrator.Purpose {
+        let page = pages[job.page]
+        switch page.role {
+        case .cover: return .cover(ofBook: style.isBookish)
+        case .back: return .back(ofBook: style.isBookish)
+        case nil:
+            let isAlone = style.isBookish && page.root.panels.count == 1 && job.talking.isEmpty
+            return isAlone ? .page(inBlack: volume?.paper.isBlack ?? false) : .panel
+        }
     }
 
     /// What there is to draw: the empty panels somebody described, or whichever of them are `wanted`.

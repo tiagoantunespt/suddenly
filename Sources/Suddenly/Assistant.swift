@@ -118,6 +118,7 @@ extension Editor {
         var studio = Studio(AI.shared.router, director: AI.shared.director, style: style, going: comic, store)
         var drawn = 0
         var end = ""
+        let what = comic.style.isBookish ? "picture" : "panel"
         defer { Account.shared.refresh() }
         do {
             if comic.wantsSheet(in: style, for: plan.count) {
@@ -129,7 +130,7 @@ extension Editor {
                 } catch AIFailure.refused { /* They can still be drawn from their photos, a panel at a time. */  }
             }
             for (n, job) in plan.enumerated() {
-                doing("Drawing panel \(n + 1) of \(plan.count)")
+                doing("Drawing \(what) \(n + 1) of \(plan.count)")
                 report(Double(n) / Double(plan.count))
                 glance(at: job.page)
                 guard let id = try await studio.draw(job, of: comic, store) else { continue }
@@ -165,7 +166,7 @@ extension Editor {
             }
         }
         return end.isEmpty
-            ? "Drew \(drawn) panel\(drawn == 1 ? "" : "s")"
+            ? "Drew \(drawn) \(what)\(drawn == 1 ? "" : "s")"
                 + (studio.cost > 0 && AI.shared.maker == .key ? String(format: " for $%.2f.", studio.cost) : ".") : end
     }
 
@@ -249,12 +250,20 @@ struct AssistantView: View {
     @State private var tone = "Funny"
     @State private var rework = false
     @State private var scope = Editor.DrawScope.pageEmpty
-    @AppStorage("drawStyle") private var style = Illustrator.Style.clear
+    @AppStorage("drawStyle") private var usual = Illustrator.Style.clear
     @State private var reletter = true
     @State private var key = ""
     @FocusState private var focus: Bool
 
     enum Mode { case write, draw }
+
+    private var styles: [Illustrator.Style] { editor.comic.style.isBookish ? Scout.styles : Illustrator.Style.comic }
+    /// The one picked last, for one comic or another. A book goes on in the one it was begun in, since others have other styles to pick from.
+    private var style: Illustrator.Style {
+        if let begun = editor.comic.drawnIn, editor.comic.style.isBookish, picked == nil { return begun }
+        return styles.contains(usual) ? usual : styles[0]
+    }
+    @State private var picked: Illustrator.Style?
 
     init(editor: Editor, close: @escaping () -> Void, showCast: @escaping () -> Void) {
         self.editor = editor
@@ -359,7 +368,15 @@ struct AssistantView: View {
                     Text("Empty panels on this page").tag(Editor.DrawScope.pageEmpty)
                     Text("All empty panels").tag(Editor.DrawScope.allEmpty)
                 }.fixedSize()
-                Picker("Style", selection: $style) { ForEach(Illustrator.Style.allCases, id: \.self) { Text($0.name).tag($0) } }.fixedSize()
+                Picker(
+                    "Style",
+                    selection: Binding(
+                        get: { style },
+                        set: {
+                            usual = $0
+                            picked = $0
+                        })
+                ) { ForEach(styles, id: \.self) { Text($0.name).tag($0) } }.fixedSize()
                 if !editor.comic.script.isEmpty { Toggle("Move the balloons to suit the new art", isOn: $reletter) }
                 MakerMenu()
             }

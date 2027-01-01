@@ -26,18 +26,30 @@ public struct OpenRouter: Sendable {
         wire = Wire(service: base.host == "openrouter.ai" ? "OpenRouter" : "The AI server", session: session, patience: patience)
     }
 
-    private func checkKey() throws { if key.isEmpty && base.host == "openrouter.ai" { throw AIFailure.noKey("OpenRouter") } }
+    private var isOpenRouter: Bool { base.host == "openrouter.ai" }
+    private func checkKey() throws { if key.isEmpty && isOpenRouter { throw AIFailure.noKey("OpenRouter") } }
 
-    /// Asks for an answer in the shape of `schema`.
-    func structured(system: String, user: String, name: String, schema: [String: Any]) async throws -> Data {
+    struct Reply { var data: Data, cost: Double? }
+
+    /// Asks for an answer in the shape of `schema`. With `keepsNothing` it only goes to companies that neither keep what they are sent nor train
+    /// on it, or to nobody.
+    func structured(
+        system: String, user: String, name: String, schema: [String: Any], keepsNothing: Bool = false, timeout: TimeInterval = 240
+    ) async throws -> Reply {
         try checkKey()
         var body: [String: Any] = [
             "model": textModel,
             "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
             "response_format": ["type": "json_schema", "json_schema": ["name": name, "strict": true, "schema": schema] as [String: Any]],
         ]
-        if base.host == "openrouter.ai" { body["provider"] = ["require_parameters": true] }
-        let data = try await wire.post(base.appendingPathComponent("chat/completions"), key: key, body, timeout: 240)
+        if isOpenRouter {
+            body["provider"] =
+                keepsNothing ? ["require_parameters": true, "zdr": true, "data_collection": "deny"] : ["require_parameters": true]
+        }
+        let data: Data
+        do {
+            data = try await wire.post(base.appendingPathComponent("chat/completions"), key: key, body, timeout: timeout)
+        } catch AIFailure.server(_, 404, _) where isOpenRouter && keepsNothing { throw AIFailure.kept(textModel) }
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let message = ((root["choices"] as? [[String: Any]])?.first)?["message"] as? [String: Any]
         else { throw AIFailure.garbled(wire.service) }
@@ -45,7 +57,7 @@ public struct OpenRouter: Sendable {
         guard var text = message["content"] as? String else { throw AIFailure.garbled(wire.service) }
         // Some models wrap JSON in a code fence whatever they are told.
         if let a = text.firstIndex(of: "{"), let b = text.lastIndex(of: "}"), a < b { text = String(text[a...b]) }
-        return Data(text.utf8)
+        return Reply(data: Data(text.utf8), cost: (root["usage"] as? [String: Any])?["cost"] as? Double)
     }
 
     public struct Drawing: Sendable {
@@ -59,10 +71,21 @@ public struct OpenRouter: Sendable {
     ]
     static func ratio(nearest aspect: Double) -> String { ratios.min { abs(log($0.1 / aspect)) < abs(log($1.1 / aspect)) }!.0 }
 
-    /// Draws one picture. `references` are JPEGs the drawing should stay consistent with.
-    public func draw(_ prompt: String, aspect: Double, references: [Data] = []) async throws -> Drawing {
+    /// Models that can be asked for twice as many pixels each way as they usually make. For the others, OpenRouter says nothing about it.
+    static let fine: Set<String> = [
+        "google/gemini-nano-banana-2.1", "google/gemini-nano-banana-3", "black-forest-labs/flux-3-image",
+        "bytedance-seed/seedream-5-0-flash",
+    ]
+
+    /// Draws one picture. `references` are JPEGs the drawing should stay consistent with. One `forPrint` is as fine as paper needs where the model
+    /// can do that, and is asked of companies that don’t train on what they are sent.
+    public func draw(_ prompt: String, aspect: Double, references: [Data] = [], forPrint: Bool = false) async throws -> Drawing {
         try checkKey()
         var body: [String: Any] = ["model": imageModel, "prompt": prompt, "aspect_ratio": Self.ratio(nearest: aspect), "n": 1]
+        if forPrint, isOpenRouter {
+            body["provider"] = ["data_collection": "deny"]
+            if Self.fine.contains(imageModel) { body["resolution"] = "2K" }
+        }
         if !references.isEmpty {
             body["input_references"] = references.map {
                 ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\($0.base64EncodedString())"]] as [String: Any]

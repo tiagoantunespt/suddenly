@@ -69,10 +69,10 @@ enum Playbook {
         Then ask which ones they want.
 
         4. DRAW THE SCENES
-        - make_comic with the title, the author, the size the book is printed in, look original, and a script with a PAGE for every picture they chose, one PANEL on each: “PANEL 1: For page 41. The girl in the green coat runs down the iron stairs.” That is the number printed there. Then change_panels on each page, with bleed true and border none, if the pictures should fill it.
+        - Did they choose in Suddenly? Then the comic they name is there already, with a page for every picture, a note on each of what goes there, and the cover with its title. Go on with that one. Otherwise, make_comic with the title, the author, the size the book is printed in, look original, and a script with a PAGE for every picture they chose, one PANEL on each: “PANEL 1: For page 41. The girl in the green coat runs down the iron stairs.” That is the number printed there. Then change_panels on each page, with bleed true and border none, if the pictures should fill it.
         - Draw them as SVG with add_pictures. One thing in each, large, with light from one side. Draw everybody once and use that drawing again, so they have the same face and the same coat on every page. For a book printed in black, use only grays, with enough between them. What add_pictures says about thick outlines, balloons and words is for comics: draw lines if they suit the book, and words where the story has them, say on a sign.
         - stage_cast has drawn people and places of its own. They are cheerful, and good for children's books.
-        - draw_panels has an image model paint. It uses up pictures they pay for, and what the picture should show is sent to it. You can offer it. Don't start it unasked.
+        - draw_panels has an image model paint, in the style “painted” or “engraved”, which is pen and ink, say. It uses up pictures they pay for, and what the picture should show is sent to it. You can offer it. Don't start it unasked.
         - look_at every page. Is that how the book describes it? Do hands, eyes and things look right? Its close_up shows them large. Fix it before they see it.
 
         5. MAKE THE COVER

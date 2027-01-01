@@ -32,5 +32,5 @@ tap -60 236
 wait 0.8
 expect documents 1
 expect clipboard Make a comic with Suddenly. The file is open there already, with its cast in it: 
-expect notice The request is copied. Paste it into Cursor, and the comic fills in here while it works.
+expect notice The request is copied. Paste it into Cursor, and the pages fill in here while it works.
 shot $OUT/o5.png

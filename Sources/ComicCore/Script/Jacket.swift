@@ -12,10 +12,12 @@ extension Comic {
     /// Puts a cover on it, or a new one in place of the one it had.
     ///
     /// In front are the people of the story where it begins, or its best picture, with the title and whoever made it. At the back is the smallest
-    /// of them, some words, and room for a barcode. `saying` is what those words are, if somebody wrote them. `usual` and `tone` are for a script
-    /// that doesn't say where it is or how it feels.
+    /// of them, some words, and room for a barcode. `saying` is what those words are, if somebody wrote them. `showing` is what is going to be
+    /// drawn there, so until then there is nothing but a note of it. `usual` and `tone` are for a script that doesn't say where it is or how it
+    /// feels.
     public mutating func putOn(
-        _ role: Page.Role, saying: String? = nil, usual: Staging.Setting = .init(.home), tone: String = "", store: AssetStore
+        _ role: Page.Role, saying: String? = nil, showing: String? = nil, usual: Staging.Setting = .init(.home), tone: String = "",
+        store: AssetStore
     ) {
         var page = Page(root: .panel(Panel(border: .none, bleeds: true)), role: role)
         var words = saying
@@ -31,13 +33,15 @@ extension Comic {
 
         // Cut-outs go with cut-outs and paintings with paintings. A comic with neither yet gets its people already.
         let pictures = story.contains { pages[$0].root.panels.contains { $0.picture != nil } }
-        let people = pictures && !pages.contains { !$0.figures.isEmpty } ? [] : players
+        let people = showing != nil || (pictures && !pages.contains { !$0.figures.isEmpty }) ? [] : players
         if !people.isEmpty { fillParts() }
         var staging = Staging(store, usual: Staging.opening(of: self, usual: usual), tone: tone)
         switch role {
         case .cover:
             var atTop = true
-            if !people.isEmpty {
+            if let showing {
+                pages[i].root.updatePanel(p.id) { $0.note = showing }
+            } else if !people.isEmpty {
                 staging.stage(&self, page: i, panels: [p.id], .init(who: people.prefix(6).map(\.name), setting: staging.now))
             } else if let best = best(for: p, store) {
                 let picture = SmartLayout.framed(best.asset, in: p, store: store)
@@ -54,7 +58,10 @@ extension Comic {
             pages[i].elements += lettered(pages[i], atTop: atTop, store)
         case .back:
             let backdrop = behind(store)
-            pages[i].root.updatePanel(p.id) { $0.backdrop = backdrop }
+            pages[i].root.updatePanel(p.id) {
+                $0.backdrop = backdrop
+                $0.note = showing ?? ""
+            }
             if let smallest = people.enumerated().min(by: { ($0.1.stature, $0.0) < ($1.1.stature, $1.0) })?.1 {
                 staging.stage(&self, page: i, panels: [p.id], .init(who: [smallest.name], backdrop: backdrop))
             }

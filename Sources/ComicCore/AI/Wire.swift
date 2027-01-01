@@ -10,6 +10,8 @@ public enum AIFailure: LocalizedError, Equatable {
     case garbled(String)
     case offline(String)
     case server(String, Int, String)
+    /// Everybody who runs this model keeps what they are sent, so they didn’t get it.
+    case kept(String)
 
     public var errorDescription: String? {
         switch self {
@@ -21,6 +23,8 @@ public enum AIFailure: LocalizedError, Equatable {
         case .garbled(let s): "\(s) sent back something Suddenly couldn't read. Try again, or pick another model in Settings."
         case .offline(let s): "\(s) can't be reached. Check your internet connection."
         case .server(let s, let code, let text): "\(s) answered with error \(code)\(text.isEmpty ? "" : ": \(text)")"
+        case .kept(let model):
+            "OpenRouter found nobody to run \(model) who promises not to keep your book, so it passed it on to nobody. Pick another model in Settings."
         }
     }
 }
