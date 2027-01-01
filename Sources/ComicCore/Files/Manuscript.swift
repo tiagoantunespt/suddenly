@@ -57,15 +57,16 @@ public struct Manuscript: Equatable, Sendable {
         }
         var sizes: [PageSize: Int] = [:]
         var printed: [[String]] = []
+        var indented: [Set<String>] = []
         for i in 0..<pdf.pageCount {
             guard let page = pdf.page(at: i) else { continue }
             let box = page.bounds(for: .trimBox)
             let isTurned = page.rotation % 180 != 0
             let (w, h) = isTurned ? (box.height, box.width) : (box.width, box.height)
             sizes[PageSize(measuring: w, h), default: 0] += 1
-            printed.append(
-                (page.string ?? "").replacingOccurrences(of: "\u{AD}", with: "").split(whereSeparator: \.isNewline)
-                    .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+            let all = page.string ?? ""
+            printed.append(Self.lines(all))
+            indented.append(isTurned ? [] : Self.indented(page, all))
         }
         size = sizes.max { ($0.value, $1.key.height) < ($1.value, $0.key.height) }?.key ?? .letter
         guard printed.contains(where: { $0.joined().contains(where: \.isLetter) }) else { throw Failure.noWords }
@@ -86,7 +87,33 @@ public struct Manuscript: Equatable, Sendable {
         if chapters.count < 2 { chapters = Self.announced(bodies) }
         if chapters.count < 2 { chapters = Self.large(pdf, bodies) }
         let names = Set(chapters.map(\.name))
-        pages = bodies.map { Self.flowing($0) { names.contains($0) || Self.isHeading($0) } }
+        pages = zip(bodies, indented).map { lines, starts in
+            Self.flowing(lines, starts) { names.contains($0) || Self.isHeading($0) }
+        }
+    }
+
+    private static func lines(_ s: String) -> [String] {
+        s.replacingOccurrences(of: "\u{AD}", with: "").split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// The lines that start a little further in, as the first one of a paragraph does in most books.
+    private static func indented(_ page: PDFPage, _ all: String) -> Set<String> {
+        let s = all as NSString
+        var found: [(text: String, x: CGFloat)] = []
+        s.enumerateSubstrings(in: NSRange(location: 0, length: s.length), options: .byLines) { raw, range, _, _ in
+            guard let raw, let line = lines(raw).first, let gap = raw.firstIndex(where: { !$0.isWhitespace }) else { return }
+            let skipped = raw[..<gap].utf16.count
+            // characterBounds(at:) is off by one letter more with every line.
+            let few = NSRange(location: range.location + skipped, length: min(3, range.length - skipped))
+            if let box = page.selection(for: few)?.bounds(for: page), box.width > 0 { found.append((line, box.minX)) }
+        }
+        // The furthest to the left that several lines start. Where people talk, most of them are set in.
+        var starts: [Int: Int] = [:]
+        for f in found { starts[Int((f.x / 2).rounded()), default: 0] += 1 }
+        guard let left = starts.filter({ $0.value > 2 }).keys.min() else { return [] }
+        let edge = CGFloat(left) * 2
+        return Set(found.filter { $0.x > edge + 6 && $0.x < edge + 45 }.map(\.text))
     }
 
     /// Many apps put the name of their own file where the title goes: “Microsoft Word - ferry final 3.docx”.
@@ -157,7 +184,12 @@ public struct Manuscript: Equatable, Sendable {
     private static func bare(_ line: String) -> String {
         isHeading(line)
             ? line.lowercased()
-            : line.lowercased().filter { !$0.isNumber }.trimmingCharacters(in: CharacterSet(charactersIn: " |/·•–—-.[]()"))
+            : line.lowercased().filter { !$0.isNumber && !isBroken($0) }.trimmingCharacters(in: CharacterSet(charactersIn: " |/·•–—-.[]()"))
+    }
+
+    /// Some PDFs don’t say which letter a shape stands for. Page numbers in fancy figures come out like that.
+    private static func isBroken(_ c: Character) -> Bool {
+        c.unicodeScalars.allSatisfy { [.control, .privateUse, .unassigned].contains($0.properties.generalCategory) || $0 == "\u{FFFD}" }
     }
 
     /// Pages without their numbers and running heads, and where the numbers start.
@@ -178,8 +210,10 @@ public struct Manuscript: Equatable, Sendable {
                 let on = seen[key] ?? []
                 // Nobody ends a head with a full stop. Something short that people often say does.
                 let isHead = on.count > 2 && !(line.last.map { ".!?…”\"»".contains($0) } ?? false)
-                guard key.isEmpty && line.contains(where: \.isNumber) || isRoman(line) || isHead else { return true }
-                if !isHeading(line), let n = line.split(whereSeparator: { !$0.isNumber }).compactMap({ Int($0) }).last, n < 10_000 {
+                guard key.isEmpty && line.contains(where: { $0.isNumber || isBroken($0) }) || isRoman(line) || isHead else { return true }
+                if !isHeading(line), !line.contains(where: isBroken),
+                    let n = line.split(whereSeparator: { !$0.isNumber }).compactMap({ Int($0) }).last, n < 10_000
+                {
                     starts[i + 1 - n, default: 0] += 1
                 }
                 // The name of a chapter is above every page of it, and only the first time it is its heading. The name of the book and of whoever
@@ -199,7 +233,7 @@ public struct Manuscript: Equatable, Sendable {
     }
 
     /// Printed lines put back together into paragraphs.
-    private static func flowing(_ lines: [String], _ isHeading: (String) -> Bool) -> String {
+    private static func flowing(_ lines: [String], _ starts: Set<String>, _ isHeading: (String) -> Bool) -> String {
         let full = Double(across(lines))
         var out = ""
         var last = ""
@@ -210,7 +244,7 @@ public struct Manuscript: Equatable, Sendable {
                 continue
             }
             let isDone = last.last.map { ".!?…:”\"»".contains($0) } ?? false
-            if isHeading(last) || isHeading(line) || Double(last.count) < full * (isDone ? 0.86 : 0.5) {
+            if isHeading(last) || isHeading(line) || starts.contains(line) || Double(last.count) < full * (isDone ? 0.86 : 0.5) {
                 out += "\n" + line
             } else if last.hasSuffix("-"), line.first?.isLowercase == true {
                 out.removeLast()
@@ -268,11 +302,15 @@ public struct Manuscript: Equatable, Sendable {
                 var name = lines[k]
                 if lines.indices.contains(k + 1), !name.contains(":"), !here.contains(k + 1) {
                     let next = lines[k + 1]
-                    let ends = next.last.map { ".!?…”\"»,;".contains($0) } ?? true
-                    if !ends, Double(next.count) < Double(across(lines)) * 0.75, lines.count > k + 2 { name += ": " + next }
+                    let ends = next.last.map { ".!?…”’\"'»,;".contains($0) } ?? true
+                    // Somebody who talks right away isn’t what the chapter is called.
+                    let speaks = next.first.map { "“‘„«\"'—–".contains($0) } ?? false
+                    if !ends, !speaks, Double(next.count) < Double(across(lines)) * 0.75, lines.count > k + 2 { name += ": " + next }
                 }
                 guard !found.contains(where: { $0.name.lowercased() == name.lowercased() }) else { continue }
-                found.append(Chapter(name: name, page: i + 1))
+                // A heading that got left behind at the foot of a page belongs to the next one.
+                let isLeft = k > 0 && k == lines.count - 1 && i + 1 < pages.count
+                found.append(Chapter(name: name, page: isLeft ? i + 2 : i + 1))
             }
         }
         return found

@@ -460,7 +460,7 @@ struct ArtStep: View {
         }
         WayRow(
             on: guide.best == .cast, name: "Our actors play them",
-            line: "Simple figures in front of drawn places. Free, and made on this Mac."
+            line: "Cheerful figures, for small children. They only stand there, and there are few of them. Free, and made on this Mac."
         ) { guide.way = .cast }
         WayRow(
             on: guide.best == .own, name: "I’ll add my own",

@@ -206,6 +206,38 @@ final class TitleTests: XCTestCase {
         XCTAssertEqual(letters(swapped(comic, for: bright)), letters(comic))
     }
 
+    /// The words come first and the picture after them, which is how an agent does it, and then the words change once more.
+    func testWordsAtTheBackGoAlongWithItsPicture() throws {
+        let (dark, bright) = (try XCTUnwrap(store.add(TestArt.flat(0x10203A))), try XCTUnwrap(store.add(TestArt.flat(0xF4EBD8))))
+        func words(_ c: Comic) throws -> Balloon {
+            try XCTUnwrap(c.pages[2].elements.compactMap { if case .balloon(let b) = $0 { b } else { nil } }.first)
+        }
+        for kind in TitleStyle.allCases where kind != .comic {
+            let c = book("The Last Ferry", by: "Ana Reis", kind, picture: TestArt.flat(0xF4EBD8), back: true)
+            var n = c
+            for (asset, ink) in [(dark, UInt32(0x10203A)), (bright, 0xF4EBD8)] {
+                let old = n
+                n.pages[2].root.updateAllPanels { $0.picture = Picture(asset: asset) }
+                n.relight(since: old, store: store)
+                XCTAssertGreaterThan(Ground(Ink(hex: ink)).contrast(try XCTUnwrap(words(n).textColor)), 4, "\(kind)")
+            }
+            let color = try words(n).textColor
+            n.putOn(.back, saying: "Somebody has to row.", store: store)
+            XCTAssertEqual(try words(n).text, "Somebody has to row.")
+            XCTAssertEqual(try words(n).textColor, color)
+            XCTAssertEqual(n.pages[2].root.panels[0].picture?.asset, bright)
+            // A color that somebody chose stays.
+            var mine = n
+            var said = try words(n)
+            said.textColor = .green
+            mine.pages[2].elements = [.balloon(said)]
+            let old = mine
+            mine.pages[2].root.updateAllPanels { $0.picture = Picture(asset: dark) }
+            mine.relight(since: old, store: store)
+            XCTAssertEqual(try words(mine).textColor, .green)
+        }
+    }
+
     func testAnotherStyleKeepsWhatTheCoverSays() {
         var c = book("The Last Ferry", by: "Ana Reis", .comic, back: true)
         let comic = c
@@ -533,6 +565,20 @@ final class WrapTests: XCTestCase {
         XCTAssertEqual(try spine(c), ["blue", "blue"], "a plain back still goes around")
         c.pages[2].root.updateAllPanels { $0.picture = Picture(asset: green) }
         XCTAssertEqual(try spine(c), ["green", "orange"])
+        // However thick the book is, things on the cover are as large as they are on the page, but for what is cut off.
+        let striped = try XCTUnwrap(store.add(TestArt.flat(0xCC0000, 0x0000CC, share: 0.5, stripes: 3)))
+        c.pages[0].root.updateAllPanels { $0.picture = Picture(asset: striped) }
+        for n in [60, 354, 700] {
+            let w = Wrap(c, Volume(pages: n), store: store)
+            let r = NSBitmapImageRep(cgImage: try XCTUnwrap(w.bitmap(scale: 2)))
+            var (run, longest) = (0, 0)
+            for x in (r.pixelsWide - Int(c.size.width * 2))..<r.pixelsWide {
+                run = r.colorAt(x: x, y: 600)!.usingColorSpace(.sRGB)!.redComponent > 0.5 ? run + 1 : 0
+                longest = max(longest, run)
+            }
+            // A sixth of a picture that is three quarters as wide as it is high.
+            XCTAssertEqual(Double(longest) / 2, (Double(c.size.height) + 18) * 0.75 / 6, accuracy: 1, "\(n) pages")
+        }
         // Without covers of its own it gets some.
         let bare = Wrap(Comic(title: "Fog", pages: [Page()]), Volume(pages: 100), store: store)
         XCTAssertEqual(bare.comic.pages.map(\.role), [.cover, nil, .back])
@@ -563,6 +609,7 @@ final class ManuscriptTests: XCTestCase {
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
 
     /// Pages of printed lines, each in letters of some size.
+    /// A line that starts with a tab is set in a little.
     static func printed(
         _ pages: [[(text: String, size: CGFloat)]], _ size: PageSize = PageSize.books[1], title: String? = nil, author: String? = nil,
         to url: URL
@@ -578,8 +625,10 @@ final class ManuscriptTests: XCTestCase {
             for (text, points) in p {
                 let font = CTFontCreateWithName("Baskerville" as CFString, points, nil)
                 let line = CTLineCreateWithAttributedString(
-                    NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
-                ctx.textPosition = CGPoint(x: 50, y: y)
+                    NSAttributedString(
+                        string: text.trimmingCharacters(in: ["\t"]),
+                        attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
+                ctx.textPosition = CGPoint(x: text.hasPrefix("\t") ? 62 : 50, y: y)
                 CTLineDraw(line, ctx)
                 y -= points * 1.6
             }
@@ -647,6 +696,46 @@ final class ManuscriptTests: XCTestCase {
         XCTAssertLessThan(warning.lowerBound, first.lowerBound, "names of chapters are the book's words, too")
         XCTAssertTrue(book.described(from: 9).hasPrefix("From here on, everything is from the book."))
         XCTAssertFalse(book.described(from: 9).contains("[p. 8"))
+    }
+
+    /// Most books set the first line of a paragraph in, and nothing else says where it starts.
+    func testParagraphsStartWhereTheyAreSetIn() throws {
+        let url = folder.appendingPathComponent("Indented.pdf")
+        let lines = [
+            "CHAPTER I", "\tThe boats were all there when she came down, and so was he.",
+            "\t“Who took the rope?” she asked him, and looked at the sea.",
+            "He said nothing for a while. Then he pointed at the wall with", "one long finger, and went on with what he had been doing all",
+            "morning, which was nothing at all. She sat down beside him.", "\tIt was Sunday. Nobody rang the bell for it, and nobody came.",
+            "The fog stood in the harbour as it does when it means to stay",
+        ]
+        let stranded = [
+            "The sea was as flat as a plate, and about as interesting as one.", "Nobody came for a long time, and then somebody did.",
+            "CHAPTER II",
+        ]
+        try Self.printed([lines.map { ($0, 11) }, stranded.map { ($0, 11) }, lines.dropFirst().map { ($0, 11) }], to: url)
+        let book = try Manuscript(url)
+        let said = book.pages[0].components(separatedBy: "\n")
+        XCTAssertEqual(said.map { String($0.prefix(9)) }, ["CHAPTER I", "The boats", "“Who took", "It was Su"])
+        XCTAssertTrue(said[2].hasSuffix("sat down beside him."))
+        // A heading that was left behind at the foot of a page.
+        XCTAssertEqual(book.chapters.map(\.page), [1, 3])
+    }
+
+    /// As in a Tom Sawyer that is on the web: the name of the site at the foot of every other page, and figures nobody can read.
+    func testFeetAndBrokenNumbersAreNotTheBook() throws {
+        let url = folder.appendingPathComponent("Feet.pdf")
+        let pages = (1...12).map { n -> [(text: String, size: CGFloat)] in
+            var out: [(text: String, size: CGFloat)] = n == 1 ? [("Chapter I", 14), ("‘TOM!’", 11)] : n == 7 ? [("Chapter II", 14)] : []
+            out += Self.novel { _ in [] }[2 + n % 10].dropFirst().dropLast()
+            return out + (n % 2 == 1 ? [("Books at Harbour.example", 9), ("\u{E018}", 9)] : [("\u{E018}", 9), ("The Last Ferry", 9)])
+        }
+        try Self.printed(pages, to: url)
+        let book = try Manuscript(url)
+        XCTAssertEqual(book.chapters, [.init(name: "Chapter I", page: 1), .init(name: "Chapter II", page: 7)])
+        for p in book.pages {
+            XCTAssertFalse(p.contains("Harbour.example") || p.contains("The Last Ferry") || p.contains("\u{E018}"), p)
+        }
+        XCTAssertNil(book.numbersStartAfter)
     }
 
     func testChaptersWithoutTheWord() throws {

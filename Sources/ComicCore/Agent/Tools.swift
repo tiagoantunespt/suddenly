@@ -475,7 +475,8 @@ enum Tools {
             .text("paper", "For paper: a color."),
             .text(
                 "words",
-                "For back_cover: what it says there, with an empty line between paragraphs. The opening of the story when left out."),
+                "For back_cover: what it says there, with an empty line between paragraphs. The opening of the story when left out. If there is a picture already, it stays."
+            ),
         ]
     ) { (bench, a: Pages, _) in
         try bench.edit(
@@ -694,7 +695,7 @@ enum Tools {
                     .page("page"), .whole("panel"), .text("file", "Path of an image, or of a folder of them."),
                     .text(
                         "svg",
-                        "Or a drawing: a whole <svg> whose viewBox is the panel's size in points, from read_comic (say 0 0 429 288). Draw the scene to its edges: background, then people, then what stands in front. Thick dark outlines, a few flat colors, one light source. Keep each character as a <g> and place it with transform, so it looks the same every time. Leave quiet space near the top for balloons, and put no words in the picture. Shapes, paths, gradients, patterns, clips, masks, blurs, <use> and transforms work. Scripts, animation and links to other files don't."
+                        "Or a drawing: a whole <svg> whose viewBox is the panel's size in points, from read_comic (say 0 0 429 288). Draw the scene to its edges: background, then people, then what stands in front. Thick dark outlines if it is a comic, a few flat colors, one light source. Keep each character as a <g> and place it with transform, so it looks the same every time. For a comic, leave quiet space near the top for balloons, and put no words in the picture. Shapes, paths, gradients, patterns, clips, masks, blurs, <use> and transforms work. Scripts, animation and links to other files don't."
                     ),
                     .pick("look", "How to ink it. The comic's look for files, original (untouched) for SVG when left out.", looks),
                     .number("zoom", "1 just fills the panel.", 1...6),

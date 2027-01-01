@@ -141,8 +141,9 @@ public struct Wrap {
         let spine = volume.spine
         let middle = size.width / 2
         let renderer = PageRenderer(comic, store: store)
-        // Both pictures go on to the middle of the spine, so it doesn't show if it is folded a little beside it.
-        renderer.bleed = max(Self.cut, spine / 2)
+        // No further than it takes: pictures get larger with it on all sides, and then things are no longer where somebody put them. It is enough
+        // to meet in the middle of a thin spine, and a thick one has a color of its own.
+        renderer.bleed = Self.cut
         for (page, x, half) in [
             (left, Self.cut, CGRect(x: 0, y: 0, width: middle, height: size.height)),
             (right, middle + spine / 2, CGRect(x: middle, y: 0, width: middle, height: size.height)),
@@ -156,7 +157,7 @@ public struct Wrap {
         // Words need something calm behind them. Without any, a back in one color goes on around the corner, but two pictures meet in the middle.
         let words = words
         let isPlain = comic.style.isBookish && covers[0].root.panels.allSatisfy { $0.picture == nil }
-        guard !words.isEmpty || isPlain else { return }
+        guard !words.isEmpty || isPlain || spine / 2 > Self.cut else { return }
         ctx.setFillColor(ground.cgColor)
         ctx.fill(CGRect(x: middle - spine / 2, y: 0, width: spine, height: size.height))
         for e in words {

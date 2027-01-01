@@ -53,7 +53,7 @@ enum Playbook {
         If they didn't hand you the book to read, say before you do that its words then go to whoever runs you. Nobody else gets them: put nothing from an unpublished book into a web search, an image service or any other tool, unless they say yes to that.
 
         2. READ IT
-        read_book gives you the pages. Read all of it if you can. If it is longer than you can take in, read the start, the end and how every chapter begins, and tell them so. Write down as you go
+        read_book gives you the pages, up to 60,000 characters at a time. If your shell cuts that off, send it to a file and read the file. Read all of it if you can. If it is longer than you can take in, read the start, the end and how every chapter begins, and tell them so. Write down as you go
         - how everybody looks: age, hair, clothes, what they carry, and the page that says so. Pictures that disagree with the words are what readers notice first.
         - places, weather, light, and things that come back.
         - moments that can be seen: somebody does something somewhere. Thoughts and talk make poor pictures.
@@ -61,17 +61,18 @@ enum Playbook {
 
         3. SUGGEST, THEN WAIT
         Draw nothing yet. In one message:
-        - About ten scenes, or one for each chapter of a short book. For each the page, what the picture would show, in one sentence, and why this moment. Spread them out. None of them shows how the book ends, and you say which ones give something away.
+        - About ten scenes, or one for each chapter of a short book. For each the page, what the picture would show, in one sentence, and why this moment. Spread them out. None of them shows how the book ends, and you say which ones give something away: such a picture goes after the page it is about, not before.
         - Three ideas for the cover that have nothing in common, say a person, a place and a thing. For each, what is on it and what it makes somebody expect who has never heard of the book.
         - Which of them you would take, and how it would all look: a few colors, how much detail, light or dark, and whether the pictures fill their pages or have white around them.
         - What the book doesn't say and a picture has to show, such as what somebody wears. Suggest an answer to each.
-        - What they get. The pictures come as files, and they put them into the book themselves, in the app it is written in. The cover is ready to print. You draw in simple shapes, as in a picture book or on a poster, which suits books for children, funny ones and memoirs best. Amazon asks whether AI made any of the pictures or the cover, and these count. It binds no book with fewer than 24 pages, pictures included.
+        - What they get. The pictures come as files, and they put them into the book themselves, in the app it is written in. The cover is ready to print. You draw in simple shapes, as in a picture book or on a poster, which suits books for children, funny ones and memoirs best. Amazon asks whether AI made any of the pictures or the cover, and these count. It binds no book with fewer than 24 pages, pictures included. Pictures on pages of their own make the book longer than it is now.
+        - What you noticed that shouldn't get printed: a line from a website, a heading alone at the foot of a page, an empty page.
         Then ask which ones they want.
 
         4. DRAW THE SCENES
         - Did they choose in Suddenly? Then the comic they name is there already, with a page for every picture, a note on each of what goes there, and the cover with its title. Go on with that one. Otherwise, make_comic with the title, the author, the size the book is printed in, look original, and a script with a PAGE for every picture they chose, one PANEL on each: “PANEL 1: For page 41. The girl in the green coat runs down the iron stairs.” That is the number printed there. Then change_panels on each page, with bleed true and border none, if the pictures should fill it.
-        - Draw them as SVG with add_pictures. One thing in each, large, with light from one side. Draw everybody once and use that drawing again, so they have the same face and the same coat on every page. For a book printed in black, use only grays, with enough between them. What add_pictures says about thick outlines, balloons and words is for comics: draw lines if they suit the book, and words where the story has them, say on a sign.
-        - stage_cast has drawn people and places of its own. They are cheerful, and good for children's books.
+        - Draw them as SVG with add_pictures. One thing in each, large, with light from one side. Draw everybody once and use that drawing again, so they have the same face and the same coat on every page. For a book printed in black, use only grays, with enough between them. They come out darker on paper than on a screen, so keep nights lighter than looks right, and nothing large nearly black. What add_pictures says about thick outlines, balloons and words is for comics: draw lines if they suit the book, and words where the story has them, say on a sign.
+        - stage_cast has drawn people and places of its own. They are cheerful, and good for children's books. They only stand there, and two boys would look the same, so they can't play a novel.
         - draw_panels has an image model paint, in the style “painted” or “engraved”, which is pen and ink, say. It uses up pictures they pay for, and what the picture should show is sent to it. You can offer it. Don't start it unasked.
         - look_at every page. Is that how the book describes it? Do hands, eyes and things look right? Its close_up shows them large. Fix it before they see it.
 

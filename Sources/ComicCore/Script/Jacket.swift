@@ -19,6 +19,16 @@ extension Comic {
         _ role: Page.Role, saying: String? = nil, showing: String? = nil, usual: Staging.Setting = .init(.home), tone: String = "",
         store: AssetStore
     ) {
+        // Other words for the back don't take away what somebody has put there.
+        if role == .back, showing == nil, let saying, let i = back, pages[i].root.panels.contains(where: { $0.picture != nil }),
+            let k = pages[i].elements.firstIndex(where: { if case .balloon(let b) = $0 { b.kind == .plain } else { false } }),
+            case .balloon(let old) = pages[i].elements[k]
+        {
+            var new = blurb(saying, on: .white)
+            (new.id, new.font, new.textColor) = (old.id, old.font, old.textColor)
+            pages[i].elements[k] = .balloon(new)
+            return
+        }
         var page = Page(root: .panel(Panel(border: .none, bleeds: true)), role: role)
         var words = saying
         if let old = pages.first(where: { $0.role == role }) {
@@ -304,23 +314,48 @@ extension Comic {
 
     /// What there is to see on a panel. The same picture a little further to the left is still the same.
     private struct Sight: Equatable { var asset: String?, look: Look?, strength: Double, backdrop: Backdrop }
-    private var sights: [Sight] {
-        guard let i = front else { return [] }
+    private func sights(_ i: Int?) -> [Sight] {
+        guard let i else { return [] }
         return pages[i].root.panels.map {
             Sight(asset: $0.picture?.asset, look: $0.look ?? style.look, strength: $0.lookStrength, backdrop: $0.backdrop)
         }
     }
     private var saidInFront: [Element] { front.map { pages[$0].elements.filter { !$0.isSticker } } ?? [] }
 
-    /// Whether the cover has another picture than it had, behind the same letters.
-    public func hasNewSight(since old: Comic) -> Bool {
+    /// Whether a cover has another picture than it had, behind the same letters.
+    public func hasNewSight(since old: Comic) -> Bool { hasNewFront(since: old) || hasNewBack(since: old) }
+    private func hasNewFront(since old: Comic) -> Bool {
         isBook && style.titles == old.style.titles && front != nil && old.front != nil && saidInFront == old.saidInFront
-            && sights != old.sights
+            && sights(front) != old.sights(old.front)
+    }
+    private func hasNewBack(since old: Comic) -> Bool {
+        guard isBook, style.titles == old.style.titles, let i = back, let j = old.back else { return false }
+        return pages[i].elements == old.pages[j].elements && sights(i) != old.sights(j)
     }
 
     /// Letters that go by the picture behind them go by the new one, light or dark, and so does the back. Those that somebody gave a color keep it.
     public mutating func relight(since old: Comic, store: AssetStore) {
-        guard hasNewSight(since: old), let kind = style.titles, let i = front else { return }
+        if hasNewBack(since: old) { relightBack(store) }
+        if hasNewFront(since: old) { relightFront(since: old, store) }
+    }
+
+    private mutating func relightBack(_ store: AssetStore) {
+        guard let kind = style.titles, let i = back else { return }
+        let image = bare(pages[i], store)
+        let usual = [true, false].map { kind.letters(light: $0).under }
+        for k in pages[i].elements.indices {
+            guard case .balloon(var b) = pages[i].elements[k], b.kind == .plain,
+                usual.contains(where: { $0.font == b.font && $0.top == b.textColor })
+            else { continue }
+            let body = BalloonText(b, style: style).body
+            let there = CGRect(x: b.center.x - body.width / 2, y: b.center.y - body.height / 2, width: body.width, height: body.height)
+            b.textColor = suited(kind, to: ground(image, there.intersection(bounds)), on: ground(image, bounds)).under.top
+            pages[i].elements[k] = .balloon(b)
+        }
+    }
+
+    private mutating func relightFront(since old: Comic, _ store: AssetStore) {
+        guard let kind = style.titles, let i = front else { return }
         let image = bare(pages[i], store)
         let whole = ground(image, bounds)
         let usual = [true, false].map { kind.letters(light: $0) }
