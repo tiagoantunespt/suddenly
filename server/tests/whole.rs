@@ -1246,10 +1246,11 @@ async fn the_admin_page() {
     assert_eq!(
         names("sources"),
         [
-            ("direct".into(), 1),
             ("google.com".into(), 1),
+            ("direct".into(), 1),
             ("newsletter".into(), 1)
-        ]
+        ],
+        "with as many visitors, whoever brought a download comes first"
     );
     let downloads: Vec<_> = v["sources"]
         .as_array()
@@ -1257,7 +1258,7 @@ async fn the_admin_page() {
         .iter()
         .map(|s| s["downloads"].as_i64().unwrap())
         .collect();
-    assert_eq!(downloads, [0, 1, 0], "it was Google who sent them");
+    assert_eq!(downloads, [1, 0, 0], "it was Google who sent them");
     assert_eq!(names("systems"), [("iPhone".into(), 2), ("Mac".into(), 1)]);
     assert_eq!(
         names("places"),
