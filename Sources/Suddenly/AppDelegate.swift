@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func showSettings(_ s: Any?) { SettingsWindow.show() }
     @objc func openSample(_ s: Any?) { Welcome.openSample() }
+    @objc func reportProblem(_ s: Any?) { Trouble.report() }
 }
 
 /// The menu bar, written out in one place.
@@ -194,7 +195,12 @@ enum MainMenu {
                 line(), item("Welcome to Suddenly", #selector(AppDelegate.showWelcome(_:)), "1", [.command, .shift]), line(),
                 item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))),
             ])
-        menu("Help", [item("Open the Sample Comic", #selector(AppDelegate.openSample(_:)))])
+        menu(
+            "Help",
+            [
+                item("Open the Sample Comic", #selector(AppDelegate.openSample(_:))), line(),
+                item("Report a Problem…", #selector(AppDelegate.reportProblem(_:))),
+            ])
         return bar
     }
 }

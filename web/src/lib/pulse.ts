@@ -20,7 +20,7 @@ const tell = (did: 'open' | 'still' | 'left' | 'download', at: string, from = ''
 }
 
 /** The site they came from, never the page there. A name in the address (?utm_source=…) says more than that. */
-function cameFrom() {
+export function cameFrom() {
   const named = new URLSearchParams(location.search).get('utm_source')
   if (named) return named.slice(0, 80)
   try {

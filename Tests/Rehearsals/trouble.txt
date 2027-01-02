@@ -1,0 +1,18 @@
+# Help, Report a Problem: to GitHub with the versions filled in, or to the page with the email address.
+sample
+idle
+menu Help>Report a Problem…
+wait 0.6
+shot-alert $OUT/trouble.png
+alert Report on GitHub
+wait 0.4
+expect visited template=bug.yml
+expect visited version=Suddenly%201.
+menu Help>Report a Problem…
+wait 0.6
+alert Find the Email Address
+wait 0.4
+expect visited /terms
+menu Help>Report a Problem…
+wait 0.6
+alert Cancel

@@ -272,7 +272,7 @@
 .told > section:first-child {
   margin-top: 44px;
 }
-.told section header:not(.mini) {
+.told section header:not(.over-list) {
   margin-bottom: 18px;
 }
 .told section header p {
@@ -514,7 +514,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 48px 56px;
 }
-.mini {
+.over-list {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -522,17 +522,17 @@
   height: 38px;
   border-bottom: 1px solid var(--line);
 }
-.mini > span {
+.over-list > span {
   font-size: 0.8125rem;
   color: var(--soft);
 }
-.mini .tabs {
+.over-list .tabs {
   border: 0;
   gap: 16px;
   height: 38px;
   overflow: visible;
 }
-.mini .tabs button {
+.over-list .tabs button {
   padding: 0;
   height: 38px;
   font-weight: 600;
@@ -581,6 +581,14 @@
 }
 .ranked b {
   font-weight: 550;
+}
+.over-list:has(.second) h3 {
+  flex: 1;
+}
+.ranked .second,
+.over-list .second {
+  width: 72px;
+  text-align: right;
 }
 .admin td:first-child {
   min-width: 130px;

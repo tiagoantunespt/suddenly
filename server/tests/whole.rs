@@ -1180,9 +1180,10 @@ async fn the_admin_page() {
     )
     .await;
     look(&s, "1.1.1.1", MAC, "still", "/", "").await;
-    look(&s, "1.1.1.1", MAC, "download", "/", "").await;
     look(&s, "1.1.1.1", MAC, "open", "/blog/", &t.base).await;
     look(&s, "1.1.1.1", MAC, "open", "/blog/a-guide/", &t.base).await;
+    // On another page than the one Google sent them to.
+    look(&s, "1.1.1.1", MAC, "download", "/blog/a-guide/", "").await;
     look(&s, "1.1.1.1", MAC, "open", "/@the-cat/lamp", &t.base).await;
     look(&s, "2.2.2.2", PHONE, "open", "/@the-cat", "").await;
     look(
@@ -1250,6 +1251,13 @@ async fn the_admin_page() {
             ("newsletter".into(), 1)
         ]
     );
+    let downloads: Vec<_> = v["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["downloads"].as_i64().unwrap())
+        .collect();
+    assert_eq!(downloads, [0, 1, 0], "it was Google who sent them");
     assert_eq!(names("systems"), [("iPhone".into(), 2), ("Mac".into(), 1)]);
     assert_eq!(
         names("places"),

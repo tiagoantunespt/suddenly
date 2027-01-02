@@ -18,7 +18,7 @@ type Overview = {
   start: string
   metrics: Record<string, Metric>
   pages: { area: Area; name: string | null; address: string | null; n: number; views: number }[]
-  sources: Count[]
+  sources: (Count & { downloads: number })[]
   places: Count[]
   systems: Count[]
   browsers: Count[]
@@ -235,9 +235,11 @@ export default function Admin() {
               />
               <Ranked
                 title="Where they came from"
+                more="Downloads"
                 rows={o.sources.map((s) => ({
                   name: s.name === 'direct' ? 'Straight here, or unknown' : s.name,
                   n: s.n,
+                  more: s.downloads,
                 }))}
               />
               <Who o={o} />
@@ -508,7 +510,15 @@ export function Metrics({
   )
 }
 
-type Row = { name: string; small?: string; n: number; href?: string | null; to?: string | null; icon?: IconName }
+type Row = {
+  name: string
+  small?: string
+  n: number
+  more?: number
+  href?: string | null
+  to?: string | null
+  icon?: IconName
+}
 export function List({
   rows,
   say = count,
@@ -539,6 +549,7 @@ export function List({
             {r.small && <small>{r.small}</small>}
           </span>
           <b>{say(r.n)}</b>
+          {r.more !== undefined && <b className="second">{say(r.more)}</b>}
         </li>
       ))}
     </ol>
@@ -547,17 +558,21 @@ export function List({
 export const Ranked = ({
   title,
   head = 'Visitors',
+  more,
   ...p
 }: {
   title: string
   head?: string
+  /** What the second number of each row counts. */
+  more?: string
   rows: Row[]
   none?: string
 }) => (
   <div>
-    <header className="mini">
+    <header className="over-list">
       <h3>{title}</h3>
       <span>{head}</span>
+      {more && <span className="second">{more}</span>}
     </header>
     <List {...p} />
   </div>
@@ -579,7 +594,7 @@ export function Who({ o }: { o: Pick<Overview, 'places' | 'systems' | 'browsers'
   }, [o.places])
   return (
     <div>
-      <header className="mini">
+      <header className="over-list">
         <Tabs
           label="Who they are"
           value={tab}
@@ -830,7 +845,7 @@ function Drawing({ o }: { o: Overview }) {
       />
       <div className="three">
         <div className="wide">
-          <header className="mini">
+          <header className="over-list">
             <h3>Models</h3>
           </header>
           {models.length ? (
@@ -872,7 +887,7 @@ function Drawing({ o }: { o: Overview }) {
           )}
         </div>
         <div>
-          <header className="mini">
+          <header className="over-list">
             <h3>Who draws most</h3>
             <span>Cost</span>
           </header>
@@ -890,7 +905,7 @@ function Drawing({ o }: { o: Overview }) {
           />
         </div>
         <div>
-          <header className="mini">
+          <header className="over-list">
             <h3>What didn’t work</h3>
             <span>Times</span>
           </header>

@@ -15,6 +15,7 @@ import { bar } from './ui/bar'
 import { buttons } from './ui/button'
 import { near, one, quiet } from './ui/env'
 import { headings } from './ui/letters'
+import { phone } from './ui/phone'
 
 gsap.registerPlugin(ScrollTrigger)
 if (!quiet.matches) {
@@ -28,6 +29,8 @@ for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-link]')) {
   a.hidden = !to
   if (to) a.href = to
 }
+const getting = document.querySelectorAll<HTMLAnchorElement>('[data-link=download]'),
+  onPhone = phone(getting, document.querySelectorAll<HTMLElement>('.grab .fine'))
 buttons()
 headings()
 const top = bar()
@@ -52,7 +55,7 @@ near(one('.make'), async () => (await import('./sections/make')).make(one('.make
 // Vite alone has nobody to tell.
 if (!import.meta.env.DEV) {
   look('/')
-  for (const a of document.querySelectorAll('[data-link=download]')) a.addEventListener('click', downloaded)
+  if (!onPhone) for (const a of getting) a.addEventListener('click', downloaded)
 }
 if (import.meta.env.DEV) {
   // ?slow=0.2 plays everything in slow motion, to look at it.

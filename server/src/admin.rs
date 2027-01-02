@@ -173,6 +173,25 @@ async fn top(app: &App, since: OffsetDateTime, what: &str, only: &str, most: i64
     rows(app, &format!("select {what} as name, count(distinct visitor) as n from private.views where at >= $1 and kind = 'view' and {what} is not null and {only} group by 1 order by 2 desc, 1 limit {most}"), since).await
 }
 
+/// Where people came from, and how many of them went on to download the app. Only the first page somebody opens knows
+/// where they came from, and they may download from another: the same visitor's pages on that day belong together.
+/// A name beats "direct", which is also what somebody gets who types the address in the second time.
+async fn sources(app: &App, since: OffsetDateTime) -> Reply<Value> {
+    rows(app, SOURCES, since).await
+}
+const SOURCES: &str = "with seen as (
+       select source as name, count(distinct visitor) as n from private.views
+       where at >= $1 and kind = 'view' and source is not null and area <> 'app' group by 1),
+     told as (
+       select d.visitor, coalesce(v.source, 'direct') as name,
+         row_number() over (partition by d.id order by case when coalesce(v.source, 'direct') = 'direct' then 1 else 0 end, v.at desc) as nth
+       from private.views d left join private.views v
+         on v.visitor = d.visitor and v.kind = 'view' and v.source is not null and v.area <> 'app' and v.at <= d.at
+       where d.at >= $1 and d.kind = 'download'),
+     got as (select name, count(distinct visitor) as downloads from told where nth = 1 group by 1)
+     select name, coalesce(n, 0) as n, coalesce(downloads, 0) as downloads
+     from seen full join got using (name) order by 2 desc, 3 desc, 1 limit 12";
+
 async fn rows(app: &App, sql: &str, since: OffsetDateTime) -> Reply<Value> {
     let sql = format!("select coalesce(jsonb_agg(to_jsonb(x)), '[]') from ({sql}) x");
     Ok(sqlx::query_scalar(&sql)
@@ -258,7 +277,7 @@ pub async fn overview(State(app): Ctx, _: Admin, Query(q): Query<Period>) -> Rep
         "start": span.start.format(&Rfc3339).map_err(anyhow::Error::from)?,
         "metrics": metrics,
         "pages": places,
-        "sources": top(&app, span.start, "source", "area <> 'app'", 8).await?,
+        "sources": sources(&app, span.start).await?,
         // All of them: the page adds them up by country.
         "places": top(&app, span.start, "place", "true", 500).await?,
         "systems": top(&app, span.start, "system", "true", 8).await?,

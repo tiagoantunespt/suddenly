@@ -1,5 +1,6 @@
 import { downloaded, look } from '../../../web/src/lib/pulse'
 import { near } from '../ui/env'
+import { phone } from '../ui/phone'
 
 /** The pieces an article can have that do something. Each is fetched shortly before it comes into view. */
 const pieces: Record<string, () => Promise<{ start: (el: HTMLElement) => unknown }>> = {
@@ -35,8 +36,15 @@ for (const el of document.querySelectorAll<HTMLElement>('.copy')) {
   el.append(button)
 }
 
+const getting = document.querySelectorAll<HTMLAnchorElement>('[data-download]'),
+  onPhone = phone(
+    document.querySelectorAll<HTMLAnchorElement>('.make-one [data-download]'),
+    document.querySelectorAll<HTMLElement>('.make-one .fine'),
+  )
+// The one at the top is too small to explain itself, so it leads to the one that does.
+if (onPhone) for (const a of document.querySelectorAll<HTMLAnchorElement>('.top [data-download]')) a.href = '#make-one'
 // Vite alone has nobody to tell.
 if (!import.meta.env.DEV) {
   look(location.pathname)
-  for (const a of document.querySelectorAll('[data-download]')) a.addEventListener('click', downloaded)
+  if (!onPhone) for (const a of getting) a.addEventListener('click', downloaded)
 }

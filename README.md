@@ -64,7 +64,7 @@ Whoever is in the cast is put where the description names them. It also says whe
 
 ## AI, if you want it
 
-Everything above works without AI. If you want some, there are three ways, and you pick in Settings:
+Everything above works without generative AI. Finding faces and cutting people out of photos uses the image recognition that comes with macOS, on your Mac. If you want a model to write or draw, there are three ways, and you pick in Settings:
 
 - **Your own agent.** Settings, Agents has a Connect button for Claude, Codex and Cursor. Claude asks whether to install Suddenly, and has it right away. Then ask for a comic: the agent asks what your story is about, and does the rest. They write, draw simple art, letter and look at their pages, on the subscription you have with them. The app never runs an agent by itself: it fills in the request, and you send it. To connect another one, give it this command: `/Applications/Suddenly.app/Contents/Helpers/suddenly mcp`. It takes no keys and opens no ports. An agent that can run commands but isn't connected can use the same tools with `suddenly agent`, which explains itself. For a book you wrote, open its PDF in Suddenly and pick the agent, or just tell the agent where the PDF is. Suddenly sends the book nowhere then, but its words go to the agent, and so to the company that runs it.
 - **Your own keys.** An [OpenRouter](https://openrouter.ai) key writes scripts from an idea, draws panels from their descriptions, and reads a book you wrote to suggest pictures for it. A [TypeSafe](https://docs.typesafe.ai) key lets Jev decide how each line is said, match pictures to the script, find who is who in a drawing, and say which ideas for a book are the best. Keys are kept in your keychain, and requests go straight from your Mac to the provider.
@@ -75,6 +75,10 @@ These parts send your words, and small copies of the pictures they have to see. 
 ## From the command line
 
 `build/Suddenly.app/Contents/Helpers/suddenly` makes comics from photos and scripts, exports and publishes them, makes covers for printed books, and shows a photo in every look. Run it without arguments for its options.
+
+## How it was made
+
+Claude, Anthropic’s AI model, helped write most of the code, the code that draws the actors included. The commits it worked on name it as a co-author.
 
 ## Take part
 
